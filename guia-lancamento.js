@@ -65,7 +65,7 @@ const GuiaLancamentoModule = (() => {
                 'Passou dinheiro entre as suas contas? Não lance aqui: use 🔄 Transferir, no Dashboard.',
                 'Pagou a fatura do cartão? Use “Pagar fatura”, no cartão. As compras já contaram como gasto.',
                 'Guardou dinheiro em uma meta? Lance aqui e escolha a meta que aparece no formulário.',
-                'Resgatou um investimento? Não é renda: use 🔄 Transferir, da caixinha para a conta.'
+                'Resgatou um investimento? Não é renda: use ⋮ na caixinha, no Dashboard.'
             ]
         }
     ];
@@ -187,6 +187,7 @@ const GuiaLancamentoModule = (() => {
         const cartao = ParcelasModule.ehCartao(c.carteira);
         if (c.categoria?.grupo === 'transferencia') return 'Passou dinheiro entre as suas contas ou pagou a fatura? Aqui só um lado seria anotado. Use 🔄 Transferir ou “Pagar fatura”, no Dashboard.';
         if (c.temCartao && !cartao && /fatura|^cart[aã]o\b/i.test(c.categoria?.nome || '')) return 'Pagou a fatura do cartão? Use “Pagar fatura”, no Dashboard. Aqui o gasto contaria duas vezes.';
+        if (c.categoria?.grupo === 'renda' && /\bresgat/i.test(c.descricao)) return 'Resgate não é renda. Use ⋮ na caixinha, no Dashboard, em “Resgatar para uma conta”.';
         if (cartao && c.categoria?.tipo === 'receita') return 'Dinheiro entrando no cartão só faz sentido se for estorno. Se você recebeu na conta, troque a carteira.';
         if (c.data > hoje) return 'Esta data ainda não chegou. Confira se é isso mesmo.';
         return '';

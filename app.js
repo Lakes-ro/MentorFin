@@ -1222,7 +1222,7 @@ async function handleAddTransaction(event) {
             };
             await AportesModule.garantirInicio(destino, data);
             await DatabaseModule.addTransactionsBulk(AportesModule.montarPar(linha, destinoId, categorias));
-            aviso = `${UIModule.formatCurrency(valor)} guardado em “${destino.nome}”. Seu patrimônio não mudou: o dinheiro só trocou de lugar.`;
+            aviso = `${UIModule.formatCurrency(valor)} guardado em “${destino.nome}”.`;
         } else {
             await ClientModule.addTransaction({ ...base, valor, data_competencia: data });
         }

@@ -100,6 +100,7 @@ const CarteirasModule = (() => {
     let ultimaUsada    = null;   // última carteira escolhida no formulário de transação
     let eventosGlobais = false;
     let modaisMontados = false;
+    let metasDoCliente = [];     // só para avisar no resgate (ver metaDoResgate)
     let nomeAutomatico = '';     // último nome preenchido sozinho pelo chip de instituição
 
     // Guia "Quanto você tem hoje?"
@@ -1081,14 +1082,34 @@ const CarteirasModule = (() => {
         return para === 'cartao_credito' ? 'transferencia' : 'resgate';
     }
 
+    /** "da meta “Viagem”", se o dinheiro guardado nesta carteira encheu alguma meta. Senão, ''. */
+    function metaDoResgate(carteiraId) {
+        const lista = lancamentos();
+        const ids = new Set(lista.filter(t => t.meta_id && AportesModule.ehAporte(t)
+            && [undefined, carteiraId].includes(AportesModule.espelhoDe(t, lista)?.carteira_id)).map(t => t.meta_id)); // undefined: aporte antigo, sem destino
+        const metas = metasDoCliente.filter(m => ids.has(m.id) && num(m.valor_economizado) > 0);
+        if (!metas.length) return '';
+        return metas.length === 1 ? `da meta “${metas[0].nome}”` : 'de uma meta';
+    }
+
+    /** Título, botão e explicação acompanham o que a pessoa está fazendo. */
     function explicarTransferencia() {
+        const sentido = sentidoDaTransferencia();
+        const [titulo, botao] = pagandoCartao ? ['✅ Pagar fatura', 'Pagar fatura'] : {
+            aporte:  ['📈 Guardar dinheiro', 'Guardar'],
+            resgate: ['💸 Resgatar investimento', 'Resgatar'],
+            transferencia: ['🔄 Transferir entre carteiras', 'Transferir']
+        }[sentido];
+        el('transfTitulo').textContent = titulo;
+        el('btnConfirmarTransferencia').textContent = botao;
+        const meta = sentido === 'resgate' ? metaDoResgate(el('transfOrigem').value) : '';
         el('transfDica').textContent = pagandoCartao
             ? 'Não é um gasto novo: as compras já contaram quando você lançou. O dinheiro sai da conta e a fatura diminui.'
             : {
-                aporte:  '📈 Você está guardando dinheiro. Conta como investido, e o patrimônio continua igual. Para encher uma meta, edite o lançamento depois ou registre em Transações.',
-                resgate: '💸 Resgate não é renda: o dinheiro só volta para a conta. Se ele era de uma meta, acerte o valor dela em Metas, no ✏️.',
+                aporte:  'O dinheiro só muda de lugar. Não conta como gasto.',
+                resgate: `O dinheiro volta para a conta. Não conta como renda.${meta ? ` Se era ${meta}, diminua o valor dela em Metas, no ✏️.` : ''}`,
                 transferencia: 'Não é gasto nem ganho: o dinheiro só muda de lugar. Escolher um cartão em “Para” paga a fatura dele.'
-            }[sentidoDaTransferencia()];
+            }[sentido];
     }
 
     /** O mesmo que registrar em Transações com uma categoria de guardar dinheiro. */
@@ -1136,8 +1157,6 @@ const CarteirasModule = (() => {
         montarModais();
 
         pagandoCartao = cartaoId;
-        el('transfTitulo').textContent = cartaoId ? '✅ Pagar fatura' : '🔄 Transferir entre carteiras';
-        el('btnConfirmarTransferencia').textContent = cartaoId ? 'Pagar fatura' : 'Transferir';
         const lista = contas(); // dinheiro não sai de um cartão
         el('transfOrigem').innerHTML = lista.map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
         el('transfOrigem').value = (origemId && lista.some(c => c.id === origemId)) ? origemId : lista[0].id;
@@ -1149,6 +1168,9 @@ const CarteirasModule = (() => {
         montarDestino(volta);
         mostrarSaldoOrigem();
         explicarTransferencia();
+        DatabaseModule.getMetasByClient(clientId)
+            .then(metas => { metasDoCliente = metas; explicarTransferencia(); })
+            .catch(() => { /* sem as metas, o texto só não cita nenhuma */ });
 
         el('transfValor').value     = '';
         el('transfData').value      = hojeISO();
@@ -1170,7 +1192,7 @@ const CarteirasModule = (() => {
         if (!data)                        { avisoErro('Informe a data.'); return; }
 
         const btn = el('btnConfirmarTransferencia');
-        btn.disabled = true; btn.textContent = pagandoCartao ? 'Registrando...' : 'Transferindo...';
+        btn.disabled = true; btn.textContent = 'Registrando...';
 
         const sentido = sentidoDaTransferencia();
         try {
@@ -1194,7 +1216,7 @@ const CarteirasModule = (() => {
             console.error('❌ confirmarTransferencia:', error);
             avisoErro(traduzirErro(error));
         } finally {
-            btn.disabled = false; btn.textContent = pagandoCartao ? 'Pagar fatura' : 'Transferir';
+            btn.disabled = false; explicarTransferencia();
         }
     }
 
