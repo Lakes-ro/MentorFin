@@ -93,6 +93,17 @@ const CicloModule = (() => {
         return montar(cfg, inicioDoMes(cfg, a, m + offset), inicioDoMes(cfg, a, m + offset + 1));
     }
 
+    /**
+     * Último dia que conta como "agora": fim do mês atual ou do ciclo atual, o que
+     * vier depois. Parcelas do cartão têm data em meses futuros e só entram nos
+     * totais "de sempre" quando o mês delas chega.
+     */
+    function fimDoPeriodoAtual(cfg, hoje = new Date()) {
+        const fimMes = iso(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0));
+        const fimCiclo = cicloPorOffset(cfg, hoje, 0).fim;
+        return fimCiclo > fimMes ? fimCiclo : fimMes;
+    }
+
     /** Texto amigável: "Todo dia 27", "5º dia útil", "Mês normal". */
     function descrever(cfg) {
         const c = normalizar(cfg);
@@ -153,7 +164,7 @@ const CicloModule = (() => {
         atualizarCampos(ids);
     }
 
-    return { normalizar, deLinha, ehMesCalendario, inicioDoMes, cicloQueContem, cicloPorOffset, formatarBR, descrever, descricao, ligarCampos, preencherCampos, lerCampos, iso };
+    return { normalizar, deLinha, ehMesCalendario, inicioDoMes, cicloQueContem, cicloPorOffset, fimDoPeriodoAtual, formatarBR, descrever, descricao, ligarCampos, preencherCampos, lerCampos, iso };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = CicloModule;

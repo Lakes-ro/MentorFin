@@ -257,7 +257,8 @@ async function carregarResumoFinanceiro(clienteId) {
     .from('transacoes')
     .select('valor, tipo, data_competencia, categorias(grupo)')
     .eq('client_id', clienteId)
-    .gte('data_competencia', inicioJanelaAnalise(clienteId));
+    .gte('data_competencia', inicioJanelaAnalise(clienteId))
+    .lte('data_competencia', CicloModule.fimDoPeriodoAtual(CicloModule.deLinha(allClientes.find(c => c.id === clienteId)))); // sem parcelas futuras
 
   if (error) {
     console.error('❌ carregarResumoFinanceiro:', error.message);

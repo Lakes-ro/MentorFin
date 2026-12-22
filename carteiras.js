@@ -44,6 +44,11 @@
  *   - com lançamentos e sem outra carteira: só apagando os lançamentos junto (caixa de
  *     confirmação + confirm), porque transacoes.carteira_id é obrigatório.
  *
+ * CARTÃO DE CRÉDITO (tipo 'cartao_credito', com dia_fechamento, dia_vencimento e limite):
+ * o saldo é negativo = quanto se deve, incluindo as parcelas futuras. Fica fora do patrimônio
+ * "em mãos" e aparece à parte. Pagar a fatura é uma transferência conta → cartão. Nunca é a
+ * carteira principal. Faturas e parcelas: parcelas.js.
+ *
  * ESCREVER A CARTEIRA: os campos de carteira (nova transação, edição, importação) são
  * de digitar (campo-busca.js). Nome novo → "➕ Criar carteira": grava com saldo zero e
  * saldo_inicial_definido = false, e o app pede o saldo real depois (aviso no painel e guia).
@@ -54,7 +59,7 @@
  *   preencherSelect(selectId, wrapperId, id) → usado pelo modal de edição
  *   nomeDaCarteira(id)                       → nome (só quando há 2+ carteiras)
  *   preencherSelect não esconde mais o campo com 1 carteira: dá para digitar uma nova
- *   abrirNova() / abrirTransferencia(id) / abrirGuia()
+ *   abrirNova() / abrirNovoCartao(nome, selectId) / abrirTransferencia(id) / abrirGuia()
  *   carteiraDeDestino(id) / irmaInvestimento(carteiraId)   → usados pela importação de extrato
  *   estaDisponivel()
  */
@@ -82,6 +87,7 @@ const CarteirasModule = (() => {
         poupanca:       'Poupança',
         dinheiro:       'Dinheiro em mãos',
         investimento:   'Investimentos',
+        cartao_credito: 'Cartão de crédito',
         outro:          'Outro'
     };
 
@@ -131,6 +137,11 @@ const CarteirasModule = (() => {
 
     const instituicao = (id) => INSTITUICOES.find(i => i.id === id) || INSTITUICOES[INSTITUICOES.length - 1];
     const ativas      = () => carteiras.filter(c => c.ativa);
+    const ehCartao    = (c) => c?.tipo === 'cartao_credito';
+    const contas      = () => ativas().filter(c => !ehCartao(c)); // onde existe dinheiro de verdade
+    const cartoes     = () => ativas().filter(ehCartao);
+    // Lançamentos já carregados pelo Resumo (dashboard.js): base das faturas
+    const lancamentos = () => (typeof DashboardModule !== 'undefined' && DashboardModule.getData()?.todasTransacoes) || [];
     const arquivadas  = () => carteiras.filter(c => !c.ativa);
     const porId       = (id) => carteiras.find(c => c.id === id) || null;
 
@@ -144,6 +155,7 @@ const CarteirasModule = (() => {
         const msg = `${error?.message || ''}`;
         if (error?.code === '23505' || /duplicate key|uq_carteiras_nome/i.test(msg)) return 'Você já tem uma carteira ativa com esse nome.';
         if (error?.code === '23503' || /foreign key/i.test(msg))                    return 'Esta carteira ainda tem lançamentos. Escolha para onde eles vão antes de excluir.';
+        if (/carteiras_tipo_check|dia_fechamento|dia_vencimento/i.test(msg)) return 'O cartão de crédito ainda não está ativo no banco. Avise o seu consultor.';
         if (/destino_obrigatorio/.test(msg))               return 'Escolha a carteira que vai receber os lançamentos.';
         if (error?.code === 'PGRST202')                    return 'A exclusão de carteiras ainda não está ativa no banco. Avise o seu consultor.';
         if (/valor_invalido/.test(msg))                    return 'Informe um valor maior que zero.';
@@ -218,12 +230,13 @@ const CarteirasModule = (() => {
     // PAINEL (patrimônio consolidado + carrossel de carteiras)
     // ══════════════════════════════════════════════════════════════
     function totais() {
-        const lista = ativas();
+        const lista = contas(); // dívida de cartão não é dinheiro em mãos: vai à parte
         const soma = (campo) => lista.reduce((s, c) => s + c[campo], 0);
         const investido = lista.filter(c => c.tipo === 'investimento').reduce((s, c) => s + c.saldo_atual, 0);
         const atual = soma('saldo_atual');
         return {
             atual,
+            cartao: cartoes().reduce((s, c) => s + Math.max(0, -c.saldo_atual), 0),
             investido,
             emContas: atual - investido,
             inicial:  soma('saldo_inicial'),
@@ -232,7 +245,33 @@ const CarteirasModule = (() => {
         };
     }
 
+    function cartaoHtml(c) {
+        const { atual, vencida } = ParcelasModule.resumoDoCartao(c, lancamentos());
+        const devendo = Math.max(0, -c.saldo_atual);
+        const linhas = [];
+        if (atual) linhas.push(`<span class="${vencida ? 'cart-neg' : ''}">${vencida ? 'Venceu' : 'Vence'} ${ParcelasModule.dataBR(atual.vencimento)}</span>`);
+        if (atual && devendo - atual.restante >= 0.005) linhas.push(`Total com as próximas: ${fmt(devendo)}`);
+        if (c.limite !== null && c.limite !== undefined) linhas.push(`Limite livre: ${fmt(num(c.limite) + c.saldo_atual)}`);
+        return `
+            <article class="cart-card cart-card--credito ${c.ativa ? '' : 'cart-card--arquivada'}" data-id="${c.id}">
+                <div class="cart-card__topo">
+                    ${logoHtml(c.instituicao)}
+                    <button type="button" class="cart-card__menu" data-acao="menu" data-id="${c.id}"
+                            aria-label="Opções do cartão ${esc(c.nome)}" aria-haspopup="true">⋮</button>
+                </div>
+                <p class="cart-card__nome" title="${esc(c.nome)}">💳 ${esc(c.nome)}</p>
+                <p class="cart-card__sub">${atual ? `Fatura de ${esc(ParcelasModule.nomeDaFatura(atual.chave))}` : 'Nenhuma fatura em aberto'}${c.ativa ? '' : ' · Arquivado'}</p>
+                <p class="cart-card__saldo">${fmt(atual ? atual.restante : 0)}</p>
+                ${linhas.map(l => `<p class="cart-card__sub">${l}</p>`).join('')}
+                <div class="cart-card__botoes">
+                    <button type="button" class="gami-link" data-acao="faturas" data-id="${c.id}">Ver faturas</button>
+                    ${c.ativa && atual ? `<button type="button" class="gami-link" data-acao="pagar" data-id="${c.id}">Pagar fatura</button>` : ''}
+                </div>
+            </article>`;
+    }
+
     function cardHtml(c) {
+        if (ehCartao(c)) return cartaoHtml(c);
         const negativo = c.saldo_atual < 0;
         return `
             <article class="cart-card ${c.ativa ? '' : 'cart-card--arquivada'}" data-id="${c.id}">
@@ -267,7 +306,7 @@ const CarteirasModule = (() => {
     function totalHtml() {
         const t = totais();
         const variacao = t.atual - t.inicial;
-        const temVariacao = Math.abs(variacao) >= 0.005 && ativas().length > 0;
+        const temVariacao = Math.abs(variacao) >= 0.005 && contas().length > 0;
         return `
             <div class="cart-total">
                 <span class="cart-total__icone" aria-hidden="true">👛</span>
@@ -280,6 +319,7 @@ const CarteirasModule = (() => {
                                      title="Diferença entre o patrimônio de hoje e o saldo inicial informado">${variacao >= 0 ? '▲' : '▼'} ${fmt(Math.abs(variacao))}</span>`
                             : ''}
                     </p>
+                    ${t.cartao > 0 ? `<p class="cart-total__cartao">💳 ${fmt(t.cartao)} a pagar no cartão, somando as próximas parcelas</p>` : ''}
                 </div>
                 <button type="button" class="cart-total__seta ${detalheAberto ? 'cart-total__seta--aberta' : ''}"
                         data-acao="detalhe" aria-expanded="${detalheAberto}" aria-label="Ver detalhes do patrimônio">›</button>
@@ -292,8 +332,11 @@ const CarteirasModule = (() => {
                 <div><dt>Saldo inicial informado</dt><dd>${fmt(t.inicial)}</dd></div>
                 <div><dt>Entradas desde então</dt><dd class="cart-pos">+ ${fmt(t.entradas)}</dd></div>
                 <div><dt>Saídas desde então</dt><dd class="cart-neg">− ${fmt(t.saidas)}</dd></div>
+                ${t.cartao > 0 ? `
+                <div><dt>A pagar no cartão</dt><dd class="cart-neg">${fmt(t.cartao)}</dd></div>
+                <div><dt>Patrimônio menos o cartão</dt><dd>${fmt(t.atual - t.cartao)}</dd></div>` : ''}
             </dl>
-            <p class="cart-detalhe__nota">Transferências entre suas carteiras não alteram o patrimônio total.</p>` : ''}`;
+            <p class="cart-detalhe__nota">Transferências entre suas contas não alteram o patrimônio total.${t.cartao > 0 ? ' Pagar a fatura diminui, porque o dinheiro sai de verdade.' : ''}</p>` : ''}`;
     }
 
     function desenharPainel() {
@@ -328,7 +371,7 @@ const CarteirasModule = (() => {
                     <div class="cart-barra__acoes">
                         ${qtdArquivadas ? `<button type="button" class="gami-link" data-acao="arquivadas">${mostrarArquivadas ? 'Ocultar' : 'Ver'} arquivadas (${qtdArquivadas})</button>` : ''}
                         <button type="button" class="btn btn--secondary cart-barra__transferir" data-acao="transferir"
-                                ${ativas().length < 2 ? 'disabled title="Cadastre pelo menos duas carteiras para transferir"' : ''}>🔄 Transferir</button>
+                                ${!contas().length || ativas().length < 2 ? 'disabled title="Cadastre pelo menos duas carteiras para transferir"' : ''}>🔄 Transferir</button>
                         <button type="button" class="cart-seta" data-acao="rolar-esq" aria-label="Rolar para a esquerda">‹</button>
                         <button type="button" class="cart-seta" data-acao="rolar-dir" aria-label="Rolar para a direita">›</button>
                     </div>
@@ -338,6 +381,10 @@ const CarteirasModule = (() => {
                     <button type="button" class="cart-add" data-acao="nova">
                         <span class="cart-add__mais" aria-hidden="true">+</span>
                         <span>Adicionar banco</span>
+                    </button>
+                    <button type="button" class="cart-add" data-acao="novo-cartao">
+                        <span class="cart-add__mais" aria-hidden="true">💳</span>
+                        <span>Adicionar cartão de crédito</span>
                     </button>
                 </div>`;
         }
@@ -365,6 +412,9 @@ const CarteirasModule = (() => {
 
             switch (alvo.dataset.acao) {
                 case 'nova':        abrirNova(); break;
+                case 'novo-cartao': abrirNovoCartao(); break;
+                case 'faturas':     abrirFaturas(id); break;
+                case 'pagar':       abrirPagamento(id); break;
                 case 'guia':        abrirGuia(); break;
                 case 'editar':      abrirEdicao(id); break;
                 case 'transferir':  abrirTransferencia(); break;
@@ -508,9 +558,13 @@ const CarteirasModule = (() => {
 
         const itens = [];
         if (c.ativa) {
+            if (ehCartao(c)) {
+                itens.push(['faturas', '🧾 Ver faturas']);
+                if (c.saldo_atual < 0) itens.push(['pagar', '✅ Pagar fatura']);
+            }
             itens.push(['editar', '✏️ Editar']);
-            if (ativas().length >= 2) itens.push(['transferir', '🔄 Transferir daqui']);
-            if (!c.padrao && c.tipo !== 'investimento') itens.push(['padrao', '⭐ Definir como principal']);
+            if (!ehCartao(c) && ativas().length >= 2) itens.push(['transferir', '🔄 Transferir daqui']);
+            if (!c.padrao && c.tipo !== 'investimento' && !ehCartao(c)) itens.push(['padrao', '⭐ Definir como principal']);
             if (!c.padrao)            itens.push(['arquivar', '🗄️ Arquivar']);
         } else {
             itens.push(['reativar', '♻️ Reativar']);
@@ -544,6 +598,8 @@ const CarteirasModule = (() => {
         switch (item) {
             case 'editar':     abrirEdicao(id); break;
             case 'transferir': abrirTransferencia(id); break;
+            case 'faturas':    abrirFaturas(id); break;
+            case 'pagar':      abrirPagamento(id); break;
             case 'padrao':     await definirPadrao(c); break;
             case 'arquivar':   await alterarAtiva(c, false); break;
             case 'reativar':   await alterarAtiva(c, true); break;
@@ -569,6 +625,10 @@ const CarteirasModule = (() => {
     }
 
     async function alterarAtiva(c, ativa) {
+        if (!ativa && ehCartao(c) && Math.abs(c.saldo_atual) >= 0.005) {
+            avisoErro(`“${c.nome}” ainda tem ${c.saldo_atual < 0 ? `${fmt(-c.saldo_atual)} a pagar` : `${fmt(c.saldo_atual)} de crédito`}. Só dá para arquivar com tudo quitado.`);
+            return;
+        }
         if (!ativa && Math.abs(c.saldo_atual) >= 0.005) {
             avisoErro(`“${c.nome}” ainda tem ${fmt(c.saldo_atual)}. Transfira o saldo para outra carteira antes de arquivar, ou use “Excluir” no menu ⋮.`);
             return;
@@ -703,11 +763,28 @@ const CarteirasModule = (() => {
                         <label for="carteiraTipo">Tipo</label>
                         <select id="carteiraTipo">${tipos}</select>
                     </div>
+                    <div id="carteiraCamposCartao" class="hidden">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="carteiraFechamento">Dia em que a fatura fecha</label>
+                                <input type="number" id="carteiraFechamento" min="1" max="31" step="1" inputmode="numeric" placeholder="Ex: 3">
+                            </div>
+                            <div class="form-group">
+                                <label for="carteiraVencimento">Dia em que ela vence</label>
+                                <input type="number" id="carteiraVencimento" min="1" max="31" step="1" inputmode="numeric" placeholder="Ex: 10">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="carteiraLimite">Limite total (R$, opcional)</label>
+                            <input type="number" id="carteiraLimite" step="0.01" min="0" inputmode="decimal" placeholder="0,00">
+                        </div>
+                    </div>
                     <div class="form-group">
-                        <label for="carteiraSaldo">Quanto tem nela hoje? (R$)</label>
+                        <label for="carteiraSaldo" id="carteiraSaldoLabel">Quanto tem nela hoje? (R$)</label>
                         <input type="number" id="carteiraSaldo" step="0.01" inputmode="decimal" placeholder="0,00">
                     </div>
-                    <p class="cart-dica">💡 Digite o saldo de <strong>hoje</strong>, como aparece no app do banco. Ele <strong>não conta como receita nem gasto</strong>: é só o ponto de partida. Conta no negativo? Use sinal de menos. Dinheiro em caixinhas ou investimentos? Cadastre como outra carteira do tipo “Investimentos”.</p>
+                    <p class="cart-dica hidden" id="carteiraDicaCartao">💡 As datas estão no app do banco ou na fatura. O valor da fatura atual <strong>não conta como gasto novo</strong>: é só o ponto de partida. Compras parceladas antigas? Deixe fora daqui e lance o que falta em “Registrar Transação”.</p>
+                    <p class="cart-dica" id="carteiraDicaConta">💡 Digite o saldo de <strong>hoje</strong>, como aparece no app do banco. Ele <strong>não conta como receita nem gasto</strong>: é só o ponto de partida. Conta no negativo? Use sinal de menos. Dinheiro em caixinhas ou investimentos? Cadastre como outra carteira do tipo “Investimentos”.</p>
                     <button type="button" class="btn btn--primary" id="btnSalvarCarteira" style="width:100%;">Salvar carteira</button>
                 </div>
             </div>
@@ -743,7 +820,7 @@ const CarteirasModule = (() => {
                         <label for="transfDescricao">Observação (opcional)</label>
                         <input type="text" id="transfDescricao" maxlength="80" placeholder="Ex: Reserva do mês">
                     </div>
-                    <p class="cart-dica">Não é gasto nem ganho: o dinheiro só muda de lugar, e o patrimônio total continua o mesmo.</p>
+                    <p class="cart-dica" id="transfDica"></p>
                     <button type="button" class="btn btn--primary" id="btnConfirmarTransferencia" style="width:100%;">Transferir</button>
                 </div>
             </div>
@@ -760,6 +837,17 @@ const CarteirasModule = (() => {
             </div>
         </div>`;
 
+        const htmlFaturas = `
+        <div id="modalFaturas" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="faturasTitulo">
+            <div class="modal__content" style="max-width:480px;">
+                <header class="modal__header">
+                    <h2 id="faturasTitulo">🧾 Faturas</h2>
+                    <button type="button" class="modal__close-btn" data-fechar="modalFaturas" aria-label="Fechar">✕</button>
+                </header>
+                <div class="modal__body" id="faturasCorpo"></div>
+            </div>
+        </div>`;
+
         const htmlGuia = `
         <div id="modalCarteirasGuia" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="guiaTitulo">
             <div class="modal__content guia">
@@ -768,7 +856,7 @@ const CarteirasModule = (() => {
         </div>`;
 
         const wrap = document.createElement('div');
-        wrap.innerHTML = html + htmlExcluir + htmlGuia;
+        wrap.innerHTML = html + htmlExcluir + htmlFaturas + htmlGuia;
         while (wrap.firstChild) document.body.appendChild(wrap.firstChild);
 
         // Chips de instituição
@@ -777,6 +865,7 @@ const CarteirasModule = (() => {
             if (chip) selecionarInstituicao(chip.dataset.inst);
         });
 
+        el('carteiraTipo').addEventListener('change', ajustarModalAoTipo);
         el('btnSalvarCarteira').addEventListener('click', salvarCarteira);
         el('btnConfirmarTransferencia').addEventListener('click', confirmarTransferencia);
 
@@ -810,13 +899,54 @@ const CarteirasModule = (() => {
 
         if (!automatico) return;
         const campoNome = el('carteiraNome');
-        const label = instituicao(instId).label;
+        const cartao = el('carteiraTipo').value === 'cartao_credito';
+        const label = `${cartao ? 'Cartão ' : ''}${instituicao(instId).label}`;
         // Só troca o nome se estiver vazio ou ainda for o que o chip anterior preencheu
         if (!campoNome.value.trim() || campoNome.value.trim() === nomeAutomatico) {
-            campoNome.value = instId === 'outro' ? '' : label;
+            campoNome.value = instId === 'outro' ? (cartao ? 'Cartão' : '') : label;
             nomeAutomatico = campoNome.value;
         }
-        if (instId === 'carteira') el('carteiraTipo').value = 'dinheiro';
+        if (instId === 'carteira' && !cartao) el('carteiraTipo').value = 'dinheiro';
+    }
+
+    /** Cartão pede fechamento, vencimento e fatura; as outras, o saldo de hoje. */
+    function ajustarModalAoTipo() {
+        const cartao = el('carteiraTipo').value === 'cartao_credito';
+        const novo   = !el('carteiraId').value;
+        el('carteiraCamposCartao').classList.toggle('hidden', !cartao);
+        el('carteiraDicaCartao').classList.toggle('hidden', !cartao);
+        el('carteiraDicaConta').classList.toggle('hidden', cartao);
+        el('modalCarteira').querySelector('[data-inst="carteira"]').classList.toggle('hidden', cartao); // "Carteira Física" não tem cartão
+        el('carteiraSaldoLabel').textContent = !cartao ? 'Quanto tem nela hoje? (R$)'
+            : novo ? 'Quanto já tem na fatura atual? (R$)'
+            : 'Fatura que já estava aberta quando cadastrou (R$)';
+        if (!novo) return;
+        el('carteiraTitulo').textContent = cartao ? '💳 Novo cartão de crédito' : (carteiras.length ? '🏦 Nova carteira' : '🏦 Minha primeira carteira');
+        const inst = el('modalCarteira').dataset.inst;
+        selecionarInstituicao(cartao && inst === 'carteira' ? 'outro' : inst, { automatico: true });
+    }
+
+    let campoQueAbriu = null; // select que pediu o cartão novo: recebe ele depois de salvo
+
+    /** Abre o cadastro já como cartão. `selectId`: campo de carteira que deve ficar com ele. */
+    function abrirNovoCartao(nome = '', selectId = null) {
+        abrirNova();
+        if (!disponivel) return;
+        campoQueAbriu = selectId;
+        el('carteiraTipo').value = 'cartao_credito';
+        ajustarModalAoTipo();
+        if (nome) {
+            selecionarInstituicao(instituicaoPeloNome(nome), { automatico: false });
+            el('carteiraNome').value = nome;
+        }
+        el('carteiraFechamento').focus();
+    }
+
+    /** Uma carteira não vira cartão, nem o contrário: os lançamentos mudariam de sentido. */
+    function limitarTipos(c) {
+        const select = el('carteiraTipo');
+        select.disabled = ehCartao(c);
+        [...select.options].forEach(o => { o.hidden = o.disabled = !!c && !ehCartao(c) && o.value === 'cartao_credito'; });
     }
 
     function abrirNova() {
@@ -826,9 +956,12 @@ const CarteirasModule = (() => {
         el('carteiraTitulo').textContent = carteiras.length ? '🏦 Nova carteira' : '🏦 Minha primeira carteira';
         el('carteiraId').value    = '';
         el('carteiraNome').value  = '';
+        campoQueAbriu = null;
+        limitarTipos(null);
         el('carteiraTipo').value  = 'conta_corrente';
-        el('carteiraSaldo').value = '';
+        ['carteiraSaldo', 'carteiraFechamento', 'carteiraVencimento', 'carteiraLimite'].forEach(id => { el(id).value = ''; });
         selecionarInstituicao('nubank', { automatico: true });
+        ajustarModalAoTipo();
         UIModule.openModal('modalCarteira');
         el('carteiraSaldo').focus();
     }
@@ -838,13 +971,20 @@ const CarteirasModule = (() => {
         if (!c) return;
         montarModais();
         nomeAutomatico = '';
-        el('carteiraTitulo').textContent = '✏️ Editar carteira';
+        campoQueAbriu = null;
+        limitarTipos(c);
+        el('carteiraTitulo').textContent = ehCartao(c) ? '✏️ Editar cartão' : '✏️ Editar carteira';
         el('carteiraId').value    = c.id;
         el('carteiraNome').value  = c.nome;
         el('carteiraTipo').value  = c.tipo;
         // Mostra o saldo de HOJE (não o inicial): ao salvar, o inicial é recalculado
-        el('carteiraSaldo').value = c.saldo_inicial_definido ? c.saldo_atual : '';
+        // (no cartão, o campo é a fatura que já estava aberta no cadastro)
+        el('carteiraSaldo').value = ehCartao(c) ? arredondar(-c.saldo_inicial) : (c.saldo_inicial_definido ? c.saldo_atual : '');
+        el('carteiraFechamento').value = c.dia_fechamento ?? '';
+        el('carteiraVencimento').value = c.dia_vencimento ?? '';
+        el('carteiraLimite').value     = c.limite ?? '';
         selecionarInstituicao(c.instituicao, { automatico: false });
+        ajustarModalAoTipo();
         UIModule.openModal('modalCarteira');
         el('carteiraSaldo').focus();
     }
@@ -863,7 +1003,19 @@ const CarteirasModule = (() => {
         if (!clientId)                { avisoErro('Sessão não identificada. Entre de novo.'); return; }
 
         const campos = { nome, instituicao: inst, tipo, saldo_inicial_definido: true };
-        if (id) {
+        const cartao = tipo === 'cartao_credito';
+        if (cartao) {
+            const dia = (campo) => { const n = Number(el(campo).value); return Number.isInteger(n) && n >= 1 && n <= 31 ? n : null; };
+            const limite = el('carteiraLimite').value === '' ? null : parseFloat(el('carteiraLimite').value);
+            campos.dia_fechamento = dia('carteiraFechamento');
+            campos.dia_vencimento = dia('carteiraVencimento');
+            campos.limite = limite;
+            if (!campos.dia_fechamento) { avisoErro('Informe o dia em que a fatura fecha, de 1 a 31.'); return; }
+            if (!campos.dia_vencimento) { avisoErro('Informe o dia em que a fatura vence, de 1 a 31.'); return; }
+            if (limite !== null && (!Number.isFinite(limite) || limite < 0)) { avisoErro('Informe um limite válido.'); return; }
+            campos.saldo_inicial = arredondar(-saldo); // dívida é saldo negativo
+            if (!id) campos.data_saldo_inicial = hojeISO();
+        } else if (id) {
             // Edição: o cliente informa o saldo de HOJE; o inicial é derivado para o atual bater com ele
             const atual = porId(id);
             campos.saldo_inicial = saldoInicialParaSaldoHoje(atual, saldo);
@@ -881,15 +1033,21 @@ const CarteirasModule = (() => {
                 resposta = await supabaseClient.from('carteiras').update(campos).eq('id', id).select('id');
             } else {
                 resposta = await supabaseClient.from('carteiras')
-                    .insert({ ...campos, client_id: clientId, padrao: !carteiras.some(c => c.padrao && c.ativa) })
+                    .insert({ ...campos, client_id: clientId, padrao: !cartao && !carteiras.some(c => c.padrao && c.ativa) })
                     .select('id');
             }
             if (resposta.error) throw resposta.error;
             if (!resposta.data?.length) throw new Error('Não foi possível salvar (sem permissão).');
 
             UIModule.closeModal('modalCarteira');
-            avisoOk(id ? 'Carteira atualizada!' : 'Carteira criada!');
+            avisoOk(`${cartao ? 'Cartão' : 'Carteira'} ${id ? 'atualizad' : 'criad'}${cartao ? 'o' : 'a'}!`);
+            if (!id && campoQueAbriu === 'transCarteira') ultimaUsada = resposta.data[0].id;
+            const campoDeOrigem = campoQueAbriu;
+            campoQueAbriu = null;
             await atualizarTudo();
+            if (!id && campoDeOrigem === 'importCarteira') preencherSelect('importCarteira', 'importCarteiraWrapper', resposta.data[0].id, { semInvestimento: true });
+            if (!id && campoDeOrigem === 'editTransCarteira') preencherSelect('editTransCarteira', 'editTransCarteiraWrapper', resposta.data[0].id);
+            if (typeof ParcelasModule !== 'undefined') ParcelasModule.atualizarFormulario();
         } catch (error) {
             console.error('❌ salvarCarteira:', error);
             avisoErro(traduzirErro(error));
@@ -903,7 +1061,7 @@ const CarteirasModule = (() => {
         const origem = el('transfOrigem').value;
         const selDestino = el('transfDestino');
         const anterior = preferido || selDestino.value;
-        const opcoes = ativas().filter(c => c.id !== origem);
+        const opcoes = ativas().filter(c => c.id !== origem && (!pagandoCartao || c.id === pagandoCartao));
         selDestino.innerHTML = opcoes.map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
         if (anterior && opcoes.some(c => c.id === anterior)) selDestino.value = anterior;
     }
@@ -913,12 +1071,43 @@ const CarteirasModule = (() => {
         el('transfSaldoOrigem').textContent = c ? `Saldo atual: ${fmt(c.saldo_atual)}` : '';
     }
 
-    function abrirTransferencia(origemId) {
+    let pagandoCartao = null; // id do cartão enquanto o modal serve para pagar a fatura
+
+    /** Pagar a fatura = transferir da conta para o cartão. O gasto já contou na compra. */
+    function abrirPagamento(id) {
+        const c = porId(id);
+        if (!c) return;
+        if (!contas().length) { avisoInfo('Cadastre a conta de onde sai o dinheiro para pagar a fatura.'); return; }
+        const { atual } = ParcelasModule.resumoDoCartao(c, lancamentos());
+        const origem = contas().find(x => x.padrao) || contas().find(x => x.tipo !== 'investimento') || contas()[0];
+        abrirTransferencia(origem.id, c.id);
+        if (atual) {
+            el('transfValor').value = atual.restante.toFixed(2);
+            el('transfDescricao').value = `Fatura de ${ParcelasModule.nomeDaFatura(atual.chave)}`;
+        }
+    }
+
+    function abrirFaturas(id) {
+        const c = porId(id);
+        if (!c) return;
+        montarModais();
+        el('faturasTitulo').textContent = `🧾 ${c.nome}`;
+        el('faturasCorpo').innerHTML = ParcelasModule.faturasHtml(c, lancamentos());
+        UIModule.openModal('modalFaturas');
+    }
+
+    function abrirTransferencia(origemId, cartaoId = null) {
         if (!disponivel) return;
-        if (ativas().length < 2) { avisoInfo('Cadastre pelo menos duas carteiras para fazer uma transferência.'); return; }
+        if (!contas().length || ativas().length < 2) { avisoInfo('Cadastre pelo menos duas carteiras para fazer uma transferência.'); return; }
         montarModais();
 
-        const lista = ativas();
+        pagandoCartao = cartaoId;
+        el('transfTitulo').textContent = cartaoId ? '✅ Pagar fatura' : '🔄 Transferir entre carteiras';
+        el('transfDica').textContent = cartaoId
+            ? 'Não é um gasto novo: as compras já contaram quando você lançou. O dinheiro sai da conta e a fatura diminui.'
+            : 'Não é gasto nem ganho: o dinheiro só muda de lugar. Escolher um cartão em “Para” paga a fatura dele.';
+        el('btnConfirmarTransferencia').textContent = cartaoId ? 'Pagar fatura' : 'Transferir';
+        const lista = contas(); // dinheiro não sai de um cartão
         el('transfOrigem').innerHTML = lista.map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
         el('transfOrigem').value = (origemId && lista.some(c => c.id === origemId)) ? origemId : lista[0].id;
         montarDestino();
@@ -944,7 +1133,7 @@ const CarteirasModule = (() => {
         if (!data)                        { avisoErro('Informe a data.'); return; }
 
         const btn = el('btnConfirmarTransferencia');
-        btn.disabled = true; btn.textContent = 'Transferindo...';
+        btn.disabled = true; btn.textContent = pagandoCartao ? 'Registrando...' : 'Transferindo...';
 
         try {
             const { error } = await supabaseClient.rpc('transferir_entre_carteiras', {
@@ -956,13 +1145,13 @@ const CarteirasModule = (() => {
             if (error) throw error;
 
             UIModule.closeModal('modalTransferenciaCarteira');
-            avisoOk('Transferência registrada!');
+            avisoOk(pagandoCartao ? 'Pagamento da fatura registrado!' : 'Transferência registrada!');
             await atualizarTudo();
         } catch (error) {
             console.error('❌ confirmarTransferencia:', error);
             avisoErro(traduzirErro(error));
         } finally {
-            btn.disabled = false; btn.textContent = 'Transferir';
+            btn.disabled = false; btn.textContent = pagandoCartao ? 'Pagar fatura' : 'Transferir';
         }
     }
 
@@ -992,9 +1181,10 @@ const CarteirasModule = (() => {
             .map(c => `<option value="${c.id}">${esc(c.nome)}${c.ativa ? '' : ' (arquivada)'}</option>`)
             .join('');
 
-        const padrao = lista.find(c => c.padrao) || lista[0];
+        const padrao = lista.find(c => c.padrao) || lista.find(c => !ehCartao(c)) || lista[0];
         select.value = selecionarId && opcoes.some(c => c.id === selecionarId) ? selecionarId : padrao.id;
         CampoBuscaModule.sincronizar(selectId);
+        if (selectId === 'transCarteira' && typeof ParcelasModule !== 'undefined') ParcelasModule.atualizarFormulario();
     }
 
     function ligarCampoDeCarteira(selectId) {
@@ -1004,7 +1194,12 @@ const CarteirasModule = (() => {
             opcoesDeCriar: (texto) => {
                 const nome = texto.slice(0, 40);
                 const existe = ativas().some(c => CampoBuscaModule.normalizar(c.nome) === CampoBuscaModule.normalizar(nome));
-                return existe ? [] : [{ rotulo: `Criar carteira “${nome}”`, criar: () => criarCarteiraDigitada(nome, selectId) }];
+                if (existe) return [];
+                // Cartão precisa das datas da fatura: abre o cadastro em vez de criar direto
+                if (/cartao|credito/.test(CampoBuscaModule.normalizar(nome))) {
+                    return [{ rotulo: `Cadastrar cartão “${nome}”`, criar: () => { abrirNovoCartao(nome, selectId); return null; } }];
+                }
+                return [{ rotulo: `Criar carteira “${nome}”`, criar: () => criarCarteiraDigitada(nome, selectId) }];
             }
         });
     }
@@ -1096,15 +1291,15 @@ const CarteirasModule = (() => {
     /** Carteira que vai receber um lançamento/extrato: a escolhida, ou a principal. */
     function carteiraDeDestino(id) {
         if (id) return porId(id);
-        return ativas().find(c => c.padrao && c.tipo !== 'investimento')
-            || ativas().find(c => c.tipo !== 'investimento')
+        return contas().find(c => c.padrao && c.tipo !== 'investimento')
+            || contas().find(c => c.tipo !== 'investimento')
             || null;
     }
 
     /** Carteira de investimentos do mesmo banco (caixinhas, RDB...), se existir. */
     function irmaInvestimento(carteiraId) {
         const c = porId(carteiraId);
-        if (!c || c.tipo === 'investimento' || c.instituicao === 'carteira') return null;
+        if (!c || c.tipo === 'investimento' || ehCartao(c) || c.instituicao === 'carteira') return null;
         return ativas().find(x => x.tipo === 'investimento' && x.instituicao === c.instituicao && x.id !== c.id) || null;
     }
 
@@ -1115,7 +1310,7 @@ const CarteirasModule = (() => {
 
     function precisaGuia() {
         if (!disponivel) return false;
-        const lista = ativas();
+        const lista = contas();
         return lista.length === 0 || lista.some(c => !c.saldo_inicial_definido);
     }
 
@@ -1142,7 +1337,7 @@ const CarteirasModule = (() => {
     }
 
     function linhasDoGuiaAPartirDoBanco() {
-        return ativas().map(c => ({
+        return contas().map(c => ({
             chave: ++guiaChave,
             id: c.id,
             instituicao: c.instituicao,
@@ -1324,7 +1519,7 @@ const CarteirasModule = (() => {
         if (!clientId) { mostrarErroGuia('Sessão não identificada. Entre de novo.'); return; }
 
         // 1) validação (nada é gravado se algo estiver errado)
-        const nomes = new Set();
+        const nomes = new Set(cartoes().map(c => c.nome.trim().toLowerCase()));
         for (const l of guiaLinhas) {
             const nome = l.nome.trim();
             if (!nome)           { mostrarErroGuia('Dê um nome para a carteira nova.', l.chave); return; }
@@ -1461,7 +1656,7 @@ const CarteirasModule = (() => {
             const fechar = e.target.closest('[data-fechar]');
             if (fechar) { UIModule.closeModal(fechar.dataset.fechar); return; }
 
-            if (['modalCarteira', 'modalTransferenciaCarteira', 'modalExcluirCarteira'].includes(e.target.id)) {
+            if (['modalCarteira', 'modalTransferenciaCarteira', 'modalExcluirCarteira', 'modalFaturas'].includes(e.target.id)) {
                 UIModule.closeModal(e.target.id);
             }
             if (e.target.id === 'modalCarteirasGuia') fecharGuia();
@@ -1473,7 +1668,7 @@ const CarteirasModule = (() => {
         document.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
             fecharMenu();
-            ['modalCarteira', 'modalTransferenciaCarteira', 'modalExcluirCarteira'].forEach(id => {
+            ['modalCarteira', 'modalTransferenciaCarteira', 'modalExcluirCarteira', 'modalFaturas'].forEach(id => {
                 if (el(id) && !el(id).classList.contains('hidden')) UIModule.closeModal(id);
             });
             if (el('modalCarteirasGuia') && !el('modalCarteirasGuia').classList.contains('hidden')) fecharGuia();
@@ -1495,6 +1690,7 @@ const CarteirasModule = (() => {
         preencherSelect,
         nomeDaCarteira,
         abrirNova,
+        abrirNovoCartao,
         abrirTransferencia,
         abrirGuia,
         carteiraDeDestino,

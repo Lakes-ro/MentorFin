@@ -177,7 +177,9 @@ const GamificacaoModule = (() => {
     }
 
     /** Foi o próprio cliente que lançou/importou? (lançamento do admin não é esforço do cliente) */
-    const doCliente = (t) => !ORIGENS_DO_ADMIN.includes(t.origem);
+    //  Compra parcelada é UM lançamento: conta na 1ª parcela e no dia da compra.
+    const doCliente = (t) => !ORIGENS_DO_ADMIN.includes(t.origem) && !(t.parcela_num > 1);
+    const diaDoLancamento = (t) => t.data_compra || t.data_competencia;
 
     // ── Agregados por mês ───────────────────────────────────────
     function agregarMeses(transacoes) {
@@ -301,7 +303,7 @@ const GamificacaoModule = (() => {
         const aportesPorSemana = {};
         doProprio.forEach(t => {
             if (!t.data_competencia) return;
-            const sem = chaveSemana(dataLocal(t.data_competencia));
+            const sem = chaveSemana(dataLocal(diaDoLancamento(t)));
             if (!semanaValida(sem)) return;
             semanasComLancamento.add(sem);
             if (t.meta_id) aportesPorSemana[sem] = (aportesPorSemana[sem] || 0) + 1;
