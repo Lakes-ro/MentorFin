@@ -275,12 +275,14 @@ async function carregarResumoFinanceiro(clienteId) {
   const porGrupo = (g) => soma(despesas.filter(t => t.categorias?.grupo === g));
 
   const totalReceita        = soma(receitas);
-  const totalDespesa        = soma(despesas);
   const custoSobrevivencia  = porGrupo('essencial');
   const aportesInvestimento = porGrupo('investimento');
   const custoDivida         = porGrupo('divida');
-  const estiloDeVida        = Math.max(0, totalDespesa - custoSobrevivencia - aportesInvestimento - custoDivida);
-  const saldo               = totalReceita - totalDespesa;
+  // Aporte é dinheiro guardado, não gasto (mesma regra de dashboards.js).
+  const totalDespesa        = soma(despesas) - aportesInvestimento;
+  const estiloDeVida        = Math.max(0, totalDespesa - custoSobrevivencia - custoDivida);
+  const guardado            = totalReceita - totalDespesa;
+  const saldo               = guardado - aportesInvestimento;
 
   document.getElementById('plan-renda-ativa').textContent   = formatCurrency(totalReceita);
   document.getElementById('plan-renda-passiva').textContent = formatCurrency(0);
@@ -295,7 +297,7 @@ async function carregarResumoFinanceiro(clienteId) {
   planejamentoDicasAtuais = gerarInsightsDashboard({
     totalReceita, totalDespesa, custoSobrevivencia, estiloDeVida,
     aportesInvestimento, custoDivida, saldo,
-    taxaPoupanca: totalReceita > 0 ? (saldo / totalReceita) * 100 : 0,
+    taxaPoupanca: totalReceita > 0 ? (guardado / totalReceita) * 100 : 0,
     totalTransacoes: validas.length
   });
 

@@ -12,6 +12,12 @@
  * mais o seletor "Vincular a uma Meta" em app.js) — isso é o que agora
  * mantém `metas.valor_economizado` sincronizado automaticamente.
  *
+ * ATUALIZAÇÃO — APORTE NÃO É GASTO:
+ * No banco o aporte continua com tipo 'despesa' (o dinheiro sai da
+ * carteira), mas na tela ele é dinheiro GUARDADO: fica fora de
+ * totalDespesas e de "Maiores Gastos". O saldo não muda:
+ * receitas − despesas − aportes.
+ *
  * ATUALIZAÇÃO — GRUPOS 'divida' E 'transferencia':
  *   - 'divida' (Dívidas e Financiamentos): despesa real, dinheiro que
  *     sai de verdade do controle da pessoa — continua contando em
@@ -92,9 +98,9 @@ const DashboardModule = (() => {
             rendaPassiva:         0, // categorias não distingue ativa/passiva hoje — fica sempre 0 (ver nota abaixo)
             rendaAtiva:           0,
             totalReceitas:        0,
-            totalDespesas:        0, // essencial + estilo_de_vida + investimento + divida (transferencia NUNCA entra aqui)
+            totalDespesas:        0, // essencial + estilo_de_vida + divida (aporte e transferencia NUNCA entram aqui)
             saldo:                0, // ALIAS de saldoDisponivel — mantido para não quebrar quem já lê `.saldo`
-            saldoDisponivel:      0, // = totalReceitas - totalDespesas (já exclui o alocado, pois investimento é uma despesa)
+            saldoDisponivel:      0, // = totalReceitas - totalDespesas - aportesInvestimento
             totalAlocado:         0, // ALIAS de aportesInvestimento — nome explícito p/ exibição no dashboard
             cobertura:            0
         };
@@ -122,12 +128,12 @@ const DashboardModule = (() => {
             if (t.tipo === 'receita') {
                 metrics.totalReceitas += valor;
                 metrics.rendaAtiva    += valor;
+            } else if (grupo === 'investimento') {
+                metrics.aportesInvestimento += valor; // guardado, não gasto
             } else {
                 metrics.totalDespesas += valor;
                 if (grupo === 'essencial') {
                     metrics.custoDeSobrevivencia += valor;
-                } else if (grupo === 'investimento') {
-                    metrics.aportesInvestimento += valor;
                 } else if (grupo === 'divida') {
                     metrics.custoDivida += valor;
                 } else {
@@ -136,13 +142,9 @@ const DashboardModule = (() => {
             }
         });
 
-        // saldoDisponivel = tudo que entrou menos tudo que saiu (fora
-        // transferências, que não passam por aqui — ver return acima).
-        // Como 'investimento' e 'divida' já são despesas somadas em
-        // totalDespesas, o dinheiro alocado em metas/caixinhas e o
-        // pagamento de dívidas JÁ estão excluídos aqui — não subtraímos
-        // de novo (isso duplicaria o desconto).
-        metrics.saldoDisponivel = metrics.totalReceitas - metrics.totalDespesas;
+        // saldoDisponivel = o que entrou, menos o que foi gasto, menos o
+        // que foi guardado (fora transferências — ver return acima).
+        metrics.saldoDisponivel = metrics.totalReceitas - metrics.totalDespesas - metrics.aportesInvestimento;
         metrics.saldo           = metrics.saldoDisponivel; // alias retrocompatível
         metrics.totalAlocado    = metrics.aportesInvestimento; // alias com nome explícito
 
@@ -157,7 +159,7 @@ const DashboardModule = (() => {
         const breakdown = {};
 
         transactions
-            .filter(t => t.tipo === 'despesa' && t.categorias?.grupo !== 'transferencia')
+            .filter(t => t.tipo === 'despesa' && !['transferencia', 'investimento'].includes(t.categorias?.grupo))
             .forEach(t => {
                 const category = t.categorias?.nome || 'Sem Categoria';
                 breakdown[category] = (breakdown[category] || 0) + parseFloat(t.valor || 0);
@@ -270,7 +272,7 @@ const DashboardModule = (() => {
                 // classe .bi-detail reaproveitada dentro do resume-item
                 // do saldo). Não quebra nada se o elemento não existir.
                 UIModule.setText('saldoAlocadoDetalhe',
-                    m.totalAlocado > 0 ? `já descontado ${UIModule.formatCurrency(m.totalAlocado)} em Metas/Investimentos` : '');
+                    m.totalAlocado > 0 ? `já descontado ${UIModule.formatCurrency(m.totalAlocado)} que você guardou ou investiu` : '');
 
                 UIModule.setText('biSurvivalCost', UIModule.formatCurrency(m.custoDeSobrevivencia));
                 UIModule.setText('biLifestyleCost', UIModule.formatCurrency(m.custoDeVida));

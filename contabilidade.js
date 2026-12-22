@@ -106,7 +106,9 @@ function calcularDRE(transacoes) {
         .sort((a, b) => b[1] - a[1])
         .map(([nome, valor]) => ({ nome, valor }));
 
-    const gruposDespesa = ['essencial', 'estilo_de_vida', 'investimento', 'divida'];
+    // Investimento não é despesa: aparece depois do resultado, como destino
+    // do dinheiro que o cliente guardou.
+    const gruposDespesa = ['essencial', 'estilo_de_vida', 'divida'];
     const labelsGrupo = {
         essencial:      'Custo Essencial (Sobrevivência)',
         estilo_de_vida: 'Estilo de Vida',
@@ -114,7 +116,7 @@ function calcularDRE(transacoes) {
         divida:         'Dívidas e Financiamentos'
     };
 
-    const blocosDespesa = gruposDespesa.map(grupo => {
+    const montarBloco = (grupo) => {
         const transacoesDoGrupo = despesas.filter(t => (t.categorias?.grupo || 'estilo_de_vida') === grupo);
         const subtotal = transacoesDoGrupo.reduce((s, t) => s + Math.abs(parseFloat(t.valor) || 0), 0);
 
@@ -129,7 +131,10 @@ function calcularDRE(transacoes) {
             .map(([nome, valor]) => ({ nome, valor }));
 
         return { grupo, label: labelsGrupo[grupo], subtotal, linhas };
-    });
+    };
+
+    const blocosDespesa     = gruposDespesa.map(montarBloco);
+    const blocoInvestimento = montarBloco('investimento');
 
     const totalDespesas = blocosDespesa.reduce((s, b) => s + b.subtotal, 0);
     const resultado      = totalReceitas - totalDespesas;
@@ -142,6 +147,8 @@ function calcularDRE(transacoes) {
         totalDespesas,
         resultado,
         margem,
+        blocoInvestimento,
+        sobraEmConta: resultado - blocoInvestimento.subtotal,
         totalTransacoesTransferencia: (transacoes || []).length - semTransferencia.length
     };
 }
@@ -169,6 +176,20 @@ function renderDRE(container, dre, meta) {
             <td>${_fmtMoeda(bloco.subtotal)}</td>
         </tr>
     `).join('');
+
+    const inv = dre.blocoInvestimento;
+    const linhasInvestimentoHtml = !inv.linhas.length ? '' : `
+                <tr class="dre-secao"><td colspan="2">DESTINO DO QUE FOI GUARDADO</td></tr>
+                <tr class="dre-subtitulo"><td colspan="2">${inv.label}</td></tr>
+                ${inv.linhas.map(l => `
+                <tr class="dre-linha">
+                    <td class="dre-linha__nome">${escaparHtml(l.nome)}</td>
+                    <td>${_fmtMoeda(l.valor)}</td>
+                </tr>`).join('')}
+                <tr class="dre-subtotal">
+                    <td>${dre.sobraEmConta >= 0 ? 'Sobrou em conta' : 'Investido além do resultado do período'}</td>
+                    <td>${_fmtMoeda(Math.abs(dre.sobraEmConta))}</td>
+                </tr>`;
 
     const corResultado = dre.resultado >= 0 ? 'positivo' : 'negativo';
 
@@ -199,6 +220,7 @@ function renderDRE(container, dre, meta) {
                     <td>Margem de poupança</td>
                     <td>${dre.margem.toFixed(1)}%</td>
                 </tr>
+                ${linhasInvestimentoHtml}
             </tbody>
         </table>
         ${dre.totalTransacoesTransferencia > 0

@@ -235,6 +235,8 @@ const GestaoLancamentosAdmin = (() => {
   let filtroTexto = '';
   let filtroTipo = '';
 
+  const ehAporte = (t) => t.tipo === 'despesa' && t.categorias?.grupo === 'investimento';
+
   function renderAba() {
     const lista = document.getElementById('lanc-gestao-lista');
     if (!lista) return;
@@ -243,7 +245,7 @@ const GestaoLancamentosAdmin = (() => {
     const termo = filtroTexto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
     const visiveis = todas.filter(t => {
-      if (filtroTipo && t.tipo !== filtroTipo) return false;
+      if (filtroTipo === 'investimento' ? !ehAporte(t) : filtroTipo && (t.tipo !== filtroTipo || ehAporte(t))) return false;
       if (!termo) return true;
       const alvo = `${t.descricao || ''} ${t.categorias?.nome || ''}`.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
       return alvo.includes(termo);
@@ -251,8 +253,8 @@ const GestaoLancamentosAdmin = (() => {
 
     const info = document.getElementById('lanc-gestao-info');
     if (info) {
-      const tot = (tipo) => visiveis.filter(t => t.tipo === tipo).reduce((s, t) => s + Math.abs(parseFloat(t.valor) || 0), 0);
-      info.textContent = `${visiveis.length} de ${todas.length} lançamento(s) · ${ctx.periodoLabel || ''} · entradas ${moeda(tot('receita'))} · saídas ${moeda(tot('despesa'))}`;
+      const tot = (tipo) => visiveis.filter(t => (ehAporte(t) ? 'investimento' : t.tipo) === tipo).reduce((s, t) => s + Math.abs(parseFloat(t.valor) || 0), 0);
+      info.textContent = `${visiveis.length} de ${todas.length} lançamento(s) · ${ctx.periodoLabel || ''} · entradas ${moeda(tot('receita'))} · gastos ${moeda(tot('despesa'))} · investido ${moeda(tot('investimento'))}`;
     }
 
     const LIMITE = 300;
@@ -267,7 +269,7 @@ const GestaoLancamentosAdmin = (() => {
           <span title="${esc(t.descricao || '')}">${esc(t.descricao || '—')}</span>
           <span>${esc(t.categorias?.nome || 'Sem categoria')}</span>
           <span class="lanc-gestao__origem">${origemTxt(t.origem)}</span>
-          <span class="lanc-gestao__valor lanc-gestao__valor--${t.tipo}">${t.tipo === 'receita' ? '+' : '−'} ${moeda(Math.abs(parseFloat(t.valor) || 0))}</span>
+          <span class="lanc-gestao__valor lanc-gestao__valor--${ehAporte(t) ? 'aporte' : t.tipo}">${t.tipo === 'receita' ? '+' : '−'} ${moeda(Math.abs(parseFloat(t.valor) || 0))}</span>
           <span class="lanc-gestao__acoes">
             <button type="button" class="lanc-gestao__btn" data-acao="editar" title="Editar">✏️</button>
             <button type="button" class="lanc-gestao__btn" data-acao="excluir" title="Excluir">🗑️</button>
