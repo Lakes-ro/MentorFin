@@ -148,6 +148,8 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - `SomModule.tocar()` é assíncrona.
 - iPhone só recebe push com o app na Tela de Início (iOS 16.4+), o que depende das meta tags e do `manifest.json` no `<head>`.
 
+- **Convite "Ativar avisos" e lembretes não interrompem** (pedido do Gama): somem na tela Transações, com janela aberta ou com um campo em uso, e voltam depois (`pessoaOcupada`, `notifications.js`). O prazo só conta o tempo à vista. Aviso novo no rodapé usa `mostrarQuandoLivre`.
+
 ### iPhone
 - As regras ficam no fim de `style.css`, `carteiras.css` e `admin.css`. Mantenha-as por último, porque dependem da ordem.
 - Campo com letra menor que 16px faz o Safari dar zoom ao tocar. Em tela de toque, todos vão a 16px. Campo novo não precisa de nada.
