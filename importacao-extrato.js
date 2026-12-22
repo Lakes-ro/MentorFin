@@ -82,9 +82,10 @@ const ORDEM_GRUPOS_COMBO = ['renda', 'essencial', 'estilo_de_vida', 'investiment
 /**
  * @param {string} descricao - descrição original da linha do extrato
  * @param {number} valor - valor com sinal (negativo = despesa)
+ * @param {boolean} faturaCartao - linha veio do CSV da fatura do cartão
  * @returns {{ tipo: string, grupo: string|null, descricaoLimpa: string, bloquearCategoria: boolean }}
  */
-function preClassificarTransacao(descricao, valor) {
+function preClassificarTransacao(descricao, valor, faturaCartao = false) {
     const desc = (descricao || '').toLowerCase();
     const tipoPorValor = valor >= 0 ? 'Receita' : 'Despesa';
 
@@ -100,7 +101,9 @@ function preClassificarTransacao(descricao, valor) {
     }
 
     // 2) Gestão de Cartão de Crédito
-    if (desc.includes('pagamento de fatura')) {
+    // Na fatura, "Pagamento recebido" é o outro lado do "Pagamento de fatura"
+    // da conta: não é renda.
+    if (desc.includes('pagamento de fatura') || (faturaCartao && desc.includes('pagamento recebido'))) {
         return {
             tipo: 'Transferência Interna',
             grupo: 'Transferência Interna (não conta como ganho)',
@@ -283,6 +286,19 @@ function encontrarColuna(headers, candidatos) {
     return null;
 }
 
+/**
+ * CSV da FATURA do cartão (Nubank: "date,title,amount"). O extrato da conta
+ * usa outras colunas. Se a maioria dos valores for negativa, o arquivo já
+ * segue o sinal da conta e nada é invertido.
+ */
+function ehCsvDeFaturaCartao(headers, valores) {
+    const nomes = headers.map(h => normalizarTexto(h));
+    if (!['date', 'title', 'amount'].every(n => nomes.includes(n))) return false;
+    const positivos = valores.filter(v => v > 0).length;
+    const negativos = valores.filter(v => v < 0).length;
+    return positivos >= negativos;
+}
+
 function parsearCsv(textoCsv) {
     if (typeof Papa === 'undefined') {
         throw new Error('Biblioteca de leitura de CSV não carregou (PapaParse). Verifica a conexão e recarrega a página.');
@@ -307,12 +323,16 @@ function parsearCsv(textoCsv) {
         );
     }
 
+    const faturaCartao = !colTipo && ehCsvDeFaturaCartao(headers, resultado.data.map(l => normalizarValorImportacao(l[colValor])));
+
     return resultado.data.map(linha => {
         const data       = normalizarDataImportacao(linha[colData]);
         const valorBruto = normalizarValorImportacao(linha[colValor]);
         const descricao  = (linha[colDescricao] || '(sem descrição)').trim();
 
-        let tipo = valorBruto < 0 ? 'despesa' : 'receita';
+        // Na fatura do cartão o sinal é o contrário do extrato da conta:
+        // compra vem positiva; pagamento e estorno vêm negativos.
+        let tipo = (faturaCartao ? valorBruto > 0 : valorBruto < 0) ? 'despesa' : 'receita';
         if (colTipo) {
             const tipoTexto = normalizarTexto(linha[colTipo]);
             if (tipoTexto.includes('receita') || tipoTexto.includes('credit')) tipo = 'receita';
@@ -325,7 +345,8 @@ function parsearCsv(textoCsv) {
             descricao,
             valorAbs:   Math.abs(valorBruto),
             tipo,
-            importHash: null
+            importHash: null,
+            faturaCartao
         };
     });
 }
@@ -519,7 +540,7 @@ async function processarArquivoImportacao() {
 
             // Regras Nubank (RDB, fatura, reembolso, "Compra no débito -")
             const valorComSinal   = linha.tipo === 'despesa' ? -linha.valorAbs : linha.valorAbs;
-            const preClassificacao = preClassificarTransacao(linha.descricao, valorComSinal);
+            const preClassificacao = preClassificarTransacao(linha.descricao, valorComSinal, linha.faturaCartao);
             const descricaoFinal   = preClassificacao.descricaoLimpa || linha.descricao;
 
             let classificacao;
@@ -567,6 +588,7 @@ async function processarArquivoImportacao() {
         if (totalDuplicadas > 0)   mensagem += ` ${totalDuplicadas} já tinham sido importado(s) antes e vêm desmarcado(s) por padrão.`;
         if (totalPossiveisDuplicatasManuais > 0) mensagem += ` ${totalPossiveisDuplicatasManuais} parecem gastos que você já lançou à mão (mesma data e valor) — vêm desmarcados; marque se forem gastos diferentes.`;
         if (totalSemCategoria > 0) mensagem += ` ${totalSemCategoria} ainda estão sem categoria (marcadas com uma barra âmbar) — clique no campo Categoria e digite para buscar.`;
+        if (linhasValidas.some(l => l.faturaCartao)) mensagem += ' 💳 Reconheci uma fatura de cartão: compras entram como despesa, e pagamentos e estornos como entrada.';
         mensagem += avisoPdf;
         exibirStatusImportacao(mensagem, false);
 

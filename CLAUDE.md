@@ -77,9 +77,13 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - Filtros Período, Tipo e Carteira se combinam. O de Carteira só aparece com 2 ou mais e inclui as arquivadas.
 - Transferência aparece nas duas carteiras. Lançamento sem `carteira_id` só aparece em "Todas".
 
+### Metas
+- Ao editar um aporte, a meta atual vai para `atualizarSeletorDeMeta` por parâmetro. Não defina `.value` do seletor antes de as opções existirem: isso desligava a meta ao salvar.
+
 ### Importação
 - `import_hash` evita importar o mesmo extrato duas vezes. Linhas iguais no mesmo arquivo recebem sufixo (`#2`, `#3`), para a segunda compra igual não sumir. **Não mude o hash da 1ª ocorrência**: ele precisa bater com o que já está no banco.
 - "⚠️ Parece já lançada": mesma data e valor de um lançamento manual. A linha vem desmarcada.
+- CSV com as colunas `date`, `title` e `amount` é fatura de cartão: o sinal é invertido (compra positiva vira despesa) e "Pagamento recebido" vira transferência, não renda. Se a maioria dos valores for negativa, o sinal fica como está.
 - PDF: colunas reconhecidas pelo centro ou pela borda direita, com conferência de saldo quando o extrato permite. PDF escaneado (imagem) não é lido.
 
 ### Viver de renda
@@ -96,6 +100,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - Realtime: `planejamentos`, `mensagens_cliente`, `notificacoes_admin`.
 - RLS: o cliente só escreve nas próprias `categorias`, `carteiras` e `transacoes`.
 - Mudança em produção só com aprovação do Gama.
+- `on_nova_categoria` e `zz_mf_nova_categoria` não avisam em dobro: `mf_notificar_admins` ignora aviso do mesmo tipo e cliente criado nos últimos 15 segundos. Não remova nenhum dos dois por duplicidade.
 - Texto vindo do banco ou digitado por alguém (nome, categoria, meta, descrição, planejamento) passa por `escaparHtml` (`seguranca.js`) antes de ir para `innerHTML`.
 
 ## 6. Pendências
@@ -103,7 +108,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - **Compras parceladas:** `categorias.js` já considera a tabela `compras_parceladas`, mas ela **não existe no banco** e falta o código que cria parcelas.
 - **`carteiras-admin.js`:** citado em resumo antigo, nunca chegou ao repositório.
 - **Contrapartida de investimento na importação (RDB):** `carteiraDeDestino` e `irmaInvestimento` existem em `carteiras.js`, mas ninguém chama.
-- **Banco, a conferir:** dois gatilhos em `categorias` (`on_nova_categoria`, `zz_mf_nova_categoria`) parecem avisar o mentor em dobro; `trg_fn_definir_carteira` e `trg_fn_transferencia_espelho` são executáveis por `anon`; proteção contra senha vazada desligada; um grupo de categorias duplicadas.
+- **Banco, a conferir:** `trg_fn_definir_carteira` e `trg_fn_transferencia_espelho` são executáveis por `anon`; proteção contra senha vazada desligada; um grupo de categorias duplicadas.
 - **Ainda não testado:** banco real, extratos PDF reais, som e push em aparelhos.
 
 ## 7. Histórico de mesclas
