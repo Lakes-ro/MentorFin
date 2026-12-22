@@ -60,7 +60,9 @@ const UIModule = (() => {
             const msgDiv = document.createElement('div');
             msgDiv.className = `message message--${type}`;
             msgDiv.textContent = message;
+            // display: a classe .message nasce escondida no style.css
             msgDiv.style.cssText = `
+                display: block;
                 position: fixed;
                 top: calc(20px + env(safe-area-inset-top, 0px));
                 right: 20px;
