@@ -50,7 +50,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 | `viver-de-renda.js` | Simulador "viver de renda" (tela Metas) |
 | `ciclo.js` | Ciclo financeiro (mês que não começa no dia 1) |
 | `som.js`, `push.js`, `notifications.js`, `service-worker.js` | Som, push, lembretes (`NotificacoesModule`) |
-| `gamificacao.js`, `tour.js` | Níveis e conquistas, tour guiado |
+| `gamificacao.js`, `tour.js` | Níveis, missões, baú da semana e conquistas; tour guiado |
 | `categorias.js`, `clientes.js`, `dashboards.js`, `contabilidade.js`, `razonete.js`, `lancamentos-*.js`, `regras-admin.js`, `mensagens-admin.js`, `notificacoes-admin.js` | Painel do mentor |
 | `app client.js` | Nenhuma página carrega. Versão antiga, mantida até o Gama decidir |
 
@@ -132,7 +132,18 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - O risco existe em dois lugares: `classificarRisco` (`dashboards.js`) e `calcular_risco_cliente` (banco, dispara os avisos). Mude os dois juntos.
 
 ### Metas
+- O formulário "Adicionar Meta" oferece ideias prontas (`ideiasDeMeta`, `goals.js`), com valores pequenos, e diz em quantas semanas a pessoa chega lá. O cartão da meta mostra só o próximo passo (10, 25, 50, 75 ou 100%, `proximoDegrau`), não o total que falta.
 - Ao editar um aporte, a meta atual vai para `atualizarSeletorDeMeta` por parâmetro. Não defina `.value` do seletor antes de as opções existirem: isso desligava a meta ao salvar.
+
+### Missões, baú e conquistas (`gamificacao.js`)
+- Pedido do Gama: mais missões, possíveis e envolventes. O que prende é hábito bom: **nunca premiar gasto, quantidade de lançamentos ou cliques, nem punir quem falha uma semana**. O bônus do baú é fixo, sem sorteio (sorteio imita jogo de azar).
+- Os alvos vêm do ritmo da própria pessoa nas últimas 4 semanas: quem gasta acima do recomendado recebe 90% da própria média, não o ideal de uma vez.
+- 4 missões por semana, mais uma quando um cofrinho está perto do próximo passo. À vista ficam 3; o resto, em "Ver mais". O desafio (missão D) alterna entre três tipos e só depende de semanas passadas, para não mudar no meio da semana.
+- O botão "Guardar" abre o lançamento com descrição, categoria e meta preenchidas (`prepararDinheiroGuardado`, `app.js`), sem mexer num lançamento já começado.
+- 3 missões abrem o baú. As que dependem do limite só fecham no domingo; por isso o resultado da semana anterior aparece no baú.
+- 4 semanas seguidas em dia dão um escudo, que cobre uma semana em branco.
+- Regras novas valem a partir de `INICIO_V3`. Regra nova de pontos precisa da própria data de início: o XP é recalculado do histórico inteiro, e sem a data todos sobem de nível de uma vez.
+- Se mudarem as conquistas, troque a chave de `chaveStorage`, senão a pessoa recebe comemoração por coisa antiga.
 
 ### Importação
 - `import_hash` evita importar o mesmo extrato duas vezes. Linhas iguais no mesmo arquivo recebem sufixo (`#2`, `#3`), para a segunda compra igual não sumir. **Não mude o hash da 1ª ocorrência**: ele precisa bater com o que já está no banco.

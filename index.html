@@ -538,17 +538,20 @@
                     </button>
 
                     <div id="addMetaForm" class="hidden" style="padding: 20px; background: rgba(100, 150, 255, 0.08); border-radius: 10px; margin-bottom: 15px; border: 1px solid rgba(100, 150, 255, 0.2);">
+                        <p class="meta-ideias__titulo">Toque numa ideia ou escreva a sua:</p>
+                        <div id="metaIdeias" class="meta-ideias"></div>
                         <form onsubmit="handleAddMeta(event)">
                             <div class="form-row">
                                 <div class="form-group">
                                     <label>Nome da Meta</label>
-                                    <input type="text" id="metaName" placeholder="Ex: Fundo de Emergência" required>
+                                    <input type="text" id="metaName" placeholder="Ex: Reserva para imprevistos" required>
                                 </div>
                                 <div class="form-group">
-                                    <label>Valor Necessário (R$)</label>
-                                    <input type="number" inputmode="decimal" id="metaValue" placeholder="0,00" step="0.01" min="0" required>
+                                    <label>Quanto quer juntar (R$)</label>
+                                    <input type="number" inputmode="decimal" id="metaValue" placeholder="0,00" step="0.01" min="0" required oninput="atualizarRitmoDaMeta()">
                                 </div>
                             </div>
+                            <p id="metaRitmo" class="meta-ritmo" aria-live="polite"></p>
                             <button type="submit" class="btn btn--primary">Criar Meta</button>
                         </form>
                     </div>

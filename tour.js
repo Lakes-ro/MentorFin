@@ -35,7 +35,7 @@ const TourModule = (() => {
             icone: '📅',
             titulo: 'Uma semana de cada vez',
             texto: 'Não precisa abrir o app todo dia. O importante é que os gastos de cada semana estejam lançados até domingo.',
-            dica: 'Semana sem nenhum gasto? Toque em “Não tive gastos”. Cada semana em dia vale pontos e aumenta a sua sequência 🔥.'
+            dica: 'Semana sem nenhum gasto? Toque em “Não tive gastos”. Faça 3 missões na semana e abra o baú 🎁: ele vale pontos extras.'
         },
         {
             icone: '💯',
