@@ -807,6 +807,7 @@
 .razonete-item:hover       { background: var(--bg-input); }
 .razonete-item.receita     { border-left-color: var(--accent-primary); }
 .razonete-item.despesa     { border-left-color: var(--accent-danger); }
+.razonete-item.aporte      { border-left-color: #7b96ff; }
 
 .razonete-item-info     { display: flex; flex-direction: column; gap: 0.15rem; flex: 1; min-width: 0; }
 .razonete-cliente-nome  { font-size: 0.95rem; font-weight: 700; color: var(--accent-primary); }
@@ -816,6 +817,7 @@
 .razonete-valor         { font-size: 1rem; font-weight: 700; font-family: var(--font-mono); white-space: nowrap; flex-shrink: 0; }
 .razonete-valor.positivo { color: var(--accent-primary); }
 .razonete-valor.negativo { color: var(--accent-danger); }
+.razonete-valor.aporte   { color: #7b96ff; }
 
 /* ── Modal ────────────────────────────────────────────────────── */
 .modal-overlay {

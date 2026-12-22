@@ -45,6 +45,8 @@ const TransactionsModule = (() => {
 
     const esc = (texto) => (typeof escaparHtml === 'function' ? escaparHtml(texto) : String(texto ?? ''));
 
+    const ehAporte = (t) => t.tipo === 'despesa' && t.categorias?.grupo === 'investimento';
+
     const formatTransaction = (t) => {
         const data = t.data_competencia
             ? new Date(t.data_competencia + 'T00:00:00').toLocaleDateString('pt-BR')
@@ -63,16 +65,18 @@ const TransactionsModule = (() => {
             : `${esc(categoriaNome)}${descricao}`;
 
         const valorFormatado = UIModule.formatCurrency(t.valor);
+        // Aporte sai da carteira, mas é dinheiro guardado: não aparece como gasto.
+        const classeTipo = ehAporte(t) ? 'aporte' : t.tipo;
 
         return `
-            <div class="transaction-item ${t.tipo}" data-transaction-id="${t.id}">
+            <div class="transaction-item ${classeTipo}" data-transaction-id="${t.id}">
                 <div class="transaction-info">
                     <div class="transaction-description">${linhaDesc}</div>
                     <div class="transaction-category">${esc(linhaCategoria)}</div>
                     <div class="transaction-date">${data}</div>
                 </div>
                 <div class="transaction-value-actions">
-                    <div class="transaction-value ${t.tipo}">
+                    <div class="transaction-value ${classeTipo}">
                         ${t.tipo === 'receita' ? '+' : '−'} ${valorFormatado}
                     </div>
                     <div class="transaction-actions">
@@ -148,7 +152,9 @@ const TransactionsModule = (() => {
             }
 
             if (filter.type && filter.type !== 'all') {
-                source = source.filter(t => t.tipo === filter.type);
+                source = source.filter(t => filter.type === 'investimento'
+                    ? ehAporte(t)
+                    : t.tipo === filter.type && !ehAporte(t));
             }
 
             if (filter.carteiraId) {

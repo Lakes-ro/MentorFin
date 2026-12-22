@@ -588,9 +588,13 @@ function preencherAnaliseCliente() {
     const taxa = ((m.saldoDisponivel + m.aportesInvestimento) / renda) * 100;
     el.textContent = `${taxa.toFixed(0)}%`;
     el.classList.add(taxa >= 20 ? 'bi-value--bom' : taxa >= 0 ? 'bi-value--atencao' : 'bi-value--ruim');
+    const pctInvestido = (m.aportesInvestimento / renda) * 100;
+    const composicao = m.aportesInvestimento > 0 && m.saldoDisponivel >= 0
+        ? ` · ${pctInvestido.toFixed(0)}% investido + ${(taxa - pctInvestido).toFixed(0)}% que sobrou`
+        : '';
     UIModule.setText('biSavingsRateDetail',
-        taxa >= 20 ? 'ótimo — você guardou 20% ou mais do que recebeu'
-        : taxa >= 0 ? `do que você recebeu · o recomendado é guardar 20%`
+        taxa >= 20 ? `ótimo — você guardou 20% ou mais do que recebeu${composicao}`
+        : taxa >= 0 ? `do que você recebeu · o recomendado é guardar 20%${composicao}`
         : 'você gastou mais do que recebeu');
 }
 

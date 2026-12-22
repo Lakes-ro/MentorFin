@@ -77,6 +77,12 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - Filtros Período, Tipo e Carteira se combinam. O de Carteira só aparece com 2 ou mais e inclui as arquivadas.
 - Transferência aparece nas duas carteiras. Lançamento sem `carteira_id` só aparece em "Todas".
 
+### Investimento não é gasto
+- No banco, o aporte continua com `tipo = 'despesa'` (o dinheiro sai da carteira). Nas telas e nos cálculos, o grupo `investimento` é dinheiro **guardado** e fica fora de "Despesas", "Maiores Gastos" e do risco.
+- Fórmulas, iguais para cliente e mentor: despesas = gastos sem aporte e sem transferência; guardado = receitas − despesas; sobra em conta = guardado − aportes; taxa de poupança = guardado ÷ receitas.
+- Na DRE, investimento vem depois do resultado, como destino do que foi guardado.
+- O risco existe em dois lugares: `classificarRisco` (`dashboards.js`) e `calcular_risco_cliente` (banco, dispara os avisos). Mude os dois juntos.
+
 ### Metas
 - Ao editar um aporte, a meta atual vai para `atualizarSeletorDeMeta` por parâmetro. Não defina `.value` do seletor antes de as opções existirem: isso desligava a meta ao salvar.
 

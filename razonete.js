@@ -155,16 +155,19 @@ async function renderRazonete() {
 
   let query = supabaseClient
     .from('transacoes')
-    .select('id, valor, tipo, descricao, data_competencia, client_id, categorias(nome, grupo)')
+    .select(`id, valor, tipo, descricao, data_competencia, client_id, ${filtroTipo === 'investimento' ? 'categorias!inner' : 'categorias'}(nome, grupo)`)
     .in('client_id', clienteIds)
     .order('data_competencia', { ascending: false })
     .limit(200);
 
-  if (filtroTipo) query = query.eq('tipo', filtroTipo);
+  // Aporte é dinheiro guardado: tem filtro próprio e não entra em "Despesa".
+  if (filtroTipo) query = query.eq('tipo', filtroTipo === 'receita' ? 'receita' : 'despesa');
+  if (filtroTipo === 'investimento') query = query.eq('categorias.grupo', 'investimento');
   if (inicio)      query = query.gte('data_competencia', inicio);
   if (fim)          query = query.lte('data_competencia', fim);
 
-  const { data, error } = await query;
+  const { data: linhas, error } = await query;
+  const data = filtroTipo === 'despesa' ? linhas?.filter(t => t.categorias?.grupo !== 'investimento') : linhas;
 
   if (error) { showToast('Erro ao carregar razonete: ' + error.message, 'error'); return; }
 
@@ -176,17 +179,18 @@ async function renderRazonete() {
   lista.innerHTML = data.map(t => {
     const cliente        = allClientes.find(c => c.id === t.client_id);
     const isReceita       = t.tipo === 'receita';
+    const isAporte        = !isReceita && t.categorias?.grupo === 'investimento';
     const valor           = Math.abs(t.valor);
     const categoriaLabel  = t.categorias?.nome || t.descricao || '—';
 
     return `
-      <div class="razonete-item ${t.tipo}">
+      <div class="razonete-item ${isAporte ? 'aporte' : t.tipo}">
         <div class="razonete-item-info">
-          <span class="razonete-cliente-nome ${isReceita ? '' : 'despesa'}">${escaparHtml(cliente?.nome || '—')}</span>
+          <span class="razonete-cliente-nome ${isReceita || isAporte ? '' : 'despesa'}">${escaparHtml(cliente?.nome || '—')}</span>
           <span class="razonete-descricao">${escaparHtml(categoriaLabel)}</span>
           <span class="razonete-data">${formatDate(t.data_competencia)}</span>
         </div>
-        <span class="razonete-valor ${isReceita ? 'positivo' : 'negativo'}">
+        <span class="razonete-valor ${isReceita ? 'positivo' : isAporte ? 'aporte' : 'negativo'}">
           ${isReceita ? '+' : '-'}${formatCurrency(valor)}
         </span>
       </div>
