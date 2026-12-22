@@ -323,3 +323,28 @@
 .parc-fatura li span:last-child { white-space: nowrap; }
 .parc-fatura em { font-style: normal; font-size: 11px; padding: 1px 6px; margin-left: 4px; border-radius: 6px; background: rgba(100, 150, 255, 0.18); color: var(--accent); }
 @media (max-width: 768px) { .cart-card--credito { flex-basis: 196px; } }
+
+/* ── Ajuda para preencher a transação (guia-lancamento.js) ──── */
+.trans-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.guia-campo--ativo { border-radius: 10px; outline: 2px solid var(--accent); outline-offset: 6px; }
+.guia-lanc {
+  margin: 14px 0 20px; padding: 14px 16px;
+  background: #1b2140; border: 1px solid rgba(100, 150, 255, 0.5); border-radius: 12px;
+  color: var(--text-primary); font-size: 14px; line-height: 1.5;
+}
+.guia-lanc__topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #fff; font-size: 15px; }
+.guia-lanc__fechar { width: 32px; height: 32px; flex-shrink: 0; background: none; border: none; color: var(--text-mid); font-size: 15px; cursor: pointer; }
+.guia-lanc p { margin: 4px 0 0; }
+.guia-lanc ul { margin: 10px 0 0; padding-left: 18px; font-size: 13px; color: var(--text-mid); }
+.guia-lanc li { margin-bottom: 6px; }
+.guia-lanc__acoes { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+.guia-lanc__acoes span { margin-right: auto; font-size: 12px; color: var(--text-mid); }
+.guia-lanc__acoes .btn { width: auto; padding: 9px 18px; font-size: 14px; }
+.trans-conf {
+  margin: 0 0 14px; padding: 11px 14px;
+  background: rgba(100, 150, 255, 0.07); border: 1px solid var(--border); border-radius: 10px;
+  font-size: 13.5px; line-height: 1.5; color: var(--text-primary);
+}
+.trans-conf--ok { background: rgba(52, 211, 153, 0.08); border-color: rgba(52, 211, 153, 0.4); }
+.trans-conf p { margin: 0; }
+.trans-conf .trans-conf__aviso { margin-top: 6px; color: #fbbf24; }

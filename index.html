@@ -299,7 +299,10 @@
             <!-- TRANSAÇÕES CLIENTE -->
             <section id="cli-transactions" class="view-section">
                 <div class="card">
-                    <h3>➕ Registrar Transação</h3>
+                    <div class="trans-topo">
+                        <h3>➕ Registrar Transação</h3>
+                        <button type="button" class="gami-link" onclick="GuiaLancamentoModule.abrir()">❓ Como preencher</button>
+                    </div>
                     <form onsubmit="handleAddTransaction(event)">
                         <div class="form-group">
                             <label>Descrição (opcional — ex.: o que foi ou onde foi o gasto)</label>
@@ -349,6 +352,8 @@
                             </div>
                             <p class="cart-dica" id="transParcelasResumo" aria-live="polite"></p>
                         </div>
+                        <!-- Frase de conferência e avisos (guia-lancamento.js) -->
+                        <div class="trans-conf hidden" id="transConferencia" aria-live="polite"></div>
                         <button type="submit" class="btn btn--primary">Registrar</button>
                     </form>
                 </div>
@@ -764,6 +769,7 @@
 <script src="notifications.js"></script>
 <script src="tour.js"></script>
 <script src="parcelas.js"></script>
+<script src="guia-lancamento.js"></script>
 <script src="carteiras.js"></script>
 <script src="viver-de-renda.js"></script>
 
