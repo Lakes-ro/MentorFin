@@ -61,6 +61,8 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - Sem correspondência exata, a lista oferece "➕ Criar". Vale no registro, na edição e na revisão da importação. No painel do mentor, os campos de lançamento só buscam, não criam.
 - Texto digitado sem escolher **bloqueia o salvamento** (borda âmbar). Nunca salvar com a escolha anterior por baixo.
 - A lista abre com clique, digitação ou setas, e não ao receber foco pelo Tab (senão cobre o botão Registrar).
+- **Sugestão automática de categoria (função essencial, não pode se perder em mescla):** ao escrever a descrição, a categoria se preenche sozinha após 0,6 s de pausa ou ao sair do campo. Ordem: regra aprendida do cliente, regra global, sinônimo ou nome, regras fixas, semelhança.
+- A semelhança (um erro de digitação, como "viajem", ou uma palavra do nome da categoria) só vale no formulário, aparece com "(confira)" e não escolhe quando há mais de uma candidata. Não usar na importação.
 - Uma sugestão automática nunca troca uma categoria escolhida à mão.
 - Carteira criada pelo campo nasce com saldo 0 e `saldo_inicial_definido = false`; o card pede o saldo real depois.
 

@@ -379,6 +379,47 @@ const REGRAS_CLASSIFICACAO_LOCAL = [
     [/roupa|sapato|tenis|cal[çc]ado|mala de viagem/i,                'despesa', 'Roupas e Calçados'],
 ];
 
+// ══════════════════════════════════════════════════════════════
+// SEMELHANÇA — último recurso do formulário (nunca da importação)
+// ══════════════════════════════════════════════════════════════
+// Palavras que aparecem em nomes de categoria mas não dizem o assunto.
+const PALAVRAS_GENERICAS = new Set([
+    'pagamento', 'pagar', 'compra', 'compras', 'conta', 'contas', 'gastos', 'despesa', 'despesas',
+    'fundo', 'troca', 'para', 'algo', 'alguem', 'entre', 'ganho', 'ajuda', 'receita', 'produto',
+    'transferencia', 'enviada', 'recebida', 'financiamento', 'manutencao', 'parente', 'outros', 'outras'
+]);
+
+/** Um único erro de digitação: letra trocada, a mais, a menos ou duas invertidas. */
+function umErroDeDigitacao(a, b) {
+    if (a === b || Math.abs(a.length - b.length) > 1) return false;
+    let i = 0;
+    while (i < a.length && a[i] === b[i]) i++;
+    if (a.length > b.length) return a.slice(i + 1) === b.slice(i);
+    if (a.length < b.length) return a.slice(i) === b.slice(i + 1);
+    return a.slice(i + 1) === b.slice(i + 1)
+        || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+}
+
+/**
+ * Nada bateu por palavra inteira: tenta, nesta ordem,
+ *   1. erro de digitação em um termo de 6+ letras ("viajem" → "viagem");
+ *   2. uma palavra própria do nome da categoria ("carona" → "Pagamento Carona").
+ * Se mais de uma categoria servir, não escolhe nenhuma. Sempre baixa confiança.
+ */
+function encontrarCategoriaPorSemelhanca(categorias, descricao) {
+    const palavras = textoParaMatch(descricao).split(/[^a-z0-9]+/).filter(p => p.length >= 5 && !PALAVRAS_GENERICAS.has(p));
+    if (!palavras.length) return null;
+
+    const unica = (serve) => {
+        const achadas = (categorias || []).filter(c => c.grupo !== 'transferencia' && serve(c));
+        return achadas.length === 1 ? achadas[0] : null;
+    };
+    const termosDe = (c) => [c.nome, ...(Array.isArray(c.palavras_chave) ? c.palavras_chave : [])].map(normalizarTexto);
+
+    return unica(c => termosDe(c).some(t => t.length >= 6 && palavras.some(p => p.length >= 6 && umErroDeDigitacao(p, t))))
+        || unica(c => normalizarTexto(c.nome).split(/[^a-z0-9]+/).some(t => palavras.includes(t)));
+}
+
 function classificarLocalmente(descricao) {
     const texto = textoParaMatch(descricao);
     if (!texto) return null;
@@ -528,6 +569,12 @@ async function preencherFormularioComClassificacao(resultado) {
 // ══════════════════════════════════════════════════════════════
 // AUTOCLASSIFY — núcleo do Smart Input
 // ══════════════════════════════════════════════════════════════
+/** false quando o texto do campo já mudou desde que a classificação começou. */
+function descricaoAindaVale(descricao) {
+    const campo = document.getElementById('transDescription');
+    return !campo || campo.value.trim() === descricao;
+}
+
 async function autoClassify(description) {
     const descricao = (description || '').trim();
     TransactionFormState.descricao = descricao;
@@ -618,6 +665,24 @@ async function autoClassify(description) {
             resultado = classificarLocalmente(descricao);
         }
 
+        // Reconheceu o assunto, mas o cliente não tem essa categoria: ainda vale tentar a semelhança
+        if (!resultado || !encontrarCategoriaCorrespondente(categoriasDisponiveis, resultado.categoriaNome, resultado.tipo)) {
+            const parecida = encontrarCategoriaPorSemelhanca(categoriasDisponiveis, descricao);
+            if (parecida) {
+                resultado = {
+                    tipo:          parecida.tipo,
+                    categoriaNome: parecida.nome,
+                    fallback:      false,
+                    local:         false,
+                    palavraChave:  true,
+                    confiancaAlta: false
+                };
+            }
+        }
+
+        // A pessoa continuou escrevendo: quem vale é a próxima rodada
+        if (!descricaoAindaVale(descricao)) return null;
+
         // 4) Nada reconheceu a descrição — não inventa nada
         if (!resultado) {
             // Sem isto, a categoria do lançamento anterior continuava valendo por baixo
@@ -678,20 +743,41 @@ function ligarSincronizacaoDeEstado() {
 // INITFORM — ponto de entrada do módulo
 // ══════════════════════════════════════════════════════════════
 
+const PAUSA_PARA_SUGERIR_MS = 600;
+
 function initForm(forcarData = false) {
     setSmartDate(forcarData);
 
     const campoDescricao = document.getElementById('transDescription');
     if (campoDescricao && !campoDescricao.dataset.smartInputListenerLigado) {
-        campoDescricao.addEventListener('blur', () => {
+        let ultimoTratado = '';
+        let espera = null;
+
+        const sugerir = () => {
+            clearTimeout(espera);
             const valor = campoDescricao.value.trim();
-            if (!valor) return;
+            // O mesmo texto já foi tratado: repetir só apagaria a dica e reabriria o aviso
+            if (valor.length < 3 || valor === ultimoTratado) return;
+            ultimoTratado = valor;
 
             if (typeof registerTransaction === 'function' && typeof ClientModule !== 'undefined') {
                 registerTransaction({ clienteId: ClientModule.getClientId(), descricao: valor });
             } else {
                 autoClassify(valor);
             }
+        };
+
+        // Sugere na pausa da digitação, sem precisar sair do campo; sair do campo antecipa
+        campoDescricao.addEventListener('input', () => {
+            clearTimeout(espera);
+            espera = setTimeout(sugerir, PAUSA_PARA_SUGERIR_MS);
+        });
+        campoDescricao.addEventListener('blur', sugerir);
+        // Lançamento registrado: a mesma descrição no próximo volta a ser analisada
+        campoDescricao.form?.addEventListener('reset', () => {
+            clearTimeout(espera);
+            ultimoTratado = '';
+            smartInputUltimaDescricao = null;
         });
         campoDescricao.dataset.smartInputListenerLigado = 'true';
     }
