@@ -124,6 +124,7 @@ const DatabaseModule = {
     async addTransactionsBulk(transactionsData) {
         const { data, error } = await supabaseClient.from('transacoes').insert(transactionsData.map(marcarComoLancamentoDoAdmin)).select();
         if (error) throw error;
+        atualizarClientesEmBreve();
         return data || [];
     }
 };
@@ -382,6 +383,7 @@ async function handleLancamentoManualAdmin(event) {
             await DatabaseModule.addTransactionsBulk(AportesModule.montarPar(linha, destinoId, categoriasCacheLancamentoManual));
         } else {
             await ClientModule.addTransaction(linha);
+            atualizarClientesEmBreve();
         }
 
         // Aprende a classificação pro futuro, igual acontece no painel

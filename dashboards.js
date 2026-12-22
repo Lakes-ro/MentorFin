@@ -3,14 +3,13 @@
  * Padrão: script global. Sem import/export.
  * Depende de: supabaseClient, allClientes, loadAllClientes,
  *             openModal, closeModal, showToast, formatCurrency,
- *             ligarBuscaClientes/aplicarBuscaClientes/textoBuscaCliente
- *             (admin.js), calcularDRE/renderDRE/calcularBalancete/
+ *             buscarTodasAsLinhas (admin.js), calcularDRE/renderDRE/calcularBalancete/
  *             renderBalancete/exportarParaPDF/abrirBalanceteAmpliado
  *             (contabilidade.js — carregado ANTES deste ficheiro).
  *
  * ATUALIZAÇÃO — ABAS DRE / BALANCETE NO MODAL "VER DASHBOARD":
  * O modal de dashboard de cada cliente (aberto pelo botão "📊 Ver
- * Dashboard" na grade de clientes) agora tem 3 abas: Resumo (o que já
+ * Dashboard" na lista de clientes) agora tem 3 abas: Resumo (o que já
  * existia: KPIs + gráficos + análise detalhada, tudo INTACTO), DRE
  * (Demonstração do Resultado) e Balancete (Balancete de Verificação).
  * `dashboardContextoAtual` guarda as transações e o nome do cliente do
@@ -23,8 +22,8 @@
  * filtro de período e o dashboard já abre no ciclo atual. Como Resumo, DRE,
  * Balancete e Balancete Ampliado leem o mesmo recorte, todos seguem o ciclo.
  *
- * ATUALIZAÇÃO — BUSCA: campo "Buscar cliente" acima da grade filtra
- * os cards por apelido, nome, e-mail, telefone ou CPF (ver admin.js).
+ * ONDE ABRE: botão "📊 Ver Dashboard" da lista de Clientes (clientes.js), que
+ * reúne o que era a antiga seção Dashboards (risco, busca e este botão).
  *
  * ATUALIZAÇÃO — LANÇAMENTOS PELO ADMIN: aba "📒 Lançamentos" e botões ✏️/🗑️
  * no painel "O que tem em …" (lancamentos-gestao.js). Depois de salvar,
@@ -67,97 +66,8 @@ let filtroGraficoDash = { grupo: null, categoria: null };
 let baseGraficosDash = null;
 
 function initDashboards() {
-  window.addEventListener('section:change', ({ detail }) => {
-    if (detail.section === 'dashboards') renderDashboards();
-  });
   initModalDashboardTabs();
   initFiltroPeriodoDashboard();
-  ligarBuscaClientes('dashboards-busca', 'dashboards-grid', 'dashboards-busca-contador');
-  renderDashboards();
-}
-
-async function renderDashboards() {
-  const grid = document.getElementById('dashboards-grid');
-  if (!grid) return;
-  grid.innerHTML = '<p class="empty-state">Carregando...</p>';
-
-  if (!allClientes.length) await loadAllClientes();
-
-  if (!allClientes.length) {
-    grid.innerHTML = '<p class="empty-state">Nenhum cliente cadastrado.</p>';
-    return;
-  }
-
-  const clienteIds = allClientes.map(c => c.id);
-  const riscos     = await calcularRiscosPorCliente(clienteIds);
-
-  grid.innerHTML = allClientes.map(c => {
-    const risco = riscos[c.id] || classificarRisco([]);
-    // O badge de risco tem uma FAIXA PRÓPRIA, sempre no mesmo lugar em
-    // todos os cards (antes dividia a linha com o nome e mudava de
-    // altura conforme o tamanho do nome).
-    return `
-    <div class="card card--uniforme" data-busca="${textoBuscaCliente(c)}">
-      <div class="card-identidade">
-        <div class="card-identidade__texto">
-          <p class="card-name dado-sensivel">${escaparHtml(c.nome)}</p>
-          <p class="card-sub dado-sensivel">${escaparHtml(c.email) || 'Sem email'}</p>
-        </div>
-        <button type="button" class="btn-olho" data-olho-card
-          title="Mostrar/ocultar nome e email deste cliente"
-          aria-label="Mostrar ou ocultar dados deste cliente">👁️</button>
-      </div>
-      <div class="card-faixa-badge">
-        <span class="risk-badge ${risco.classe}" title="Classificação de risco financeiro">${risco.emoji} ${risco.label}</span>
-      </div>
-      <div class="card-espacador"></div>
-      <div class="card-actions card-actions--full">
-        <button class="btn-card ver-dashboard" data-id="${c.id}" data-nome="${escaparHtml(c.nome)}">
-          📊 Ver Dashboard
-        </button>
-      </div>
-    </div>
-  `;
-  }).join('');
-
-  if (typeof aplicarPrivacidadeNaGrade === 'function') aplicarPrivacidadeNaGrade(grid);
-
-  // Mantém o filtro digitado quando a grade é redesenhada.
-  aplicarBuscaClientes('dashboards-busca', 'dashboards-grid', 'dashboards-busca-contador');
-
-  grid.querySelectorAll('.btn-card.ver-dashboard').forEach(btn => {
-    btn.addEventListener('click', () => abrirDashboard(btn.dataset.id, btn.dataset.nome));
-  });
-}
-
-async function calcularRiscosPorCliente(clienteIds) {
-  const riscos = {};
-  clienteIds.forEach(id => { riscos[id] = classificarRisco([]); });
-
-  if (!clienteIds.length) return riscos;
-
-  const { data, error } = await supabaseClient
-    .from('transacoes')
-    .select('valor, tipo, client_id, categorias(grupo)')
-    .in('client_id', clienteIds)
-    .lte('data_competencia', CicloModule.fimDoPeriodoAtual()); // sem parcelas futuras
-
-  if (error) {
-    console.error('❌ calcularRiscosPorCliente:', error.message);
-    return riscos;
-  }
-
-  const porCliente = {};
-  (data || []).forEach(t => {
-    if (!porCliente[t.client_id]) porCliente[t.client_id] = [];
-    porCliente[t.client_id].push(t);
-  });
-
-  clienteIds.forEach(id => {
-    riscos[id] = classificarRisco(porCliente[id] || []);
-  });
-
-  return riscos;
 }
 
 function classificarRisco(transacoes) {
@@ -239,7 +149,9 @@ async function recarregarDashboardAtual() {
   const { clienteId, clienteNome } = dashboardContextoAtual;
   if (!clienteId) return;
   const ok = await carregarDadosDashboard(clienteId, clienteNome);
-  if (ok) aplicarPeriodoDashboard();
+  if (!ok) return;
+  aplicarPeriodoDashboard();
+  atualizarSituacaoDoCliente(clienteId, dashboardContextoAtual.transacoesTodas);
 }
 
 /** Busca transações/metas/gamificação do cliente e monta o contexto. */
@@ -248,11 +160,12 @@ async function carregarDadosDashboard(clienteId, nome) {
   // marcadas e XP guardado do cliente (gamificação v2), em paralelo.
   // As duas últimas falham em silêncio se a migração ainda não rodou.
   const [{ data: transacoes, error }, { data: metas }, { data: semanasMarcadas }, { data: estadoGami }] = await Promise.all([
-    supabaseClient
+    buscarTodasAsLinhas(() => supabaseClient
       .from('transacoes')
       .select('*, categorias(nome, grupo)') // '*' traz também os campos de parcela
       .eq('client_id', clienteId)
-      .order('data_competencia', { ascending: false }),
+      .order('data_competencia', { ascending: false })
+      .order('id')),
     supabaseClient
       .from('metas')
       .select('id, nome, valor_necessario, valor_economizado')
@@ -991,6 +904,25 @@ function render503020(m) {
 }
 
 /**
+ * Dias desde o último lançamento FEITO PELO CLIENTE (created_at), ou null se
+ * nunca lançou. O que o admin lança ou importa não conta como atividade dele.
+ */
+function diasSemLancar(transacoes) {
+  const datas = transacoes
+    .filter(t => t.origem !== 'lancamento_admin')
+    .map(t => GamificacaoModule._interno.parseCriadoEm(t.created_at)).filter(Boolean);
+  if (!datas.length) return null;
+  const ultimo = new Date(datas.reduce((maior, d) => Math.max(maior, d), 0));
+  return Math.round((new Date().setHours(0, 0, 0, 0) - ultimo.setHours(0, 0, 0, 0)) / 864e5);
+}
+
+function textoDiasSemLancar(dias) {
+  return dias === null ? 'nunca' : dias === 0 ? 'hoje' : dias === 1 ? 'ontem' : `há ${dias} dias`;
+}
+
+const clienteParado = (dias) => dias === null || dias >= 15;
+
+/**
  * Engajamento do cliente (histórico inteiro): nível, sequência, último
  * lançamento, saúde do mês, missões e conquistas — mesmos números que o
  * cliente vê no painel dele (GamificacaoModule.calcular).
@@ -1002,15 +934,9 @@ function renderEngajamentoCliente(transacoes, metas, gamificacao = {}) {
 
   const e = GamificacaoModule.calcular(transacoes, metas, new Date(), gamificacao);
 
-  // Último lançamento FEITO PELO CLIENTE (created_at) → "há N dias".
-  // O que o admin lança/importa pelo painel não conta como atividade dele.
-  const datas = transacoes
-    .filter(t => t.origem !== 'lancamento_admin')
-    .map(t => GamificacaoModule._interno.parseCriadoEm(t.created_at)).filter(Boolean);
-  const ultimo = datas.length ? new Date(Math.max(...datas)) : null;
-  const diasSem = ultimo ? Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(ultimo).setHours(0, 0, 0, 0)) / 864e5) : null;
-  const ultimoTxt = diasSem === null ? 'nunca' : diasSem === 0 ? 'hoje' : diasSem === 1 ? 'ontem' : `há ${diasSem} dias`;
-  const inativo = diasSem === null || diasSem >= 15;
+  const diasSem   = diasSemLancar(transacoes);
+  const ultimoTxt = textoDiasSemLancar(diasSem);
+  const inativo   = clienteParado(diasSem);
 
   const ganhas = e.conquistas.filter(c => c.ok).length;
   const missoes = e.missoes.filter(m => m.cumprida).length;

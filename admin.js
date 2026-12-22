@@ -96,24 +96,25 @@ function nomeExibicaoCliente(nomeCompleto, apelido) {
 async function loadAllClientes() {
   if (!currentAdmin?.id) return;
   try {
-    const { data, error } = await supabaseClient
-      .from('clients_admin_view')
-      .select('id, nome, apelido, email, cpf, telefone, risco_atual')
-      .eq('admin_id', currentAdmin.id)
-      .order('nome');
+    // O ciclo financeiro (dia de recebimento) vem de `clientes`, porque a view
+    // não tem `ciclo_definido_em`. As duas consultas saem juntas; se a do ciclo
+    // falhar, segue sem ciclo (mês normal).
+    const [{ data, error }, { data: linhasCiclo }] = await Promise.all([
+      supabaseClient
+        .from('clients_admin_view')
+        .select('id, nome, apelido, email, cpf, telefone, risco_atual')
+        .eq('admin_id', currentAdmin.id)
+        .order('nome'),
+      supabaseClient
+        .from('clientes')
+        .select('id, ciclo_tipo, ciclo_dia, ciclo_definido_em')
+        .eq('admin_id', currentAdmin.id)
+    ]);
 
     if (error) throw error;
 
-    // Ciclo financeiro (dia de recebimento) de cada cliente — vem de
-    // `clientes` direto, porque a view não tem essas colunas. Se a
-    // migração ainda não rodou, segue sem ciclo (mês normal).
     const ciclos = {};
-    const ids = (data || []).map(c => c.id);
-    if (ids.length) {
-      const { data: linhasCiclo, error: erroCiclo } = await supabaseClient
-        .from('clientes').select('id, ciclo_tipo, ciclo_dia, ciclo_definido_em').in('id', ids);
-      if (!erroCiclo) (linhasCiclo || []).forEach(l => { if (l.ciclo_definido_em) ciclos[l.id] = l; });
-    }
+    (linhasCiclo || []).forEach(l => { if (l.ciclo_definido_em) ciclos[l.id] = l; });
 
     const clientes = (data || []).map(c => ({
       ...c,
@@ -130,8 +131,40 @@ async function loadAllClientes() {
   }
 }
 
+/**
+ * Busca TODAS as linhas de uma consulta. O Supabase devolve no máximo 1.000
+ * por pedido e corta o resto sem avisar, o que deixaria totais e risco errados.
+ * `montarConsulta` cria a consulta do zero a cada página e precisa de uma ordem
+ * sem empates (termine em `.order('id')`), para nenhuma linha repetir ou sumir.
+ */
+async function buscarTodasAsLinhas(montarConsulta) {
+  const POR_PAGINA = 1000;
+  const linhas = [];
+  for (let inicio = 0; ; inicio += POR_PAGINA) {
+    const { data, error } = await montarConsulta().range(inicio, inicio + POR_PAGINA - 1);
+    if (error) return { data: null, error };
+    linhas.push(...(data || []));
+    if ((data || []).length < POR_PAGINA) return { data: linhas, error: null };
+  }
+}
+
+/** "Carregando..." só na primeira vez: ao voltar a uma seção, o que já estava na tela fica até chegar o novo. */
+function mostrarCarregando(area) {
+  if (area.dataset.carregou) return;
+  area.dataset.carregou = '1';
+  area.innerHTML = '<p class="empty-state">Carregando...</p>';
+}
+
+/** Falhou ao carregar: avisa e, se ainda não havia nada na tela, troca o "Carregando...". */
+function mostrarErroAoCarregar(area, error) {
+  console.error('❌ Erro ao carregar:', error.message);
+  showToast('Não foi possível carregar: ' + error.message, 'error');
+  const parado = area.querySelector('.empty-state');
+  if (parado) parado.textContent = 'Não foi possível carregar. Toque de novo nesta aba do menu.';
+}
+
 // ══════════════════════════════════════════════════════════════
-// BUSCA DE CLIENTES (seções Clientes e Dashboards)
+// BUSCA DE CLIENTES (seção Clientes)
 // ══════════════════════════════════════════════════════════════
 // Cada card de cliente leva um atributo `data-busca` com apelido,
 // nome, e-mail, telefone e CPF já normalizados (sem acento, minúsculo,
@@ -173,8 +206,9 @@ function aplicarBuscaClientes(inputId, gridId, contadorId) {
     const bate = !palavras.length
       || palavras.every(p => alvo.includes(p))
       || (termoDigitos.length >= 3 && alvo.includes(termoDigitos));
-    card.classList.toggle('hidden', !bate);
-    if (bate) visiveis++;
+    const noFiltro = !grid.dataset.filtro || (card.dataset.grupos || '').split(' ').includes(grid.dataset.filtro);
+    card.classList.toggle('hidden', !(bate && noFiltro));
+    if (bate && noFiltro) visiveis++;
   });
 
   let aviso = grid.querySelector('.busca-sem-resultado');
@@ -304,15 +338,23 @@ const AdminModule = (() => {
 
     const user = session.user;
 
-    if (!(await isAdmin(user.id))) {
+    // Perfil, nome e clientes saem juntos. Quem não é admin não recebe clientes
+    // (RLS no banco) e é mandado embora logo abaixo.
+    currentAdmin = { id: user.id, email: user.email, nome: 'Administrador' };
+    const [ehAdmin, nomeAdmin] = await Promise.all([
+      isAdmin(user.id),
+      carregarNomeAdmin(user.id), // vem de `usuarios`, nunca do e-mail
+      loadAllClientes()
+    ]);
+
+    if (!ehAdmin) {
       showToast('Acesso não autorizado.', 'error');
       await supabaseClient.auth.signOut();
       window.location.href = 'index.html';
       return;
     }
 
-    // Define admin global — nome vem de `usuarios`, nunca do e-mail
-    currentAdmin = { id: user.id, email: user.email, nome: await carregarNomeAdmin(user.id) };
+    currentAdmin.nome = nomeAdmin;
 
     // Preenche header
     const subtitle = document.getElementById('admin-subtitle');
@@ -324,9 +366,6 @@ const AdminModule = (() => {
     if (pfNome)  pfNome.textContent  = currentAdmin.nome;
     if (pfEmail) pfEmail.textContent = currentAdmin.email;
 
-    // Pré-carrega clientes
-    await loadAllClientes();
-
     // Inicia navegação e logout
     initNavigation();
     initLogout();
@@ -336,7 +375,8 @@ const AdminModule = (() => {
     // senão os nomes aparecem por uma fração de segundo antes de sumir.
     if (typeof initPrivacidade   === 'function') initPrivacidade();
 
-    // Inicia sub-módulos (definidos nos outros scripts)
+    // Inicia sub-módulos (definidos nos outros scripts). Só Clientes, a primeira
+    // tela, busca dados agora; as outras seções buscam ao serem abertas.
     if (typeof initClientes          === 'function') initClientes();
     if (typeof initCategorias        === 'function') initCategorias();
     if (typeof initDashboards        === 'function') initDashboards();

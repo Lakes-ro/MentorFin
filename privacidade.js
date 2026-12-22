@@ -35,7 +35,7 @@ function initPrivacidade() {
     ?.addEventListener('click', alternarPrivacidadeGlobal);
 
   // Delegação no documento: os cards são recriados a cada render
-  // (renderClientes/renderDashboards), então prender o listener em cada
+  // (desenharClientes), então prender o listener em cada
   // botão exigiria relembrar de religar depois de todo render — e é
   // exatamente esse tipo de esquecimento que faz o olhinho "sumir".
   // As secções renderizam de forma assíncrona (consulta ao banco) e o
@@ -112,7 +112,7 @@ function atualizarIconeOlho(card) {
 
 /**
  * Chamada pelas telas logo depois de reescrever o innerHTML da grade
- * (clientes.js / dashboards.js): os cards nasceram sem estado nenhum,
+ * (clientes.js, metas.js, planejamentos.js): os cards nasceram sem estado nenhum,
  * então só precisam receber o ícone certo do olhinho.
  */
 function aplicarPrivacidadeNaGrade(grid) {

@@ -2,25 +2,17 @@
  * CLIENTES.JS — Módulo: Clientes (admin.html)
  * Padrão: script global. Sem import/export.
  * Depende de: supabaseClient, currentAdmin, allClientes,
- *             loadAllClientes, openModal, closeModal, showToast
- *             (admin.js).
+ *             loadAllClientes, buscarTodasAsLinhas, openModal,
+ *             closeModal, showToast (admin.js); classificarRisco,
+ *             diasSemLancar, abrirDashboard (dashboards.js); ciclo.js.
  *
- * ATUALIZAÇÃO — BOTÃO "📥 Lançamentos" EM CADA CARD:
- * Abre o modal "Lançamentos para Cliente" (ver admin.html +
- * lancamentos-admin.js) já com ESTE cliente pré-selecionado — dali o
- * admin pode lançar uma transação manualmente ou importar um extrato
- * (OFX/CSV/PDF) que o cliente mandou, reaproveitando toda a inteligência
- * de classificação automática já usada no painel do próprio cliente.
+ * LISTA DE CLIENTES: uma linha por cliente, com quem precisa de atenção
+ * primeiro. À vista ficam a situação (risco, último lançamento), "Ver
+ * Dashboard" e "Mensagens"; o resto abre no "⋯". Os filtros e a busca
+ * (admin.js) só escondem linhas já carregadas.
  *
- * ATUALIZAÇÃO — BUSCA: campo "Buscar cliente" acima da grade filtra
- * os cards por apelido, nome, e-mail, telefone ou CPF (ver
- * ligarBuscaClientes/aplicarBuscaClientes em admin.js).
- *
- * ATUALIZAÇÃO — APELIDOS:
- * O card mostra o apelido em destaque e o nome completo logo abaixo
- * (vindos de `clients_admin_view`, ver loadAllClientes em admin.js).
- * `c.nome` já é o rótulo de exibição; o nome real para editar é
- * `c.nomeCompleto`.
+ * `c.nome` é o rótulo de exibição ("Apelido (Nome)"); o nome real para
+ * editar é `c.nomeCompleto`.
  *
  * ATUALIZAÇÃO — EXCLUSÃO SEGURA (out/2026): ver confirmarDeletar().
  */
@@ -59,110 +51,229 @@ function initClientes() {
 
   ligarBuscaClientes('clientes-busca', 'clientes-grid', 'clientes-busca-contador');
 
-  renderClientes();
+  renderClientes({ clientesProntos: true }); // admin.js acabou de carregá-los
 }
 
-async function renderClientes() {
-  const grid = document.getElementById('clientes-grid');
-  if (!grid) return;
-  grid.innerHTML = '<p class="empty-state">Carregando...</p>';
+/**
+ * Situação de cada cliente, guardada para redesenhar a lista sem nova consulta:
+ * { [id]: { risco, diasSem, mensagens, pediuPlanejamento } }.
+ * `risco: null` = não deu para carregar (a lista não inventa "sem dados").
+ */
+let situacaoClientes = {};
+let clienteAberto    = null; // id do cliente com "Mais opções" aberto
 
-  await loadAllClientes();
+const FILTROS_CLIENTES = [
+  { chave: 'esperando', rotulo: '💬 Esperando você', dica: 'Mandou mensagem ou pediu um planejamento' },
+  { chave: 'vermelho',  rotulo: '🔴 No vermelho',    dica: 'Gasta mais do que ganha' },
+  { chave: 'parado',    rotulo: '💤 Parados',        dica: 'Sem lançar há 15 dias ou mais' }
+];
 
-  if (!allClientes.length) {
-    grid.innerHTML = '<p class="empty-state">Nenhum cliente cadastrado. Clique em + Adicionar Cliente.</p>';
-    return;
+/** Resume os lançamentos de um cliente em risco e dias sem lançar. */
+function situacaoPelosLancamentos(transacoes) {
+  const limite = CicloModule.fimDoPeriodoAtual(); // sem parcelas futuras
+  return {
+    risco:   classificarRisco(transacoes.filter(t => (t.data_competencia || '').slice(0, 10) <= limite)),
+    diasSem: diasSemLancar(transacoes)
+  };
+}
+
+async function carregarSituacaoClientes() {
+  const ids = allClientes.map(c => c.id);
+  const [mensagens, pedidos, lancamentos] = await Promise.all([
+    contarMensagensNaoLidasPorCliente(ids),
+    supabaseClient.from('solicitacoes_planejamento').select('client_id').eq('status', 'pendente'),
+    buscarTodasAsLinhas(() => supabaseClient
+      .from('transacoes')
+      .select('valor, tipo, client_id, data_competencia, created_at, origem, categorias(grupo)')
+      .in('client_id', ids)
+      .order('id'))
+  ]);
+
+  if (lancamentos.error) {
+    console.error('❌ carregarSituacaoClientes:', lancamentos.error.message);
+    showToast('Não foi possível carregar o risco e os últimos lançamentos. Recarregue a página.', 'error');
   }
 
-  // Contagem de mensagens não lidas por cliente — uma ÚNICA consulta
-  // pra todos, em vez de uma por card (ver mensagens-admin.js).
-  const mensagensNaoLidas = typeof contarMensagensNaoLidasPorCliente === 'function'
-    ? await contarMensagensNaoLidasPorCliente(allClientes.map(c => c.id))
-    : {};
+  const porCliente = {};
+  (lancamentos.data || []).forEach(t => (porCliente[t.client_id] ||= []).push(t));
+  const pediram = new Set((pedidos.data || []).map(p => p.client_id));
 
-  // ESTRUTURA FIXA DO CARD (ver .card--uniforme em admin.css): todo
-  // card tem exatamente as mesmas faixas, na mesma ordem e na mesma
-  // altura — identidade (apelido/nome/email), espaçador elástico e o
-  // bloco de ações colado na base.
-  grid.innerHTML = allClientes.map(c => {
-    const naoLidas   = mensagensNaoLidas[c.id] || 0;
-    const titulo     = c.apelido || c.nomeCompleto || 'Cliente';
-    const mostraNome = c.apelido && c.nomeCompleto && c.apelido.toLowerCase() !== c.nomeCompleto.toLowerCase();
-    return `
-    <div class="card card--uniforme" data-busca="${textoBuscaCliente(c)}">
-      <div class="card-identidade">
-        <div class="card-identidade__texto">
-          <p class="card-name dado-sensivel">${escaparHtml(titulo)}</p>
-          ${mostraNome ? `<p class="card-sub dado-sensivel">${escaparHtml(c.nomeCompleto)}</p>` : ''}
-          <p class="card-sub dado-sensivel">${escaparHtml(c.email) || 'Sem email'}</p>
-        </div>
+  situacaoClientes = {};
+  ids.forEach(id => {
+    situacaoClientes[id] = {
+      ...(lancamentos.error ? { risco: null, diasSem: 0 } : situacaoPelosLancamentos(porCliente[id] || [])),
+      mensagens: mensagens[id] || 0,
+      pediuPlanejamento: pediram.has(id)
+    };
+  });
+}
+
+/** Depois que o admin muda lançamentos pelo dashboard (dashboards.js). */
+function atualizarSituacaoDoCliente(id, transacoes) {
+  if (!situacaoClientes[id]) return;
+  Object.assign(situacaoClientes[id], situacaoPelosLancamentos(transacoes));
+  desenharClientes();
+}
+
+/** Mensagem lida ou recebida (mensagens-admin.js). `calcular` recebe a contagem atual. */
+function definirMensagensNaoLidas(id, calcular) {
+  const s = situacaoClientes[id];
+  if (!s) return;
+  const total = calcular(s.mensagens);
+  if (total === s.mensagens) return;
+  s.mensagens = total;
+  desenharClientes();
+}
+
+/** Grupos dos filtros em que o cliente entra. */
+function gruposDoCliente(s) {
+  return [
+    (s.mensagens || s.pediuPlanejamento) && 'esperando',
+    s.risco?.classe === 'vermelho' && 'vermelho',
+    clienteParado(s.diasSem) && 'parado'
+  ].filter(Boolean);
+}
+
+/** Quem precisa de atenção primeiro: esperando resposta, no vermelho, parado, atenção. */
+function prioridadeDoCliente(s) {
+  const g = gruposDoCliente(s);
+  return (g.includes('esperando') ? 8 : 0) + (g.includes('vermelho') ? 4 : 0)
+       + (g.includes('parado') ? 2 : 0) + (s.risco?.classe === 'amarelo' ? 1 : 0);
+}
+
+async function renderClientes({ clientesProntos = false } = {}) {
+  const grid = document.getElementById('clientes-grid');
+  if (!grid) return;
+  mostrarCarregando(grid);
+
+  if (!clientesProntos || !allClientes.length) await loadAllClientes();
+  if (allClientes.length) await carregarSituacaoClientes();
+  desenharClientes();
+}
+
+/** Depois de lançar ou importar: junta várias gravações seguidas em uma atualização só. */
+function atualizarClientesEmBreve() {
+  clearTimeout(atualizarClientesEmBreve.espera);
+  atualizarClientesEmBreve.espera = setTimeout(() => renderClientes({ clientesProntos: true }), 500);
+}
+
+function renderFiltrosClientes() {
+  const area = document.getElementById('clientes-filtros');
+  const grid = document.getElementById('clientes-grid');
+  const grupos = allClientes.map(c => gruposDoCliente(situacaoClientes[c.id]));
+  const contar = (chave) => grupos.filter(g => g.includes(chave)).length;
+
+  // Filtro que ficou vazio some da tela, então volta para "Todos".
+  if (grid.dataset.filtro && !contar(grid.dataset.filtro)) grid.dataset.filtro = '';
+
+  const filtros = FILTROS_CLIENTES.map(f => ({ ...f, total: contar(f.chave) })).filter(f => f.total);
+  const botoes  = filtros.length ? [{ chave: '', rotulo: 'Todos', dica: 'Todos os clientes', total: allClientes.length }, ...filtros] : [];
+  area.innerHTML = botoes.map(f => {
+    const ativo = (grid.dataset.filtro || '') === f.chave;
+    return `<button type="button" class="clientes-filtro ${ativo ? 'active' : ''}" data-filtro="${f.chave}"
+      aria-pressed="${ativo}" title="${f.dica}">${f.rotulo} <strong>${f.total}</strong></button>`;
+  }).join('');
+
+  area.querySelectorAll('.clientes-filtro').forEach(btn => btn.addEventListener('click', () => {
+    grid.dataset.filtro = btn.dataset.filtro;
+    renderFiltrosClientes();
+    aplicarBuscaClientes('clientes-busca', 'clientes-grid', 'clientes-busca-contador');
+  }));
+}
+
+function linhaDoCliente(c) {
+  const s = situacaoClientes[c.id];
+  const titulo     = c.apelido || c.nomeCompleto || 'Cliente';
+  const mostraNome = c.apelido && c.nomeCompleto && c.apelido.toLowerCase() !== c.nomeCompleto.toLowerCase();
+  const aberto     = clienteAberto === c.id;
+  const quando     = s.diasSem === null ? 'Nunca lançou' : `Lançou ${textoDiasSemLancar(s.diasSem)}`;
+
+  return `
+    <div class="card cliente-linha" data-id="${c.id}" data-busca="${textoBuscaCliente(c)}" data-grupos="${gruposDoCliente(s).join(' ')}">
+      <div class="cliente-linha__quem">
+        <p class="card-name dado-sensivel">${escaparHtml(titulo)}</p>
+        <p class="card-sub dado-sensivel">${escaparHtml(mostraNome ? c.nomeCompleto : c.email) || 'Sem email'}</p>
+      </div>
+      <div class="cliente-linha__situacao">
+        ${s.risco ? `<span class="risk-badge ${s.risco.classe}" title="Classificação de risco financeiro">${s.risco.emoji} ${s.risco.label}</span>
+        <span class="cliente-linha__quando ${clienteParado(s.diasSem) ? 'cliente-linha__quando--parado' : ''}">${quando}</span>` : ''}
+        ${s.pediuPlanejamento ? '<button type="button" class="cliente-linha__pedido" data-acao="planejamento">📋 Pediu planejamento</button>' : ''}
+      </div>
+      <div class="cliente-linha__acoes">
+        <button class="btn-card ver-dashboard" data-acao="dashboard">📊 Ver Dashboard</button>
+        <button class="btn-card mensagens" data-acao="mensagens">
+          💬 Mensagens
+          <span class="mensagens-nao-lidas ${s.mensagens ? '' : 'hidden'}">${s.mensagens}</span>
+        </button>
+        <button class="btn-card comentarios cliente-linha__mais" data-acao="mais" aria-expanded="${aberto}"
+          title="Mais opções" aria-label="Mais opções de ${escaparHtml(titulo)}">⋯</button>
+      </div>
+      <div class="cliente-linha__extra ${aberto ? '' : 'hidden'}">
+        <p class="card-sub dado-sensivel">${escaparHtml([c.email, c.telefone].filter(Boolean).join(' · '))}</p>
+        <button class="btn-card lancamentos" data-acao="lancamentos">📥 Lançamentos</button>
+        <button class="btn-card comentarios" data-acao="comentarios">📝 Comentários</button>
+        <button class="btn-card editar" data-acao="editar">✏️ Editar</button>
+        <button class="btn-card deletar" data-acao="deletar">🗑️ Deletar</button>
         <button type="button" class="btn-olho" data-olho-card
           title="Mostrar/ocultar nome e email deste cliente"
           aria-label="Mostrar ou ocultar dados deste cliente">👁️</button>
       </div>
-      <div class="card-espacador"></div>
-      <div class="card-actions card-actions--grid">
-        <button class="btn-card editar" data-id="${c.id}">✏️ Editar</button>
-        <button class="btn-card comentarios" data-id="${c.id}" data-nome="${escaparHtml(c.nome)}">💬 Comentários</button>
-        <button class="btn-card lancamentos" data-id="${c.id}">📥 Lançamentos</button>
-        <button class="btn-card mensagens" data-id="${c.id}" data-nome="${escaparHtml(c.nome)}">
-          💬 Mensagens
-          <span class="mensagens-nao-lidas ${naoLidas ? '' : 'hidden'}" data-client-id="${c.id}">${naoLidas}</span>
-        </button>
-      </div>
-      <div class="card-actions card-actions--full">
-        <button class="btn-card deletar" data-id="${c.id}" data-nome="${escaparHtml(c.nome)}">🗑️ Deletar</button>
-      </div>
-    </div>
-  `;
-  }).join('');
+    </div>`;
+}
 
-  if (typeof aplicarPrivacidadeNaGrade === 'function') aplicarPrivacidadeNaGrade(grid);
+const ACOES_CLIENTE = {
+  dashboard:    (c) => abrirDashboard(c.id, c.nome),
+  mensagens:    (c) => abrirModalMensagensCliente(c.id, c.nome),
+  lancamentos:  (c) => abrirModalLancamentosAdmin(c.id),
+  comentarios:  (c) => abrirModalComentarios(c.id, c.nome),
+  editar:       (c) => abrirModalCliente(c),
+  deletar:      (c) => confirmarDeletar(c.id, c.nome),
+  planejamento: ()  => document.querySelector('.nav-item[data-section="planejamentos"]')?.click(),
+  mais:         (c) => {
+    clienteAberto = clienteAberto === c.id ? null : c.id;
+    document.querySelectorAll('#clientes-grid .cliente-linha').forEach(linha => {
+      const aberto = linha.dataset.id === clienteAberto;
+      linha.querySelector('.cliente-linha__extra').classList.toggle('hidden', !aberto);
+      linha.querySelector('[data-acao="mais"]').setAttribute('aria-expanded', aberto);
+    });
+  }
+};
 
-  // Mantém o filtro digitado quando a grade é redesenhada (ex: depois
-  // de salvar ou deletar um cliente).
+/** Desenha a lista com o que já foi carregado. */
+function desenharClientes() {
+  const grid = document.getElementById('clientes-grid');
+  if (!grid) return;
+
+  if (!allClientes.length) {
+    grid.innerHTML = '<p class="empty-state">Nenhum cliente cadastrado. Clique em + Adicionar Cliente.</p>';
+    document.getElementById('clientes-filtros').innerHTML = '';
+    return;
+  }
+
+  // Olhinhos abertos ou fechados à mão continuam como estavam.
+  const olhinhos = {};
+  grid.querySelectorAll('.card--revelado, .card--ocultado').forEach(l => {
+    olhinhos[l.dataset.id] = l.classList.contains('card--revelado') ? 'card--revelado' : 'card--ocultado';
+  });
+
+  // allClientes já vem em ordem de nome, que desempata a prioridade.
+  grid.innerHTML = [...allClientes]
+    .filter(c => situacaoClientes[c.id])
+    .sort((a, b) => prioridadeDoCliente(situacaoClientes[b.id]) - prioridadeDoCliente(situacaoClientes[a.id]))
+    .map(linhaDoCliente).join('');
+
+  grid.querySelectorAll('.cliente-linha').forEach(linha => {
+    if (olhinhos[linha.dataset.id]) linha.classList.add(olhinhos[linha.dataset.id]);
+    linha.querySelectorAll('[data-acao]').forEach(btn => btn.addEventListener('click', () => {
+      const cliente = allClientes.find(c => c.id === linha.dataset.id);
+      if (cliente) ACOES_CLIENTE[btn.dataset.acao](cliente);
+    }));
+  });
+
+  aplicarPrivacidadeNaGrade(grid);
+  renderFiltrosClientes();
+  // Mantém a busca digitada quando a lista é redesenhada.
   aplicarBuscaClientes('clientes-busca', 'clientes-grid', 'clientes-busca-contador');
-
-  grid.querySelectorAll('.btn-card.editar').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const cliente = allClientes.find(c => c.id === btn.dataset.id);
-      if (cliente) abrirModalCliente(cliente);
-    });
-  });
-
-  grid.querySelectorAll('.btn-card.comentarios').forEach(btn => {
-    btn.addEventListener('click', () => {
-      abrirModalComentarios(btn.dataset.id, btn.dataset.nome);
-    });
-  });
-
-  grid.querySelectorAll('.btn-card.lancamentos').forEach(btn => {
-    btn.addEventListener('click', () => {
-      if (typeof abrirModalLancamentosAdmin === 'function') {
-        abrirModalLancamentosAdmin(btn.dataset.id);
-      } else {
-        showToast('Módulo de lançamentos não carregou — recarregue a página.', 'error');
-        console.warn('⚠️ abrirModalLancamentosAdmin não está definida (lancamentos-admin.js carregado?).');
-      }
-    });
-  });
-
-  grid.querySelectorAll('.btn-card.mensagens').forEach(btn => {
-    btn.addEventListener('click', () => {
-      if (typeof abrirModalMensagensCliente === 'function') {
-        abrirModalMensagensCliente(btn.dataset.id, btn.dataset.nome);
-      } else {
-        showToast('Módulo de mensagens não carregou — recarregue a página.', 'error');
-        console.warn('⚠️ abrirModalMensagensCliente não está definida (mensagens-admin.js carregado?).');
-      }
-    });
-  });
-
-  grid.querySelectorAll('.btn-card.deletar').forEach(btn => {
-    btn.addEventListener('click', () => {
-      confirmarDeletar(btn.dataset.id, btn.dataset.nome);
-    });
-  });
 }
 
 function abrirModalCliente(cliente) {

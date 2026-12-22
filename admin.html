@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gestor Financeiro Pro — Admin</title>
   <link rel="stylesheet" href="admin.css" />
-  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="icon" type="image/png" href="logo-180.png" />
   <!-- App instalável (necessário para avisos push no iPhone: Tela de Início) -->
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#6495ff">
@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="MentorFin">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="apple-touch-icon" href="logo.png">
+  <link rel="apple-touch-icon" href="logo-180.png">
 
   <!-- ROLAGEM PRESA NO ELEMENTO — sem isto, ao chegar no fim de uma
        lista rolável (notificações, modais, mensagens, tabelas) a
@@ -245,10 +245,7 @@
       </div>
       <nav class="sidebar-nav">
         <button class="nav-item active" data-section="clientes">
-          <span class="nav-icon">📋</span> Clientes
-        </button>
-        <button class="nav-item" data-section="dashboards">
-          <span class="nav-icon">📊</span> Dashboards
+          <span class="nav-icon">👥</span> Clientes
         </button>
         <button class="nav-item" data-section="categorias">
           <span class="nav-icon">🗂️</span> Categorias
@@ -325,11 +322,11 @@
     <!-- ── CLIENTES ─────────────────────────────────────────── -->
     <section id="section-clientes" class="section active">
       <div class="section-toolbar">
-        <h2 class="section-title">📋 Meus Clientes</h2>
+        <h2 class="section-title">👥 Meus Clientes</h2>
         <button class="btn-action" id="btn-add-cliente">+ Adicionar Cliente</button>
       </div>
 
-      <!-- Busca de clientes — filtra os cards já carregados por apelido,
+      <!-- Busca de clientes — filtra a lista já carregada por apelido,
            nome, e-mail, telefone ou CPF. Ver ligarBuscaClientes()/
            aplicarBuscaClientes() em admin.js. -->
       <div class="busca-clientes" style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap; margin-bottom:1.25rem;">
@@ -340,61 +337,34 @@
         <span id="clientes-busca-contador" class="panel-subtitle" style="font-size:0.8rem;"></span>
       </div>
 
-      <div id="clientes-grid" class="cards-grid">
+      <!-- Filtros "Esperando você", "No vermelho" e "Parados" — ver
+           renderFiltrosClientes() em clientes.js. -->
+      <div id="clientes-filtros" class="clientes-filtros" role="group" aria-label="Filtrar clientes"></div>
+
+      <div id="clientes-grid" class="clientes-lista">
         <p class="empty-state">Carregando clientes...</p>
-      </div>
-    </section>
-
-    <!-- ── DASHBOARDS ───────────────────────────────────────── -->
-    <section id="section-dashboards" class="section">
-      <div class="section-toolbar">
-        <h2 class="section-title">📊 Dashboards dos Clientes</h2>
-      </div>
-
-      <!-- Busca de clientes — mesma lógica da seção Clientes. -->
-      <div class="busca-clientes" style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap; margin-bottom:1.25rem;">
-        <input type="search" id="dashboards-busca" autocomplete="off"
-          placeholder="🔍 Buscar por apelido, nome, e-mail, telefone ou CPF..."
-          aria-label="Buscar cliente"
-          style="flex:1 1 320px; max-width:520px; background:var(--bg-input); border:1px solid var(--border-default); border-radius:var(--radius-sm); padding:0.6rem 0.9rem; color:var(--text-primary); font-family:var(--font-body); font-size:0.875rem; outline:none;">
-        <span id="dashboards-busca-contador" class="panel-subtitle" style="font-size:0.8rem;"></span>
-      </div>
-
-      <div id="dashboards-grid" class="cards-grid">
-        <p class="empty-state">Carregando...</p>
       </div>
     </section>
 
     <!-- ── CATEGORIAS (PLANO DE CONTAS) ─────────────────────── -->
     <section id="section-categorias" class="section">
       <div class="section-toolbar">
-        <h2 class="section-title">🗂️ Categorias — Plano de Contas</h2>
+        <h2 class="section-title">🗂️ Categorias</h2>
         <button class="btn-action" id="btn-add-categoria">+ Adicionar Categoria</button>
       </div>
-      <p class="panel-subtitle" style="margin-bottom:1rem;">
-        Estas são as categorias disponíveis para os clientes lançarem transações, organizadas por seção contábil
-        (1.x Receitas, 2.x Despesas Fixas, 3.x Investimentos, 4.x Estilo de Vida) — o mesmo agrupamento usado no
-        Balancete de cada cliente. Sem categorias aqui, o formulário de transação do cliente fica vazio.
-      </p>
-
       <!-- Pendentes de Contabilização: categorias que os PRÓPRIOS
            clientes criaram, aguardando o admin confirmar ou corrigir
            o grupo do BI. Fica escondido quando não há nenhuma
            pendente — ver renderPendentesRevisao() em categorias.js. -->
       <div id="pendentes-revisao-bloco" class="hidden" style="margin-bottom:2rem;">
         <div class="section-toolbar">
-          <h2 class="section-title">📥 Pendentes de Contabilização</h2>
+          <h2 class="section-title">📥 Criadas por clientes, para você conferir</h2>
         </div>
-        <p class="panel-subtitle" style="margin-bottom:1rem;">
-          Categorias criadas pelos próprios clientes — confirme, ajuste o grupo, ou mescle numa categoria já
-          existente (ex: "Unha" → "Salão de Beleza e Estética") antes que elas contem no BI.
-        </p>
         <div id="pendentes-revisao-grid" class="cards-grid"></div>
       </div>
 
-      <div class="filter-group" style="margin-bottom:1.25rem; max-width:340px;">
-        <label>Buscar categoria</label>
-        <input type="text" id="categoria-busca" placeholder="Ex: Passagem, Transporte, Aluguel..."
+      <div class="filter-group" style="margin-bottom:1.25rem; max-width:520px;">
+        <input type="search" id="categoria-busca" aria-label="Buscar categoria" autocomplete="off" placeholder="🔍 Buscar por nome ou sinônimo..."
           style="width:100%; background:var(--bg-input); border:1px solid var(--border-default); border-radius:var(--radius-sm); padding:0.55rem 0.85rem; color:var(--text-primary); font-family:var(--font-body); font-size:0.875rem; outline:none;">
       </div>
 
@@ -434,7 +404,7 @@
         </div>
       </div>
 
-      <div id="metas-grid" class="cards-grid">
+      <div id="metas-grid" class="clientes-lista">
         <p class="empty-state">Nenhuma meta cadastrada.</p>
       </div>
     </section>
@@ -445,11 +415,11 @@
            enviaram (botão "Solicitar Planejamento" no painel deles).
            "Criar Planejamento" abre o modal já com o cliente certo
            selecionado; "Descartar" marca como atendida sem criar nada. -->
-      <div class="section-toolbar">
-        <h2 class="section-title">📩 Solicitações Pendentes</h2>
-      </div>
-      <div id="solicitacoes-planejamento-grid" class="cards-grid" style="margin-bottom:2.5rem;">
-        <p class="empty-state">Carregando...</p>
+      <div id="solicitacoes-planejamento-bloco" class="hidden" style="margin-bottom:2.5rem;">
+        <div class="section-toolbar">
+          <h2 class="section-title">📩 Solicitações Pendentes</h2>
+        </div>
+        <div id="solicitacoes-planejamento-grid" class="cards-grid"></div>
       </div>
 
       <div class="section-toolbar">
@@ -470,9 +440,9 @@
         <button type="button" class="razonete-periodo-pill" data-periodo="hoje">Hoje</button>
         <button type="button" class="razonete-periodo-pill" data-periodo="ontem">Ontem</button>
         <button type="button" class="razonete-periodo-pill" data-periodo="7dias">7 dias</button>
-        <button type="button" class="razonete-periodo-pill" data-periodo="mes">Este mês</button>
+        <button type="button" class="razonete-periodo-pill active" data-periodo="mes">Este mês</button>
         <button type="button" class="razonete-periodo-pill" data-periodo="mes_passado">Mês passado</button>
-        <button type="button" class="razonete-periodo-pill active" data-periodo="tudo">Tudo</button>
+        <button type="button" class="razonete-periodo-pill" data-periodo="tudo">Tudo</button>
         <button type="button" class="razonete-periodo-pill" data-periodo="personalizado">Personalizado...</button>
       </div>
 
@@ -503,12 +473,14 @@
             <option value="receita">Receita</option>
             <option value="despesa">Despesa</option>
             <option value="investimento">Investimento</option>
+            <option value="transferencia">Transferência</option>
           </select>
         </div>
       </div>
       <div id="razonete-list" class="razonete-list">
         <p class="empty-state">Nenhuma transação encontrada.</p>
       </div>
+      <div id="razonete-mais" class="razonete-mais"></div>
     </section>
 
     <!-- ── REGRAS DE CLASSIFICAÇÃO ───────────────────────────── -->
@@ -519,22 +491,33 @@
         <h2 class="section-title">🧠 Regras de Classificação</h2>
         <button class="btn-action" onclick="renderRegrasAdmin()">↻ Atualizar</button>
       </div>
-      <p class="panel-subtitle" style="margin-bottom:1rem;">
-        Como o sistema decide a categoria de cada lançamento importado: primeiro a regra que o próprio cliente ensinou,
-        depois as <b>regras globais</b> abaixo, depois os sinônimos das categorias. PIX para pessoas nunca recebe
-        categoria automática — o cliente escolhe.
-      </p>
+      <details class="regras-ajuda panel-subtitle">
+        <summary>Como o sistema escolhe a categoria?</summary>
+        <p>
+          Primeiro a regra que o próprio cliente ensinou, depois as <b>regras globais</b>, depois os sinônimos das
+          categorias. PIX para pessoas nunca recebe categoria automática — o cliente escolhe.
+        </p>
+      </details>
 
-      <div id="regras-resumo" class="kpi-grid"></div>
-
-      <div class="card regras-card">
-        <h3 class="regras-titulo">🚀 Candidatas a regra global</h3>
+      <!-- Cada bloco mostra a contagem no título e abre quando precisa —
+           ver renderResumoRegras() em regras-admin.js. -->
+      <details class="card regras-card" id="regras-bloco-promocao">
+        <summary class="regras-titulo">🚀 Candidatas a regra global <span class="regras-qtd" id="regras-qtd-promocao"></span></summary>
         <p class="panel-subtitle">Termos que 3 ou mais clientes classificaram igual. Um clique e passam a valer para todos.</p>
         <div id="regras-promocao-lista" class="regras-lista"></div>
-      </div>
+      </details>
 
-      <div class="card regras-card">
-        <h3 class="regras-titulo">🌐 Regras globais</h3>
+      <details class="card regras-card" id="regras-bloco-suspeitas">
+        <summary class="regras-titulo">⚠️ Regras suspeitas <span class="regras-qtd" id="regras-qtd-suspeitas"></span></summary>
+        <div class="regras-card__topo">
+          <p class="panel-subtitle">CPF/CNPJ no termo, descrição inteira de PIX, categoria de outro cliente ou tipo divergente.</p>
+          <button type="button" class="btn-card deletar regras-btn-largo hidden" id="btn-limpar-suspeitas">🧹 Apagar todas</button>
+        </div>
+        <div id="regras-suspeitas-lista" class="regras-lista"></div>
+      </details>
+
+      <details class="card regras-card" id="regras-bloco-globais">
+        <summary class="regras-titulo">🌐 Regras globais <span class="regras-qtd" id="regras-qtd-globais"></span></summary>
         <div class="regras-form">
           <input type="text" id="regra-global-termo" placeholder="Termo (ex: uber, ifood, netflix)" autocomplete="off">
           <select id="regra-global-tipo">
@@ -542,29 +525,20 @@
             <option value="receita">Receita</option>
           </select>
           <select id="regra-global-categoria"></select>
-          <input type="number" id="regra-global-prioridade" value="100" min="0" max="999" title="Maior número vence">
+          <input type="number" id="regra-global-prioridade" value="100" min="0" max="999" title="Prioridade: maior número vence" aria-label="Prioridade: maior número vence">
           <button type="button" class="btn-primary-sm" id="btn-add-regra-global">+ Adicionar</button>
         </div>
         <div id="regras-globais-lista" class="regras-lista"></div>
-      </div>
+      </details>
 
-      <div class="card regras-card">
+      <details class="card regras-card" id="regras-bloco-cliente">
+        <summary class="regras-titulo">👤 Regras por cliente <span class="regras-qtd" id="regras-qtd-cliente"></span></summary>
         <div class="regras-card__topo">
-          <h3 class="regras-titulo">⚠️ Regras suspeitas</h3>
-          <button type="button" class="btn-card deletar regras-btn-largo hidden" id="btn-limpar-suspeitas">🧹 Apagar todas</button>
-        </div>
-        <p class="panel-subtitle">Detectadas automaticamente: CPF/CNPJ no termo, descrição inteira de PIX, categoria de outro cliente ou tipo divergente.</p>
-        <div id="regras-suspeitas-lista" class="regras-lista"></div>
-      </div>
-
-      <div class="card regras-card">
-        <div class="regras-card__topo">
-          <h3 class="regras-titulo">👤 Regras por cliente</h3>
+          <select id="regras-cliente-select" class="regras-select-cliente" aria-label="Cliente"></select>
           <button type="button" class="btn-card deletar regras-btn-largo hidden" id="btn-limpar-cliente">🗑️ Apagar todas</button>
         </div>
-        <select id="regras-cliente-select" class="regras-select-cliente"></select>
         <div id="regras-cliente-lista" class="regras-lista"></div>
-      </div>
+      </details>
     </section>
 
     <!-- ── PERFIL ───────────────────────────────────────────── -->

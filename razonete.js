@@ -20,13 +20,16 @@
  * livremente o intervalo, sem ficar preso às opções fixas.
  */
 
-let razonetePeriodoAtual = 'tudo';
+const RAZONETE_POR_VEZ = 50;
+
+let razonetePeriodoAtual = 'mes';
+let razonetePedido       = 0; // só a resposta do último filtro escolhido vai para a tela
 
 function initRazonete() {
   document.getElementById('razonete-filter-cliente')
-    ?.addEventListener('change', renderRazonete);
+    ?.addEventListener('change', () => renderRazonete());
   document.getElementById('razonete-filter-tipo')
-    ?.addEventListener('change', renderRazonete);
+    ?.addEventListener('change', () => renderRazonete());
 
   document.querySelectorAll('.razonete-periodo-pill').forEach(pill => {
     pill.addEventListener('click', () => {
@@ -135,13 +138,22 @@ function calcularIntervaloPeriodo(periodo) {
   }
 }
 
-async function renderRazonete() {
-  const lista         = document.getElementById('razonete-list');
+/**
+ * @param {number} aPartirDe - quantas linhas já estão na tela. 0 recomeça a
+ *   lista; acima disso, acrescenta a próxima leva ("Mostrar mais").
+ */
+async function renderRazonete(aPartirDe = 0) {
+  const lista = document.getElementById('razonete-list');
+  const mais  = document.getElementById('razonete-mais');
   if (!lista) return;
+  const pedido        = ++razonetePedido;
   const filtroCliente = document.getElementById('razonete-filter-cliente')?.value || '';
   const filtroTipo    = document.getElementById('razonete-filter-tipo')?.value    || '';
 
-  lista.innerHTML = '<p class="empty-state">Carregando...</p>';
+  if (!aPartirDe) {
+    lista.innerHTML = '<p class="empty-state">Carregando...</p>';
+    mais.innerHTML = '';
+  }
 
   if (!allClientes.length) await loadAllClientes();
 
@@ -156,46 +168,62 @@ async function renderRazonete() {
 
   let query = ordenarLancamentos(supabaseClient
     .from('transacoes')
-    .select(`id, valor, tipo, descricao, data_competencia, client_id, ${filtroTipo === 'investimento' ? 'categorias!inner' : 'categorias'}(nome, grupo)`)
+    .select(`id, valor, tipo, descricao, data_competencia, client_id, ${filtroTipo ? 'categorias!inner' : 'categorias'}(nome, grupo)`, { count: 'exact' })
     .in('client_id', clienteIds))
-    .limit(200);
+    .range(aPartirDe, aPartirDe + RAZONETE_POR_VEZ - 1);
 
-  // Aporte é dinheiro guardado: tem filtro próprio e não entra em "Despesa".
-  if (filtroTipo) query = query.eq('tipo', filtroTipo === 'receita' ? 'receita' : 'despesa');
-  if (filtroTipo === 'investimento') query = query.eq('categorias.grupo', 'investimento');
-  if (inicio)      query = query.gte('data_competencia', inicio);
-  if (fim)          query = query.lte('data_competencia', fim);
+  // Aporte é dinheiro guardado e transferência só muda de conta: cada um tem
+  // filtro próprio e não entra em "Receita" nem em "Despesa".
+  if (filtroTipo === 'investimento' || filtroTipo === 'transferencia') query = query.eq('categorias.grupo', filtroTipo);
+  else if (filtroTipo) query = query.eq('tipo', filtroTipo).not('categorias.grupo', 'in', '(investimento,transferencia)');
+  if (inicio) query = query.gte('data_competencia', inicio);
+  if (fim)    query = query.lte('data_competencia', fim);
 
-  const { data: linhas, error } = await query;
-  const data = filtroTipo === 'despesa' ? linhas?.filter(t => t.categorias?.grupo !== 'investimento') : linhas;
+  const { data, error, count } = await query;
+  if (pedido !== razonetePedido) return; // o filtro mudou enquanto esta busca corria
 
-  if (error) { showToast('Erro ao carregar razonete: ' + error.message, 'error'); return; }
+  if (error) { mostrarErroAoCarregar(lista, error); return; }
 
-  if (!data?.length) {
+  if (!aPartirDe && !data.length) {
     lista.innerHTML = '<p class="empty-state">Nenhuma transação encontrada para o período/filtro selecionado.</p>';
     return;
   }
 
-  lista.innerHTML = data.map(t => {
-    const cliente        = allClientes.find(c => c.id === t.client_id);
-    const isReceita       = t.tipo === 'receita';
-    const isAporte        = !isReceita && t.categorias?.grupo === 'investimento';
-    const valor           = Math.abs(t.valor);
-    const categoriaLabel  = t.categorias?.nome || t.descricao || '—';
+  const linhas = data.map(linhaDoRazonete).join('');
+  if (aPartirDe) lista.insertAdjacentHTML('beforeend', linhas);
+  else lista.innerHTML = linhas;
 
-    return `
-      <div class="razonete-item ${isAporte ? 'aporte' : t.tipo}">
-        <div class="razonete-item-info">
-          <span class="razonete-cliente-nome ${isReceita || isAporte ? '' : 'despesa'}">${escaparHtml(cliente?.nome || '—')}</span>
-          <span class="razonete-descricao">${escaparHtml(categoriaLabel)}</span>
-          <span class="razonete-data">${formatDate(t.data_competencia)}</span>
-        </div>
-        <span class="razonete-valor ${isReceita ? 'positivo' : isAporte ? 'aporte' : 'negativo'}">
-          ${isReceita ? '+' : '-'}${formatCurrency(valor)}
-        </span>
+  const naTela = aPartirDe + data.length;
+  mais.innerHTML = `<p class="panel-subtitle">${naTela < count ? `Mostrando ${naTela} de ${count}` : count} lançamento${count === 1 ? '' : 's'}</p>
+    ${naTela < count ? '<button type="button" class="btn-secondary">Mostrar mais</button>' : ''}`;
+  mais.querySelector('button')?.addEventListener('click', (e) => {
+    e.currentTarget.disabled = true;
+    renderRazonete(naTela);
+  });
+}
+
+function linhaDoRazonete(t) {
+  const cliente   = allClientes.find(c => c.id === t.client_id);
+  const grupo     = t.categorias?.grupo;
+  const isReceita = t.tipo === 'receita';
+  const estilo    = grupo === 'transferencia' ? 'transferencia'
+                  : !isReceita && grupo === 'investimento' ? 'aporte' : t.tipo;
+  const corValor  = { receita: 'positivo', despesa: 'negativo' }[estilo] || estilo;
+  const categoria = t.categorias?.nome || '';
+  const descricao = t.descricao && t.descricao !== categoria ? t.descricao : '';
+
+  return `
+    <div class="razonete-item ${estilo}">
+      <div class="razonete-item-info">
+        <span class="razonete-cliente-nome ${estilo === 'receita' ? '' : 'despesa'}"><span class="dado-sensivel">${escaparHtml(cliente?.nome || '—')}</span></span>
+        <span class="razonete-descricao">${escaparHtml([categoria, descricao].filter(Boolean).join(' · ') || '—')}</span>
       </div>
-    `;
-  }).join('');
+      <span class="razonete-data">${formatDate(t.data_competencia)}</span>
+      <span class="razonete-valor ${corValor}">
+        ${isReceita ? '+' : '-'}${formatCurrency(Math.abs(t.valor))}
+      </span>
+    </div>
+  `;
 }
 
 console.log('✅ razonete.js carregado');
