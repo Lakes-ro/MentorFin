@@ -28,7 +28,8 @@ const regrasAdminEstado = {
     catsPorId: new Map(),
     regras: [],
     promocao: [],
-    clienteSelecionado: ''
+    clienteSelecionado: '',
+    jaAbriu: false
 };
 
 const REGRAS_LIMITE_LISTA = 300;
@@ -59,31 +60,27 @@ window.addEventListener('section:change', ({ detail }) => {
 async function renderRegrasAdmin() {
     if (!allClientes.length) await loadAllClientes();
 
-    ['regras-resumo', 'regras-promocao-lista', 'regras-globais-lista', 'regras-suspeitas-lista', 'regras-cliente-lista']
-        .forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.innerHTML = '<p class="empty-state">Carregando...</p>';
-        });
+    const areas = ['regras-promocao-lista', 'regras-globais-lista', 'regras-suspeitas-lista', 'regras-cliente-lista']
+        .map(id => document.getElementById(id));
+    areas.forEach(mostrarCarregando);
 
-    const [cg, rg, pr, ra, ct] = await Promise.all([
-        supabaseClient.from('categorias').select('id, nome, tipo, cliente_id').is('cliente_id', null).order('nome').limit(5000),
-        supabaseClient.from('regras_globais').select('id, termo, tipo, categoria_id, prioridade, ativo, origem').order('termo').limit(5000),
+    const [rg, pr, ra, ct] = await Promise.all([
+        supabaseClient.from('regras_globais').select('id, termo, tipo, categoria_id, prioridade, ativo, origem').order('termo'),
         supabaseClient.from('v_regras_promocao').select('termo, tipo, categoria_id, categoria_nome, qtd_clientes').order('qtd_clientes', { ascending: false }).limit(200),
-        supabaseClient.from('regras_aprendidas').select('id, cliente_id, termo_busca, categoria_id, tipo, updated_at').order('updated_at', { ascending: false }).limit(5000),
-        supabaseClient.from('categorias').select('id, nome, tipo, cliente_id').limit(5000)
+        buscarTodasAsLinhas(() => supabaseClient.from('regras_aprendidas').select('id, cliente_id, termo_busca, categoria_id, tipo, updated_at').order('updated_at', { ascending: false }).order('id')),
+        buscarTodasAsLinhas(() => supabaseClient.from('categorias').select('id, nome, tipo, cliente_id').order('nome').order('id'))
     ]);
 
-    const erro = [cg, rg, pr, ra, ct].find(r => r.error);
-    if (erro) {
-        showToast('Erro ao carregar regras: ' + erro.error.message, 'error');
-        console.error('❌ renderRegrasAdmin:', erro.error.message);
-    }
+    // Com qualquer parte faltando, não redesenha: sem as categorias, por exemplo,
+    // toda regra boa apareceria como suspeita, ao lado do botão "Apagar todas".
+    const erro = [rg, pr, ra, ct].find(r => r.error);
+    if (erro) { areas.forEach(area => mostrarErroAoCarregar(area, erro.error)); return; }
 
-    regrasAdminEstado.catsGlobais = cg.data || [];
-    regrasAdminEstado.globais     = rg.data || [];
-    regrasAdminEstado.promocao    = pr.data || [];
-    regrasAdminEstado.regras      = ra.data || [];
-    regrasAdminEstado.catsPorId   = new Map((ct.data || []).map(c => [c.id, c]));
+    regrasAdminEstado.catsGlobais = ct.data.filter(c => !c.cliente_id);
+    regrasAdminEstado.globais     = rg.data;
+    regrasAdminEstado.promocao    = pr.data;
+    regrasAdminEstado.regras      = ra.data;
+    regrasAdminEstado.catsPorId   = new Map(ct.data.map(c => [c.id, c]));
 
     renderResumoRegras();
     renderPromocaoRegras();
@@ -126,18 +123,22 @@ function linhaRegraAprendida(regra, motivo) {
       </div>`;
 }
 
+/** Contagem no título de cada bloco. O que pede ação abre sozinho na primeira vez. */
 function renderResumoRegras() {
-    const el = document.getElementById('regras-resumo');
-    if (!el) return;
     const { regras, globais, promocao } = regrasAdminEstado;
     const suspeitas = regras.filter(r => motivoSuspeitaRegra(r)).length;
-    const clientes  = new Set(regras.map(r => r.cliente_id)).size;
+    const ativas    = globais.filter(g => g.ativo).length;
 
-    el.innerHTML = `
-      <div class="kpi-card kpi-blue"><span class="kpi-label">Regras aprendidas</span><span class="kpi-value">${regras.length}</span><span class="kpi-sub">de ${clientes} cliente(s)</span></div>
-      <div class="kpi-card kpi-green"><span class="kpi-label">Regras globais ativas</span><span class="kpi-value">${globais.filter(g => g.ativo).length}</span><span class="kpi-sub">valem para todos</span></div>
-      <div class="kpi-card kpi-yellow"><span class="kpi-label">Candidatas a promover</span><span class="kpi-value">${promocao.length}</span><span class="kpi-sub">3+ clientes concordam</span></div>
-      <div class="kpi-card kpi-orange"><span class="kpi-label">Regras suspeitas</span><span class="kpi-value">${suspeitas}</span><span class="kpi-sub">${suspeitas ? 'precisam de limpeza' : 'tudo certo'}</span></div>`;
+    const contar = (id, texto) => { document.getElementById(id).textContent = texto; };
+    contar('regras-qtd-promocao',  promocao.length);
+    contar('regras-qtd-globais',   ativas === globais.length ? globais.length : `${ativas} ativas de ${globais.length}`);
+    contar('regras-qtd-suspeitas', suspeitas);
+    contar('regras-qtd-cliente',   regras.length);
+
+    if (regrasAdminEstado.jaAbriu) return;
+    regrasAdminEstado.jaAbriu = true;
+    document.getElementById('regras-bloco-promocao').open  = promocao.length > 0;
+    document.getElementById('regras-bloco-suspeitas').open = suspeitas > 0;
 }
 
 // ── 1) Promoção automática ──────────────────────────────────────
@@ -177,11 +178,13 @@ function renderFormGlobal() {
     const selCat  = document.getElementById('regra-global-categoria');
     if (!selTipo || !selCat) return;
 
-    const tipo = selTipo.value || 'despesa';
+    const tipo  = selTipo.value || 'despesa';
+    const atual = selCat.value; // redesenhar não troca a categoria já escolhida
     selCat.innerHTML = regrasAdminEstado.catsGlobais
         .filter(c => c.tipo === tipo)
         .map(c => `<option value="${c.id}">${_rgEsc(c.nome)}</option>`)
         .join('') || '<option value="">Nenhuma categoria global deste tipo</option>';
+    if ([...selCat.options].some(o => o.value === atual)) selCat.value = atual;
 }
 
 function renderGlobaisRegras() {

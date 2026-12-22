@@ -78,11 +78,14 @@ async function renderMetas() {
   const { data, error } = await supabaseClient
     .from('metas')
     .select('id, nome, valor_necessario, valor_economizado, client_id')
-    .in('client_id', clienteIds);
+    .in('client_id', clienteIds)
+    .order('nome');
 
-  if (error) { showToast('Erro ao carregar metas: ' + error.message, 'error'); return; }
+  if (error) { mostrarErroAoCarregar(grid, error); return; }
 
-  metasCache = data || [];
+  // Metas do mesmo cliente ficam juntas, na ordem da lista de clientes.
+  const ordem = new Map(clienteIds.map((id, i) => [id, i]));
+  metasCache = (data || []).sort((a, b) => ordem.get(a.client_id) - ordem.get(b.client_id));
   renderMetasFiltradas();
 }
 
@@ -129,31 +132,20 @@ function renderMetasFiltradas() {
     const barColor = pct >= 100 ? '#00f5a0' : pct >= 25 ? '#f5d623' : '#ff4d6d';
 
     return `
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+      <div class="card linha">
+        <div class="linha__texto">
           <p class="card-name">${escaparHtml(meta.nome)}</p>
-          <span class="meta-cliente-badge dado-sensivel">${escaparHtml(cliente?.nome) || '—'}</span>
+          <p class="card-sub dado-sensivel">${escaparHtml(cliente?.nome) || '—'}</p>
         </div>
-        <div class="meta-stats">
-          <div>
-            <span class="meta-stat-label">Economizado</span>
-            <span class="meta-stat-value">${formatCurrency(meta.valor_economizado)}</span>
-          </div>
-          <div>
-            <span class="meta-stat-label">Necessário</span>
-            <span class="meta-stat-value">${formatCurrency(meta.valor_necessario)}</span>
-          </div>
-          <div>
-            <span class="meta-stat-label">Progresso</span>
-            <span class="meta-stat-value">${calcularProgressoMeta(meta).toFixed(1)}%</span>
+        <div class="meta-andamento">
+          <p class="card-sub"><strong>${formatCurrency(meta.valor_economizado)}</strong> de ${formatCurrency(meta.valor_necessario)} · ${calcularProgressoMeta(meta).toFixed(0)}%</p>
+          <div class="meta-progress-bar">
+            <div class="meta-progress-fill" style="width:${pct}%;background:${barColor}"></div>
           </div>
         </div>
-        <div class="meta-progress-bar">
-          <div class="meta-progress-fill" style="width:${pct}%;background:${barColor}"></div>
-        </div>
-        <div class="card-actions">
+        <div class="linha__acoes">
           <button class="btn-card editar"  data-id="${meta.id}">✏️ Editar</button>
-          <button class="btn-card deletar" data-id="${meta.id}" data-nome="${escaparHtml(meta.nome)}">🗑️ Deletar</button>
+          <button class="btn-card deletar" data-id="${meta.id}" data-nome="${escaparHtml(meta.nome)}" title="Deletar meta" aria-label="Deletar meta ${escaparHtml(meta.nome)}">🗑️</button>
         </div>
       </div>
     `;

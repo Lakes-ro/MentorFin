@@ -155,6 +155,14 @@ function mostrarCarregando(area) {
   area.innerHTML = '<p class="empty-state">Carregando...</p>';
 }
 
+/** Falhou ao carregar: avisa e, se ainda não havia nada na tela, troca o "Carregando...". */
+function mostrarErroAoCarregar(area, error) {
+  console.error('❌ Erro ao carregar:', error.message);
+  showToast('Não foi possível carregar: ' + error.message, 'error');
+  const parado = area.querySelector('.empty-state');
+  if (parado) parado.textContent = 'Não foi possível carregar. Toque de novo nesta aba do menu.';
+}
+
 // ══════════════════════════════════════════════════════════════
 // BUSCA DE CLIENTES (seção Clientes)
 // ══════════════════════════════════════════════════════════════

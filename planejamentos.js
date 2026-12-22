@@ -75,15 +75,13 @@ async function renderSolicitacoesPendentes() {
     .order('created_at', { ascending: false });
 
   if (error) {
-    grid.innerHTML = `<p class="empty-state">Erro ao carregar: ${error.message}</p>`;
-    console.error('❌ renderSolicitacoesPendentes:', error.message);
+    mostrarErroAoCarregar(grid, error);
     return;
   }
 
-  if (!data?.length) {
-    grid.innerHTML = '<p class="empty-state">Nenhuma solicitação pendente. 🎉</p>';
-    return;
-  }
+  // Sem pedido, o bloco inteiro some: a tela começa nos planejamentos.
+  document.getElementById('solicitacoes-planejamento-bloco')?.classList.toggle('hidden', !data?.length);
+  if (!data?.length) { grid.innerHTML = ''; return; }
 
   grid.innerHTML = data.map(s => {
     const cliente = allClientes.find(c => c.id === s.client_id);
@@ -156,7 +154,7 @@ async function renderPlanejamentos() {
     .in('client_id', clienteIds)
     .order('created_at', { ascending: false });
 
-  if (error) { showToast('Erro ao carregar: ' + error.message, 'error'); return; }
+  if (error) { mostrarErroAoCarregar(lista, error); return; }
 
   if (!data?.length) {
     lista.innerHTML = '<p class="empty-state">Nenhum planejamento criado.</p>';
@@ -171,9 +169,9 @@ async function renderPlanejamentos() {
           <h4>${escaparHtml(p.titulo)}</h4>
           <p>Cliente: <span class="dado-sensivel">${escaparHtml(cliente?.nome) || '—'}</span> · Criado em ${formatDate(p.created_at)}</p>
         </div>
-        <div class="planejamento-actions">
+        <div class="linha__acoes">
           <button class="btn-card editar"  data-id="${p.id}">✏️ Editar</button>
-          <button class="btn-card deletar" data-id="${p.id}" data-titulo="${escaparHtml(p.titulo)}">🗑️ Deletar</button>
+          <button class="btn-card deletar" data-id="${p.id}" data-titulo="${escaparHtml(p.titulo)}" title="Deletar planejamento" aria-label="Deletar planejamento ${escaparHtml(p.titulo)}">🗑️</button>
         </div>
       </div>
     `;

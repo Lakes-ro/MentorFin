@@ -44,6 +44,7 @@
 
 let categoriaEmEdicao = null;
 let categoriasCache   = [];
+const secoesCategoriasAbertas = new Set(); // códigos das seções abertas à mão
 
 const GRUPOS_POR_TIPO = {
   despesa: [
@@ -129,8 +130,7 @@ async function renderCategorias() {
     .order('nome');
 
   if (error) {
-    grid.innerHTML = `<p class="empty-state">Erro ao carregar: ${error.message}</p>`;
-    console.error('❌ renderCategorias:', error.message);
+    mostrarErroAoCarregar(grid, error);
     return;
   }
 
@@ -177,7 +177,7 @@ function renderPendentesRevisao() {
         <div class="card-header-row">
           <div>
             <p class="card-name">${escaparHtml(c.nome)}</p>
-            <p class="card-sub">Criada por ${escaparHtml(cliente?.nome) || 'cliente desconhecido'}</p>
+            <p class="card-sub">Criada por <span class="dado-sensivel">${escaparHtml(cliente?.nome) || 'cliente desconhecido'}</span></p>
             <p class="card-sub">Sugestão atual: ${sugestaoLabel}</p>
           </div>
           <span class="risk-badge ${isReceita ? 'verde' : 'cinza'}">${isReceita ? 'Receita' : 'Despesa'}</span>
@@ -251,7 +251,7 @@ function renderCategoriasFiltradas(termoBusca) {
 
   const termo = normalizarTextoBusca(termoBusca);
   const lista = termo
-    ? categoriasCache.filter(c => normalizarTextoBusca(c.nome).includes(termo))
+    ? categoriasCache.filter(c => [c.nome, ...(c.palavras_chave || [])].some(t => normalizarTextoBusca(t).includes(termo)))
     : categoriasCache;
 
   if (!categoriasCache.length) {
@@ -269,6 +269,8 @@ function renderCategoriasFiltradas(termoBusca) {
     return;
   }
 
+  // Seções nascem fechadas; buscando, todas abrem para mostrar o que achou.
+  const aberta = (codigo) => !!termo || secoesCategoriasAbertas.has(codigo);
   let html = '';
 
   ORDEM_PLANO_DE_CONTAS.forEach(({ tipo, grupo }) => {
@@ -279,16 +281,22 @@ function renderCategoriasFiltradas(termoBusca) {
       ? obterCodigoGrupo(tipo, grupo)
       : { codigo: '', label: GRUPO_LABEL[grupo] || grupo };
 
-    html += montarSecaoPlanoDeContas(infoGrupo, itensDoGrupo);
+    html += montarSecaoPlanoDeContas(infoGrupo, itensDoGrupo, aberta(infoGrupo.codigo));
   });
 
   const chavesConhecidas = new Set(ORDEM_PLANO_DE_CONTAS.map(g => `${g.tipo}__${g.grupo}`));
   const orfas = lista.filter(c => !chavesConhecidas.has(`${c.tipo}__${c.grupo}`));
   if (orfas.length) {
-    html += montarSecaoPlanoDeContas({ codigo: '9', label: 'Outras / Sem Grupo Definido' }, orfas);
+    html += montarSecaoPlanoDeContas({ codigo: '9', label: 'Outras / Sem Grupo Definido' }, orfas, aberta('9'));
   }
 
   grid.innerHTML = html;
+
+  if (!termo) grid.querySelectorAll('.plano-contas-secao').forEach(secao => {
+    secao.addEventListener('toggle', () => {
+      secoesCategoriasAbertas[secao.open ? 'add' : 'delete'](secao.dataset.codigo);
+    });
+  });
 
   grid.querySelectorAll('.btn-card.editar').forEach(btn => {
     btn.addEventListener('click', async () => {
@@ -313,7 +321,7 @@ function renderCategoriasFiltradas(termoBusca) {
  * (quando existe), com quem não tem código ficando por último e
  * ordenado só por nome.
  */
-function montarSecaoPlanoDeContas(infoGrupo, itens) {
+function montarSecaoPlanoDeContas(infoGrupo, itens, aberta) {
   const itensOrdenados = [...itens].sort((a, b) => {
     if (a.codigo_contabil && b.codigo_contabil) {
       return a.codigo_contabil.localeCompare(b.codigo_contabil, 'pt-BR', { numeric: true });
@@ -324,16 +332,16 @@ function montarSecaoPlanoDeContas(infoGrupo, itens) {
   });
 
   return `
-    <div class="plano-contas-secao">
-      <div class="plano-contas-secao__header">
+    <details class="plano-contas-secao" data-codigo="${infoGrupo.codigo}" ${aberta ? 'open' : ''}>
+      <summary class="plano-contas-secao__header">
         <span class="plano-contas-secao__codigo">${infoGrupo.codigo}</span>
         <span class="plano-contas-secao__label">${infoGrupo.label}</span>
-        <span class="plano-contas-secao__contador">${itens.length} conta${itens.length > 1 ? 's' : ''}</span>
-      </div>
-      <div class="plano-contas-secao__grid">
+        <span class="plano-contas-secao__contador">${itens.length} categoria${itens.length > 1 ? 's' : ''}</span>
+      </summary>
+      <div class="lista-linhas">
         ${itensOrdenados.map((c, idx) => renderCardCategoria(c, infoGrupo.codigo, idx + 1)).join('')}
       </div>
-    </div>
+    </details>
   `;
 }
 
@@ -344,7 +352,6 @@ function montarSecaoPlanoDeContas(infoGrupo, itens) {
  *   pra montar o código de fallback (ex: "2.1.03").
  */
 function renderCardCategoria(c, codigoGrupoFallback, indiceFallback) {
-  const isReceita   = c.tipo === 'receita';
   const cliente      = c.cliente_id ? allClientes.find(cl => cl.id === c.cliente_id) : null;
   const qtdSinonimos = Array.isArray(c.palavras_chave) ? c.palavras_chave.length : 0;
 
@@ -352,22 +359,22 @@ function renderCardCategoria(c, codigoGrupoFallback, indiceFallback) {
     ? c.codigo_contabil
     : (codigoGrupoFallback ? `${codigoGrupoFallback}.${String(indiceFallback).padStart(2, '0')}` : '');
 
+  const detalhes = [
+    c.cliente_id ? `só de <span class="dado-sensivel">${escaparHtml(cliente?.nome) || 'cliente removido'}</span>` : '',
+    qtdSinonimos ? `🔑 ${qtdSinonimos} sinônimo${qtdSinonimos > 1 ? 's' : ''}` : ''
+  ].filter(Boolean).join(' · ');
+  const nome = escaparHtml(c.nome);
+
   return `
-    <div class="card">
-      <div class="card-header-row">
-        <div>
-          <p class="card-name">${codigoConta ? `<span class="conta-codigo">${escaparHtml(codigoConta)}</span>` : ''}${escaparHtml(c.nome)}</p>
-          <p class="card-sub">${cliente ? `pessoal de ${escaparHtml(cliente.nome)}` : 'Categoria global'}</p>
-          ${qtdSinonimos > 0 ? `<p class="card-sub">🔑 ${qtdSinonimos} sinônimo${qtdSinonimos > 1 ? 's' : ''} cadastrado${qtdSinonimos > 1 ? 's' : ''}</p>` : ''}
-        </div>
-        <span class="risk-badge ${isReceita ? 'verde' : 'cinza'}">${isReceita ? 'Receita' : 'Despesa'}</span>
+    <div class="linha">
+      <div class="linha__texto">
+        <p class="card-name">${codigoConta ? `<span class="conta-codigo">${escaparHtml(codigoConta)}</span>` : ''}${nome}</p>
+        ${detalhes ? `<p class="card-sub">${detalhes}</p>` : ''}
       </div>
-      <div class="card-actions">
+      <div class="linha__acoes">
         <button class="btn-card editar" data-id="${c.id}">✏️ Editar</button>
-        <button class="btn-card deletar" data-id="${c.id}" data-nome="${escaparHtml(c.nome)}">🗑️ Deletar</button>
-      </div>
-      <div class="card-actions">
-        <button class="btn-card mesclar" data-id="${c.id}" data-nome="${escaparHtml(c.nome)}">🔀 Mesclar</button>
+        <button class="btn-card mesclar" data-id="${c.id}" data-nome="${nome}" title="Mesclar em outra categoria" aria-label="Mesclar ${nome} em outra categoria">🔀<span class="linha__rotulo"> Mesclar</span></button>
+        <button class="btn-card deletar" data-id="${c.id}" data-nome="${nome}" title="Deletar categoria" aria-label="Deletar ${nome}">🗑️</button>
       </div>
     </div>
   `;
