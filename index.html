@@ -305,8 +305,8 @@
                     </div>
                     <form onsubmit="handleAddTransaction(event)">
                         <div class="form-group">
-                            <label>Descrição (opcional — ex.: o que foi ou onde foi o gasto)</label>
-                            <input type="text" id="transDescription" placeholder="Ex: Supermercado Extra, Uber pro trabalho, Salário...">
+                            <label for="transDescription">Descrição (o que foi ou onde foi)</label>
+                            <input type="text" id="transDescription" placeholder="Ex: Supermercado Extra, Uber pro trabalho, Salário..." required>
                         </div>
                         <div class="form-group">
                             <label for="transCategoryBusca">Categoria</label>
@@ -706,7 +706,7 @@
             <input type="hidden" id="editTransId">
             <p class="cart-dica hidden" id="editTransParcelaAviso"></p>
             <div class="form-group">
-                <label>Descrição</label>
+                <label for="editTransDescription">Descrição</label>
                 <input type="text" id="editTransDescription" placeholder="Ex: Supermercado Extra">
             </div>
             <div class="form-group">

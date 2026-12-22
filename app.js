@@ -997,7 +997,7 @@ async function popularCategoriaEdicao(categoriaSelecionadaId) {
 
 async function handleSalvarEdicaoTransacao() {
     const id          = document.getElementById('editTransId').value;
-    const descricao   = document.getElementById('editTransDescription').value;
+    const descricao   = document.getElementById('editTransDescription').value.trim();
     const categoriaId = document.getElementById('editTransCategory').value;
     const valor       = parseFloat(document.getElementById('editTransValue').value);
     const data        = document.getElementById('editTransDate').value;
@@ -1006,6 +1006,9 @@ async function handleSalvarEdicaoTransacao() {
 
     if (avisarTextoSemEscolha('editTransCategory', 'categoria')) return;
     if (avisarTextoSemEscolha('editTransCarteira', 'carteira'))  return;
+    // Transferência entre carteiras nasce sem descrição obrigatória e continua assim
+    const original    = clienteTransacoesCache.find(t => t.id === id);
+    if (!descricao && !original?.transferencia_id && avisarSemDescricao('editTransDescription')) return;
     if (!categoriaId)          { UIModule.showError('Selecione uma categoria'); return; }
     if (!data)                 { UIModule.showError('A data é obrigatória'); return; }
     if (!valor || valor <= 0)  { UIModule.showError('Informe um valor válido'); return; }
@@ -1025,7 +1028,6 @@ async function handleSalvarEdicaoTransacao() {
             meta_id: cat.grupo === 'investimento' ? (metaId || null) : null,
             ...(carteiraId ? { carteira_id: carteiraId } : {})
         };
-        const original = clienteTransacoesCache.find(t => t.id === id);
         if (ParcelasModule.ehParcela(original)) {
             if (cat.tipo !== 'despesa') throw new Error('Uma compra parcelada precisa de uma categoria de gasto.');
             await ParcelasModule.atualizarCompra(original.parcelamento_id, camposDaCompra);
@@ -1076,6 +1078,15 @@ async function excluirTransacaoComConfirmacao(transactionId, aoConcluir) {
     }
 }
 
+/** Descrição é obrigatória. Só espaços também não vale (o `required` do HTML deixaria passar). */
+function avisarSemDescricao(campoId) {
+    const campo = document.getElementById(campoId);
+    if (campo.value.trim()) return false;
+    UIModule.showError('Escreva a descrição: o que foi ou onde foi.');
+    campo.focus();
+    return true;
+}
+
 // ── ADICIONAR TRANSAÇÃO (CLIENTE) ──
 
 async function handleAddTransaction(event) {
@@ -1085,21 +1096,22 @@ async function handleAddTransaction(event) {
         await aguardarClassificacaoSmartInputPendente();
     }
 
+    if (avisarSemDescricao('transDescription')) return;
+
     // Texto digitado que não virou escolha: avisa, em vez de gravar outra coisa
     if (avisarTextoSemEscolha('transCategory', 'categoria')) return;
     if (avisarTextoSemEscolha('transCarteira', 'carteira'))  return;
 
     if (!document.getElementById('transCategory').value &&
         typeof autoClassify === 'function') {
-        const descricaoAtual = document.getElementById('transDescription').value.trim();
-        if (descricaoAtual) await autoClassify(descricaoAtual);
+        await autoClassify(document.getElementById('transDescription').value.trim());
     }
 
     const clientId    = ClientModule.getClientId();
     const categoriaId = document.getElementById('transCategory').value;
     const valor       = parseFloat(document.getElementById('transValue').value);
     const data        = document.getElementById('transDate').value;
-    const descricao   = document.getElementById('transDescription').value;
+    const descricao   = document.getElementById('transDescription').value.trim();
     const metaId      = document.getElementById('transMeta')?.value || null;
     const carteiraId  = document.getElementById('transCarteira')?.value || null;
 
@@ -1134,7 +1146,7 @@ async function handleAddTransaction(event) {
             await ClientModule.addTransaction({ ...base, valor, data_competencia: data });
         }
 
-        if (typeof RegrasAprendidasModule !== 'undefined' && descricao.trim()) {
+        if (typeof RegrasAprendidasModule !== 'undefined') {
             try {
                 await RegrasAprendidasModule.salvarOuAtualizarRegra({
                     clienteId:   clientId,
