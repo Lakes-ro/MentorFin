@@ -110,7 +110,7 @@ const NotificacoesModule = (() => {
         el.appendChild(fechar);
 
         document.body.appendChild(el);
-        setTimeout(() => el.remove(), icone === '📅' ? 12000 : 25000);
+        mostrarQuandoLivre(el, icone === '📅' ? 12000 : 25000, () => el.remove());
     }
 
     // ─────────────────────────────────────────────────────────
@@ -152,8 +152,43 @@ const NotificacoesModule = (() => {
         }
     }
 
+    /**
+     * A pessoa está lançando, digitando ou com uma janela aberta?
+     * Convite e lembrete ficam no rodapé e cobririam os campos no celular.
+     */
+    function pessoaOcupada() {
+        if (document.getElementById('cli-transactions')?.classList.contains('active')) return true;
+        if (document.querySelector('.modal:not(.hidden)')) return true;
+        return !!document.activeElement?.matches?.('input, select, textarea');
+    }
+
+    /** Só resolve quando a pessoa não está no meio de nada. */
+    async function esperarPessoaLivre() {
+        while (pessoaOcupada()) await new Promise(r => setTimeout(r, 500));
+    }
+
+    /**
+     * Esconde o aviso enquanto a pessoa está ocupada e o devolve depois.
+     * O prazo só conta o tempo em que ele ficou à vista.
+     */
+    function mostrarQuandoLivre(el, prazoMs, aoVencer) {
+        const PASSO = 250;
+        const exibicao = el.style.display;
+        let visto = 0;
+        const ajustar = () => { el.style.display = pessoaOcupada() ? 'none' : exibicao; };
+        ajustar();
+        const relogio = setInterval(() => {
+            if (!el.isConnected) { clearInterval(relogio); return; }
+            ajustar();
+            if (el.style.display === 'none') return;
+            visto += PASSO;
+            if (visto >= prazoMs) { clearInterval(relogio); aoVencer(); }
+        }, PASSO);
+    }
+
     async function mostrarBannerConvite() {
         await esperarTourFechar();
+        await esperarPessoaLivre();
         return new Promise(resolve => {
             if (!('Notification' in window) || Notification.permission !== 'default' || conviteEmPausa()) { resolve(false); return; }
 
@@ -199,7 +234,7 @@ const NotificacoesModule = (() => {
             // A permissão precisa ser pedida DENTRO do toque (exigência do iPhone/Safari)
             document.getElementById('mf-notif-sim')?.addEventListener('click', () => { banner.remove(); ativarAvisos().then(r => resolve(r === 'granted')); });
             document.getElementById('mf-notif-nao')?.addEventListener('click', () => fechar(false));
-            setTimeout(() => { if (document.getElementById('mf-notif-banner')) { banner.remove(); resolve(false); } }, 20000);
+            mostrarQuandoLivre(banner, 20000, () => { banner.remove(); resolve(false); });
         });
     }
 
@@ -296,6 +331,7 @@ const NotificacoesModule = (() => {
                 if (!conviteEmPausa()) {
                     await new Promise(r => setTimeout(r, 6000));
                     await esperarTourFechar();
+                    await esperarPessoaLivre();
                     gravarLS('mentorfin_convite_notif_ate', String(Date.now() + CONVITE_PAUSA_DIAS * 864e5));
                     exibirToastLembrete('📲 ' + PushModule.DICA_IOS, '🔔');
                 }
