@@ -508,8 +508,17 @@ async function confirmarDeletarCategoria(id, nome) {
     return;
   }
 
-  if (count > 0) {
-    abrirModalMesclarCategoria(id, nome, { modoExcluir: true, qtdLancamentos: count });
+  // Compras parceladas de cartão (ainda cadastradas) também usam a categoria.
+  // Se a tabela ainda não existe, o erro é ignorado.
+  let totalUsos = count || 0;
+  const { count: qtdCompras, error: errCompras } = await supabaseClient
+    .from('compras_parceladas')
+    .select('id', { count: 'exact', head: true })
+    .eq('categoria_id', id);
+  if (!errCompras) totalUsos += qtdCompras || 0;
+
+  if (totalUsos > 0) {
+    abrirModalMesclarCategoria(id, nome, { modoExcluir: true, qtdLancamentos: totalUsos });
     return;
   }
 
@@ -635,6 +644,13 @@ async function confirmarMesclagemCategoria() {
       .update({ categoria_id: destinoId })
       .eq('categoria_id', origemId);
     if (errGlobais && !/does not exist|schema cache/i.test(errGlobais.message || '')) throw errGlobais;
+
+    // Compras parceladas de cartão: as parcelas futuras passam a usar a categoria de destino
+    const { error: errCompras } = await supabaseClient
+      .from('compras_parceladas')
+      .update({ categoria_id: destinoId })
+      .eq('categoria_id', origemId);
+    if (errCompras && !/does not exist|schema cache/i.test(errCompras.message || '')) throw errCompras;
 
     // Confere se sobrou algum lançamento preso à origem (ex.: bloqueado
     // por permissão) antes de tentar apagar — evita o erro de FK cru.

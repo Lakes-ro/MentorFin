@@ -7,6 +7,14 @@
     <link rel="icon" type="image/png" href="logo.png">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="carteiras.css">
+    <!-- App instalável (necessário para avisos push no iPhone: Tela de Início) -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#6495ff">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="MentorFin">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="logo.png">
     <!-- Anti-flicker: o body começa com visibility:hidden (via CSS).
          Se o JS demorar mais de 2s, o ui.js revela automaticamente.
          Garantia extra: nunca mostra sidebar antes do login. -->
@@ -294,19 +302,16 @@
                     <h3>➕ Registrar Transação</h3>
                     <form onsubmit="handleAddTransaction(event)">
                         <div class="form-group">
-                            <label>Descrição (Ex.: O que foi ou onde foi o gasto)</label>
+                            <label>Descrição (opcional — ex.: o que foi ou onde foi o gasto)</label>
                             <input type="text" id="transDescription" placeholder="Ex: Supermercado Extra, Uber pro trabalho, Salário...">
                         </div>
                         <div class="form-group">
-                            <label>Categoria</label>
-                            <div class="custom-select" id="transCategoryWrapper">
-                                <button type="button" class="custom-select__trigger" id="transCategoryTrigger" disabled>
-                                    <span id="transCategoryTriggerText">Carregando categorias...</span>
-                                    <span class="custom-select__chevron">▾</span>
-                                </button>
-                                <div class="custom-select__panel hidden" id="transCategoryPanel"></div>
+                            <label for="transCategoryBusca">Categoria</label>
+                            <div class="cat-combo">
+                                <input type="text" class="cat-combo__input" id="transCategoryBusca" placeholder="Carregando categorias..." disabled>
                                 <input type="hidden" id="transCategory">
                             </div>
+                            <p class="cat-combo__dica" id="transCategoryDica" aria-live="polite"></p>
                             <button type="button" class="btn-link-nova-categoria" onclick="abrirModalNovaCategoria()">+ Criar categoria personalizada</button>
                         </div>
                         <div class="form-group hidden" id="transMetaWrapper">
@@ -334,17 +339,17 @@
                 </div>
 
                 <!-- ============================================================
-                     IMPORTAÇÃO DE EXTRATO (OFX/CSV)
+                     IMPORTAÇÃO DE EXTRATO (OFX/CSV/PDF)
                 ============================================================ -->
                 <div class="card">
-                    <h3>📥 Importar Extrato (OFX/CSV)</h3>
+                    <h3>📥 Importar Extrato (OFX, CSV ou PDF)</h3>
                     <p style="color:var(--text-muted); font-size:12px; margin-bottom:14px;">
-                        Envie um arquivo .ofx ou .csv do seu banco. O sistema tenta classificar cada lançamento
+                        Envie um arquivo .ofx, .csv ou .pdf do seu banco. O sistema tenta classificar cada lançamento
                         automaticamente — você revisa e corrige antes de qualquer coisa ser salva.
                     </p>
                     <div class="form-group">
-                        <label>Arquivo (.ofx ou .csv)</label>
-                        <input type="file" id="importFileInput" accept=".ofx,.csv,text/csv,application/vnd.intu.qbo">
+                        <label>Arquivo (.ofx, .csv ou .pdf)</label>
+                        <input type="file" id="importFileInput" accept=".ofx,.csv,.pdf,text/csv,application/pdf,application/vnd.intu.qbo">
                     </div>
                     <div class="form-group hidden" id="importCarteiraWrapper">
                         <label for="importCarteira">🏦 Esse extrato é de qual carteira?</label>
@@ -433,6 +438,13 @@
                                     <option value="despesa">Despesas</option>
                                 </select>
                             </div>
+                            <!-- Preenchido por carteiras.js; só aparece com 2+ carteiras -->
+                            <div class="form-group hidden" id="histCarteiraWrapper">
+                                <label for="histFiltroCarteira">Carteira</label>
+                                <select id="histFiltroCarteira">
+                                    <option value="">Todas as carteiras</option>
+                                </select>
+                            </div>
                         </div>
 
                         <div id="transactionHistoryList" class="transactions-list">
@@ -444,6 +456,9 @@
 
             <!-- METAS CLIENTE -->
             <section id="cli-goals" class="view-section">
+                <!-- Simulador "viver de renda" — ver viver-de-renda.js -->
+                <div class="card" id="viverRendaCard"></div>
+
                 <div class="card">
                     <h3>🎯 Minhas Metas</h3>
                     <button onclick="toggleAddMetaForm()" class="btn btn--secondary" style="margin-bottom: 15px;">
@@ -625,7 +640,9 @@
                 <p class="perfil-avisos__titulo">🔔 Avisos</p>
                 <button type="button" class="btn btn--secondary perfil-avisos__btn" data-som-toggle aria-pressed="true">🔊 Som das notificações: ligado</button>
                 <button type="button" class="btn btn--secondary perfil-avisos__btn hidden" id="btnAtivarAvisos" onclick="NotificacoesModule.ativarAvisos()">🔔 Ativar avisos neste aparelho</button>
-                <p class="perfil-avisos__dica">Você recebe um aviso quando o consultor responde ou publica um planejamento, e no máximo um lembrete por semana.</p>
+                <button type="button" class="btn btn--secondary perfil-avisos__btn hidden" id="btnTestarAvisos" onclick="NotificacoesModule.testarAvisos()">📨 Enviar aviso de teste</button>
+                <p id="avisosDicaIOS" class="perfil-avisos__dica hidden"></p>
+                <p class="perfil-avisos__dica">Você recebe um aviso quando o consultor responde ou publica um planejamento, e um lembrete na sexta (e na segunda) só se a semana ainda não estiver em dia — mesmo com o app fechado.</p>
             </div>
             <button onclick="handleLogout()" class="btn btn--logout" style="width:100%; margin-top:20px;">🚪 Sair da conta</button>
         </div>
@@ -670,13 +687,9 @@
                 <input type="text" id="editTransDescription" placeholder="Ex: Supermercado Extra">
             </div>
             <div class="form-group">
-                <label>Categoria</label>
-                <div class="custom-select" id="editTransCategoryWrapper">
-                    <button type="button" class="custom-select__trigger" id="editTransCategoryTrigger">
-                        <span id="editTransCategoryTriggerText">Selecione uma categoria</span>
-                        <span class="custom-select__chevron">▾</span>
-                    </button>
-                    <div class="custom-select__panel hidden" id="editTransCategoryPanel"></div>
+                <label for="editTransCategoryBusca">Categoria</label>
+                <div class="cat-combo">
+                    <input type="text" class="cat-combo__input" id="editTransCategoryBusca">
                     <input type="hidden" id="editTransCategory">
                 </div>
             </div>
@@ -713,7 +726,9 @@
 <script src="seguranca.js"></script>
 <script src="ciclo.js"></script>
 <script src="ui.js"></script>
+<script src="campo-busca.js"></script>
 <script src="som.js"></script>
+<script src="push.js"></script>
 <script src="ver-senha.js"></script>
 <script src="auth.js"></script>
 <script src="database.js"></script>
@@ -732,6 +747,7 @@
 <script src="notifications.js"></script>
 <script src="tour.js"></script>
 <script src="carteiras.js"></script>
+<script src="viver-de-renda.js"></script>
 
 </body>
 </html>

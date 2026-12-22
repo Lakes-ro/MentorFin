@@ -101,7 +101,59 @@ const CicloModule = (() => {
         return c.dia === 1 ? 'Dia 1 — mês normal' : `Todo dia ${c.dia}`;
     }
 
-    return { normalizar, deLinha, ehMesCalendario, inicioDoMes, cicloQueContem, cicloPorOffset, formatarBR, descrever, iso };
+    /** Continua a frase "seu mês ...": "começa todo dia 27". */
+    function descricao(cfg) {
+        const c = normalizar(cfg);
+        if (ehMesCalendario(c)) return 'vai do dia 1 ao último dia';
+        return c.tipo === 'dia_util' ? `começa no ${c.dia}º dia útil` : `começa todo dia ${c.dia}`;
+    }
+
+    // ── Formulário "Meu ciclo financeiro" (Perfil do cliente) ───
+    // ids = { tipo, dia, label, preview } (ver IDS_CICLO_PERFIL em app.js)
+    const campo = (id) => document.getElementById(id);
+    const limiteDoDia = (tipo) => (tipo === 'dia_util' ? 15 : 31); // mesmos limites de normalizar()
+
+    /** Lê o formulário → { tipo, dia }. Lança erro com mensagem pronta se o dia for inválido. */
+    function lerCampos(ids) {
+        const tipo = campo(ids.tipo).value;
+        const dia  = Number(campo(ids.dia).value);
+        const max  = limiteDoDia(tipo);
+        if (!Number.isInteger(dia) || dia < 1 || dia > max) {
+            throw new Error(tipo === 'dia_util' ? `Informe um dia útil de 1 a ${max}.` : `Informe um dia de 1 a ${max}.`);
+        }
+        return { tipo, dia };
+    }
+
+    function atualizarCampos(ids) {
+        const tipo = campo(ids.tipo).value;
+        campo(ids.dia).max = limiteDoDia(tipo);
+        campo(ids.label).textContent = tipo === 'dia_util'
+            ? 'Qual dia útil? (ex.: 5 para o 5º dia útil)'
+            : 'Dia do mês em que o ciclo começa';
+        let texto = '';
+        try {
+            texto = `Seu mês atual: ${cicloPorOffset(lerCampos(ids), new Date(), 0).rotulo}.`;
+        } catch (_) { /* dia vazio ou inválido: sem prévia */ }
+        campo(ids.preview).textContent = texto;
+    }
+
+    function ligarCampos(ids) {
+        const tipo = campo(ids.tipo);
+        if (!tipo || tipo.dataset.cicloLigado) return;
+        tipo.dataset.cicloLigado = '1';
+        tipo.addEventListener('change', () => atualizarCampos(ids));
+        campo(ids.dia).addEventListener('input', () => atualizarCampos(ids));
+    }
+
+    function preencherCampos(ids, cfg) {
+        if (!campo(ids.tipo)) return;
+        const c = normalizar(cfg);
+        campo(ids.tipo).value = c.tipo === 'dia_util' ? 'dia_util' : 'dia_mes';
+        campo(ids.dia).value  = c.dia;
+        atualizarCampos(ids);
+    }
+
+    return { normalizar, deLinha, ehMesCalendario, inicioDoMes, cicloQueContem, cicloPorOffset, formatarBR, descrever, descricao, ligarCampos, preencherCampos, lerCampos, iso };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = CicloModule;

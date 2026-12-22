@@ -105,6 +105,7 @@ const GestaoLancamentosAdmin = (() => {
       </div>`;
     document.body.appendChild(modal);
 
+    CampoBuscaModule.ligarSelect('lanc-ed-categoria', { placeholder: '🔎 Digite a categoria (ex.: mercado)' });
     modal.querySelectorAll('[data-acao="fechar"]').forEach(b => b.addEventListener('click', fechar));
     modal.addEventListener('click', (e) => { if (e.target === modal) fechar(); });
     modal.querySelector('#lanc-ed-tipo').addEventListener('change', () => preencherCategorias(null));
@@ -131,6 +132,7 @@ const GestaoLancamentosAdmin = (() => {
         .map(c => `<option value="${c.id}">${esc(c.nome)}${c.cliente_id ? ' (pessoal)' : ''}</option>`).join('')}</optgroup>`)
       .join('');
     if (selecionada && doTipo.some(c => c.id === selecionada)) sel.value = selecionada;
+    CampoBuscaModule.sincronizar('lanc-ed-categoria');
   }
 
   /**
@@ -184,6 +186,8 @@ const GestaoLancamentosAdmin = (() => {
     const valor = parseFloat(String(modal.querySelector('#lanc-ed-valor').value).replace(',', '.'));
     const data = modal.querySelector('#lanc-ed-data').value;
 
+    const textoSemEscolha = CampoBuscaModule.textoPendente('lanc-ed-categoria');
+    if (textoSemEscolha) { showToast(`“${textoSemEscolha}” não está na lista. Escolha uma categoria.`, 'error'); return; }
     if (!categoriaId) { showToast('Escolha a categoria.', 'error'); return; }
     if (!(valor > 0)) { showToast('Informe um valor maior que zero.', 'error'); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) { showToast('Informe a data.', 'error'); return; }

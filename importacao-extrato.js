@@ -1,8 +1,10 @@
 /**
- * IMPORTACAO-EXTRATO.JS — Importação de Extrato Bancário (OFX/CSV)
+ * IMPORTACAO-EXTRATO.JS — Importação de Extrato Bancário (OFX/CSV/PDF)
  * ================================================
  * Fluxo completo:
- *   1. Cliente escolhe um arquivo .ofx ou .csv e clica "Processar Arquivo".
+ *   1. Cliente escolhe um arquivo .ofx, .csv ou .pdf e clica "Processar
+ *      Arquivo". O leitor de PDF (importacao-pdf.js) só é baixado quando
+ *      alguém escolhe um PDF — ver carregarLeitorDePdf().
  *   2. O arquivo é normalizado em linhas { data, descricao, valor, tipo }.
  *   3. Cada linha passa primeiro pelas REGRAS DE NEGÓCIO ESPECÍFICAS DO
  *      PADRÃO NUBANK (ver preClassificarTransacao(), abaixo) — RDB/
@@ -48,6 +50,12 @@
  *  - Ao escolher a categoria, o selo de origem vira "Escolhida por você".
  *  - Mudar o Tipo da linha limpa a categoria se ela for do outro tipo.
  *  - Linhas ainda sem categoria ganham uma marca lateral âmbar.
+ *  - Aviso "⚠️ Parece já lançada": linha do extrato com mesma data, valor
+ *    e tipo de um lançamento feito à mão vem DESMARCADA (marque se for
+ *    outro gasto). Lançamentos manuais sem `origem` também contam.
+ *  - Categoria que não existe pode ser criada ali mesmo ("➕ Criar ...",
+ *    só no painel do cliente; ver opcoesDeCriarCategoria em
+ *    categoria-personalizada.js).
  */
 
 // ── Estado do módulo ────────────────────────────────────────────
@@ -387,12 +395,59 @@ async function classificarLinhaImportacao(clienteId, descricao, tipoSugerido) {
 // PROCESSAMENTO DO ARQUIVO
 // ══════════════════════════════════════════════════════════════
 
+let promessaLeitorPdf = null;
+
+/** Baixa importacao-pdf.js só quando alguém escolhe um PDF. */
+function carregarLeitorDePdf() {
+    if (typeof parsearPdfExtrato === 'function') return Promise.resolve();
+    if (!promessaLeitorPdf) {
+        promessaLeitorPdf = new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = 'importacao-pdf.js';
+            s.onload = resolve;
+            s.onerror = () => {
+                promessaLeitorPdf = null; // permite tentar de novo
+                s.remove();
+                reject(new Error('Não foi possível carregar o leitor de PDF. Verifique a conexão e tente de novo.'));
+            };
+            document.head.appendChild(s);
+        });
+    }
+    return promessaLeitorPdf;
+}
+
+/** Lê o arquivo escolhido (OFX, CSV ou PDF) → { linhas, avisoPdf }. */
+async function lerLinhasDoArquivo(arquivo) {
+    if (/\.pdf$/i.test(arquivo.name) || arquivo.type === 'application/pdf') {
+        await carregarLeitorDePdf();
+        const pdf = await parsearPdfExtrato(arquivo);
+        return { linhas: pdf.linhas, avisoPdf: montarAvisoPdf(pdf) };
+    }
+    const texto = await lerArquivoComoTexto(arquivo);
+    const ehOfx = /\.ofx$|\.qbo$/i.test(arquivo.name) || /<OFX>/i.test(texto);
+    return { linhas: ehOfx ? parsearOfx(texto) : parsearCsv(texto), avisoPdf: '' };
+}
+
+/** Conferência do PDF: a soma dos lançamentos bate com o saldo impresso? */
+function montarAvisoPdf({ linhas, conferencia, agendados }) {
+    let aviso = '';
+    if (conferencia) {
+        aviso += conferencia.bate
+            ? ' ✅ A soma bate com o saldo do extrato.'
+            : ` ⚠️ A soma difere do saldo do extrato em R$ ${Math.abs(conferencia.diferenca).toFixed(2).replace('.', ',')} — confira valores e tipos.`;
+    }
+    const incertos = linhas.filter(l => l.sinalIncerto).length;
+    if (incertos > 0)  aviso += ` ${incertos} não tinham sinal claro no PDF — confira se são receita ou despesa.`;
+    if (agendados > 0) aviso += ` ${agendados} lançamento(s) agendado(s) ficaram de fora.`;
+    return aviso;
+}
+
 async function processarArquivoImportacao() {
     const input = document.getElementById('importFileInput');
     const arquivo = input?.files?.[0];
 
     if (!arquivo) {
-        UIModule.showError('Escolhe um arquivo .ofx ou .csv primeiro.');
+        UIModule.showError('Escolha um arquivo .ofx, .csv ou .pdf primeiro.');
         return;
     }
 
@@ -403,9 +458,7 @@ async function processarArquivoImportacao() {
     esconderTabelaRevisao();
 
     try {
-        const texto      = await lerArquivoComoTexto(arquivo);
-        const ehOfx       = /\.ofx$|\.qbo$/i.test(arquivo.name) || /<OFX>/i.test(texto);
-        const linhasBrutas = ehOfx ? parsearOfx(texto) : parsearCsv(texto);
+        const { linhas: linhasBrutas, avisoPdf } = await lerLinhasDoArquivo(arquivo);
 
         const linhasValidas    = linhasBrutas.filter(l => l.dataValida);
         const linhasDescartadas = linhasBrutas.length - linhasValidas.length;
@@ -428,8 +481,21 @@ async function processarArquivoImportacao() {
             if (!l.importHash) l.importHash = gerarImportHashCsv(l.data, l.valorAbs, l.descricao);
         });
 
+        // Lançamentos IDÊNTICOS no mesmo arquivo (dois cafés de R$ 5 no mesmo
+        // dia) geravam o mesmo hash e o segundo era descartado como "duplicado".
+        // A 1ª ocorrência mantém o hash de sempre (compatível com o que já foi
+        // importado); as seguintes ganham "#2", "#3"...
+        const ocorrenciasNoArquivo = new Map();
+        linhasValidas.forEach(l => {
+            const n = (ocorrenciasNoArquivo.get(l.importHash) || 0) + 1;
+            ocorrenciasNoArquivo.set(l.importHash, n);
+            if (n > 1) l.importHash = `${l.importHash}#${n}`;
+        });
+
         const hashesDoArquivo = linhasValidas.map(l => l.importHash);
         hashesJaImportadosCache = await buscarHashesJaImportados(clienteId, hashesDoArquivo);
+        const manuaisParaComparar = await buscarLancamentosManuaisParaComparar(clienteId, linhasValidas);
+        let totalPossiveisDuplicatasManuais = 0;
 
         linhasImportacao = [];
         let totalPreClassificadas = 0;
@@ -437,6 +503,19 @@ async function processarArquivoImportacao() {
 
         for (const linha of linhasValidas) {
             const duplicada = hashesJaImportadosCache.has(linha.importHash);
+
+            // Já existe um lançamento MANUAL com a mesma data, valor e tipo?
+            // Cada manual "cobre" no máximo uma linha do extrato.
+            let possivelDuplicataManual = false;
+            if (!duplicada) {
+                const chaveManual = chaveComparacaoManual(linha.data, linha.valorAbs, linha.tipo);
+                const restantes = manuaisParaComparar.get(chaveManual) || 0;
+                if (restantes > 0) {
+                    manuaisParaComparar.set(chaveManual, restantes - 1);
+                    possivelDuplicataManual = true;
+                    totalPossiveisDuplicatasManuais++;
+                }
+            }
 
             // Regras Nubank (RDB, fatura, reembolso, "Compra no débito -")
             const valorComSinal   = linha.tipo === 'despesa' ? -linha.valorAbs : linha.valorAbs;
@@ -467,7 +546,8 @@ async function processarArquivoImportacao() {
                 termoCorrespondente: classificacao.termoCorrespondente || null,
                 importHash:  linha.importHash,
                 duplicada,
-                incluir:     !duplicada,
+                possivelDuplicataManual,
+                incluir:     !duplicada && !possivelDuplicataManual,
                 // Só vira regra aprendida o que o USUÁRIO escolheu/corrigiu na tabela —
                 // aceitar uma sugestão automática não ensina nada ao sistema.
                 decididaPeloUsuario: false
@@ -485,7 +565,9 @@ async function processarArquivoImportacao() {
         if (totalPessoas > 0) mensagem += ` ${totalPessoas} são transferências/PIX para pessoas — escolha a categoria de cada uma (👤).`;
         if (totalAproximadas > 0) mensagem += ` ${totalAproximadas} tiveram sugestão APROXIMADA (🔎) — vale a pena conferir essas antes de confirmar.`;
         if (totalDuplicadas > 0)   mensagem += ` ${totalDuplicadas} já tinham sido importado(s) antes e vêm desmarcado(s) por padrão.`;
+        if (totalPossiveisDuplicatasManuais > 0) mensagem += ` ${totalPossiveisDuplicatasManuais} parecem gastos que você já lançou à mão (mesma data e valor) — vêm desmarcados; marque se forem gastos diferentes.`;
         if (totalSemCategoria > 0) mensagem += ` ${totalSemCategoria} ainda estão sem categoria (marcadas com uma barra âmbar) — clique no campo Categoria e digite para buscar.`;
+        mensagem += avisoPdf;
         exibirStatusImportacao(mensagem, false);
 
     } catch (err) {
@@ -494,6 +576,40 @@ async function processarArquivoImportacao() {
     } finally {
         if (btn) { btn.disabled = false; btn.textContent = 'Processar Arquivo'; }
     }
+}
+
+function chaveComparacaoManual(data, valor, tipo) {
+    return `${String(data).slice(0, 10)}|${Math.abs(parseFloat(valor) || 0).toFixed(2)}|${tipo}`;
+}
+
+/**
+ * Lançamentos feitos À MÃO (pelo cliente ou pelo admin) no intervalo do
+ * arquivo → Map "data|valor|tipo" → quantidade. Serve só para AVISAR de
+ * possível duplicata; se a consulta falhar, a importação segue normal.
+ */
+async function buscarLancamentosManuaisParaComparar(clienteId, linhas) {
+    const mapa = new Map();
+    if (!clienteId || !linhas.length) return mapa;
+    try {
+        const datas = linhas.map(l => l.data).sort();
+        const { data, error } = await supabaseClient
+            .from('transacoes')
+            .select('data_competencia, valor, tipo')
+            .eq('client_id', clienteId)
+            // Lançamento feito à mão pelo cliente pode vir sem `origem` (app.js
+            // não envia o campo) — por isso o null também entra na comparação.
+            .or('origem.is.null,origem.in.(manual,lancamento_admin)')
+            .gte('data_competencia', datas[0])
+            .lte('data_competencia', datas[datas.length - 1]);
+        if (error) throw error;
+        (data || []).forEach(t => {
+            const k = chaveComparacaoManual(t.data_competencia, t.valor, t.tipo);
+            mapa.set(k, (mapa.get(k) || 0) + 1);
+        });
+    } catch (err) {
+        console.warn('⚠️ Não foi possível comparar com lançamentos manuais — prosseguindo sem esse aviso:', err.message);
+    }
+    return mapa;
 }
 
 async function buscarHashesJaImportados(clienteId, hashes) {
@@ -584,7 +700,9 @@ function obterPainelCategoria() {
         painel.addEventListener('mousedown', (e) => {
             e.preventDefault();
             const item = e.target.closest('.cat-panel__item');
-            if (item) selecionarCategoriaPorId(item.dataset.id);
+            if (!item) return;
+            if (item.classList.contains('cat-panel__item--criar')) criarCategoriaNaImportacao();
+            else selecionarCategoriaPorId(item.dataset.id);
         });
         document.body.appendChild(painel);
     }
@@ -617,8 +735,17 @@ function renderizarPainelCategoria(termo) {
     const indiceSelecionada = itens.findIndex(c => c.id === linha.categoriaId);
     catComboAtivo.indice = (!palavras.length && indiceSelecionada >= 0) ? indiceSelecionada : 0;
 
+    // "➕ Criar": só existe no painel do cliente (categoria-personalizada.js)
+    const criar = palavras.length && typeof opcoesDeCriarCategoria === 'function'
+        ? opcoesDeCriarCategoria(termo.trim(), categoriasCacheImportacao, linha.tipo)[0]
+        : null;
+    catComboAtivo.criar = criar || null;
+    const criarHtml = criar
+        ? `<div class="cat-panel__item cat-panel__item--criar${itens.length ? '' : ' ativo'}" role="option"><span class="cat-panel__nome">➕ ${textoSimples(criar.rotulo)}</span></div>`
+        : '';
+
     if (!itens.length) {
-        painel.innerHTML = `<p class="cat-panel__vazio">Nenhuma categoria de <strong>${linha.tipo}</strong> encontrada para “${textoSimples(termo)}”.<br>Se for de outro tipo, mude o campo <strong>Tipo</strong> da linha.</p>`;
+        painel.innerHTML = `<p class="cat-panel__vazio">Nenhuma categoria de <strong>${linha.tipo}</strong> encontrada para “${textoSimples(termo)}”.<br>Se for de outro tipo, mude o campo <strong>Tipo</strong> da linha.</p>` + criarHtml;
         return;
     }
 
@@ -638,7 +765,7 @@ function renderizarPainelCategoria(termo) {
             ${palavras.length ? `<span class="cat-panel__tag">${textoSimples(GRUPO_LABEL_IMPORTACAO[c.grupo] || '')}</span>` : ''}
         </div>`;
     });
-    painel.innerHTML = html;
+    painel.innerHTML = html + criarHtml;
 
     painel.querySelector('.cat-panel__item.ativo')?.scrollIntoView({ block: 'nearest' });
 }
@@ -714,6 +841,22 @@ function selecionarCategoriaPorId(categoriaId) {
     atualizarEstadoLinhaDom(input.closest('tr'), linha);
 }
 
+/** Cria a categoria digitada (com o tipo da linha) e já a escolhe na linha. */
+async function criarCategoriaNaImportacao() {
+    if (!catComboAtivo?.criar) return;
+    const { input, linha, criar } = catComboAtivo;
+    fecharPainelCategoria();
+    input.disabled = true;
+    try {
+        const id = await criar.criar(); // também recarrega categoriasCacheImportacao
+        if (!id || !linhasImportacao.includes(linha)) return;
+        catComboAtivo = { input, linha, itens: [], indice: 0, termo: '' };
+        selecionarCategoriaPorId(id);
+    } finally {
+        input.disabled = false;
+    }
+}
+
 function limparCategoriaDaLinha(linha, tr) {
     linha.categoriaId = null;
     linha.decididaPeloUsuario = false;
@@ -742,6 +885,7 @@ function tratarTecladoCombo(e, input, linha) {
             selecionarCategoriaPorId(catComboAtivo.itens[catComboAtivo.indice].id);
         } else if (aberto) {
             e.preventDefault();
+            criarCategoriaNaImportacao();
         }
     } else if (e.key === 'Escape') {
         if (aberto) { e.preventDefault(); e.stopPropagation(); fecharPainelCategoria(); }
@@ -819,11 +963,14 @@ const ORIGEM_BADGE_LABEL = {
  */
 function montarBadgeOrigemHtml(linha) {
     const badge = ORIGEM_BADGE_LABEL[linha.origem] || ORIGEM_BADGE_LABEL.manual;
+    const aviso = linha.possivelDuplicataManual
+        ? `<br><span class="import-review__origem-badge import-review__origem-badge--manual" title="Já existe um lançamento manual com a mesma data e valor. Marque a caixa só se for outro gasto.">⚠️ Parece já lançada</span>`
+        : '';
     if (linha.termoCorrespondente) {
         return `<button type="button" class="import-review__origem-badge import-review__origem-badge--${badge.classe} import-review__origem-badge--clicavel"
-                       data-termo="${escaparHtmlAtributo(linha.termoCorrespondente)}" title="Toque para ver o termo reconhecido">${badge.texto} 🛈</button>`;
+                       data-termo="${escaparHtmlAtributo(linha.termoCorrespondente)}" title="Toque para ver o termo reconhecido">${badge.texto} 🛈</button>${aviso}`;
     }
-    return `<span class="import-review__origem-badge import-review__origem-badge--${badge.classe}">${badge.texto}</span>`;
+    return `<span class="import-review__origem-badge import-review__origem-badge--${badge.classe}">${badge.texto}</span>${aviso}`;
 }
 
 function montarComboCategoriaHtml(linha) {
@@ -1061,7 +1208,7 @@ async function confirmarImportacao() {
 
     try {
         // Carteira de destino do extrato (seletor #importCarteira existe só no painel do
-        // cliente e só aparece com 2+ carteiras). Sem ele — ex.: admin — o banco usa a principal.
+        // cliente). Sem ele — ex.: admin — o banco usa a principal.
         const carteiraId = document.getElementById('importCarteira')?.value || null;
 
         const payload = linhasParaSalvar.map(linha => ({

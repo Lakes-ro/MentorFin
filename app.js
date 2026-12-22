@@ -623,6 +623,15 @@ async function loadClientDashboard() {
         console.error('❌ loadClientDashboard (metas):', error);
     }
 
+    // Simulador "viver de renda" (viver-de-renda.js) — isolado dos demais blocos.
+    try {
+        if (typeof ViverDeRendaModule !== 'undefined') {
+            ViverDeRendaModule.render(DashboardModule.getData()?.todasTransacoes || [], clientId);
+        }
+    } catch (error) {
+        console.error('❌ loadClientDashboard (viver de renda):', error);
+    }
+
     // Carteiras + patrimônio consolidado (carteiras.js). Vem ANTES do
     // histórico porque ele mostra o nome da carteira de cada lançamento.
     // Isolado: se a migração de carteiras ainda não rodou, o módulo se
@@ -752,6 +761,9 @@ function getFiltroHistoricoAtual() {
 
     if (tipo) filtro.type = tipo;
 
+    const carteiraId = document.getElementById('histFiltroCarteira')?.value || '';
+    if (carteiraId) filtro.carteiraId = carteiraId;
+
     const filtroCiclo = filtroDeCiclo(periodo);
     if (filtroCiclo) { Object.assign(filtro, filtroCiclo); return filtro; }
 
@@ -818,6 +830,7 @@ function initHistoryFilters() {
     inputInicio?.addEventListener('change', renderClientTransactionHistory);
     inputFim?.addEventListener('change', renderClientTransactionHistory);
     selectTipo?.addEventListener('change', renderClientTransactionHistory);
+    document.getElementById('histFiltroCarteira')?.addEventListener('change', renderClientTransactionHistory);
 }
 
 async function loadClientPlanning() {
@@ -951,86 +964,21 @@ async function abrirModalEditarTransacao(transactionId) {
 }
 
 async function popularCategoriaEdicao(categoriaSelecionadaId) {
-    const trigger     = document.getElementById('editTransCategoryTrigger');
-    const triggerText = document.getElementById('editTransCategoryTriggerText');
-    const panel       = document.getElementById('editTransCategoryPanel');
-    const hiddenInput = document.getElementById('editTransCategory');
-    if (!trigger || !triggerText || !panel || !hiddenInput) return;
+    const campo = document.getElementById('editTransCategoryBusca');
+    if (!campo) return;
 
-    trigger.disabled = true;
-    triggerText.textContent = 'Carregando categorias...';
-
+    campo.disabled = true;
+    campo.placeholder = 'Carregando categorias...';
     try {
-        const categorias = await DatabaseModule.getCategorias();
-        panel.innerHTML = montarPainelAgrupado(categorias);
-
-        const categoriaAtual = categorias.find(c => c.id === categoriaSelecionadaId);
-        hiddenInput.value        = categoriaSelecionadaId || '';
-        triggerText.textContent  = categoriaAtual?.nome || 'Selecione uma categoria';
-        trigger.disabled = false;
-
-        if (categoriaAtual) {
-            panel.querySelector(`.custom-select__option[data-id="${categoriaAtual.id}"]`)?.classList.add('selected');
-        }
-
-        ligarCliquesDoPainelEdicao();
+        categoriasDoFormulario = await DatabaseModule.getCategorias();
+        campo.placeholder = PLACEHOLDER_CATEGORIA;
     } catch (err) {
         console.error('❌ popularCategoriaEdicao:', err.message);
-        triggerText.textContent = '⚠️ Falha ao carregar — toque para tentar de novo';
-        trigger.disabled = false;
+        UIModule.showError('Não foi possível carregar as categorias. Feche e abra a edição de novo.');
+    } finally {
+        campo.disabled = false;
     }
-}
-
-function ligarCliquesDoPainelEdicao() {
-    const panel = document.getElementById('editTransCategoryPanel');
-    if (!panel) return;
-
-    panel.querySelectorAll('.custom-select__option').forEach(btn => {
-        btn.addEventListener('click', () => {
-            document.getElementById('editTransCategory').value = btn.dataset.id;
-            document.getElementById('editTransCategoryTriggerText').textContent = btn.dataset.nome;
-
-            panel.querySelectorAll('.custom-select__option.selected').forEach(el => el.classList.remove('selected'));
-            btn.classList.add('selected');
-
-            fecharPainelEdicaoCategorias();
-            atualizarSeletorDeMeta('editTransCategory', 'editTransMetaWrapper', 'editTransMeta');
-        });
-    });
-}
-
-function abrirPainelEdicaoCategorias() {
-    const trigger = document.getElementById('editTransCategoryTrigger');
-    const panel   = document.getElementById('editTransCategoryPanel');
-    if (!trigger || !panel) return;
-
-    posicionarEReparentarPainel(trigger, panel);
-    panel.classList.remove('hidden');
-    trigger.classList.add('open');
-}
-
-function fecharPainelEdicaoCategorias() {
-    document.getElementById('editTransCategoryPanel')?.classList.add('hidden');
-    document.getElementById('editTransCategoryTrigger')?.classList.remove('open');
-}
-
-function initEditCategoryDropdown() {
-    const trigger = document.getElementById('editTransCategoryTrigger');
-    const wrapper = document.getElementById('editTransCategoryWrapper');
-    if (!trigger || !wrapper) return;
-
-    trigger.addEventListener('click', () => {
-        const abrindo = document.getElementById('editTransCategoryPanel')?.classList.contains('hidden');
-        if (abrindo) abrirPainelEdicaoCategorias();
-        else fecharPainelEdicaoCategorias();
-    });
-
-    document.addEventListener('click', (e) => {
-        const panel = document.getElementById('editTransCategoryPanel');
-        if (!wrapper.contains(e.target) && !(panel && panel.contains(e.target))) {
-            fecharPainelEdicaoCategorias();
-        }
-    });
+    definirCategoriaNoCampo('editTransCategory', categoriaSelecionadaId || '');
 }
 
 async function handleSalvarEdicaoTransacao() {
@@ -1042,6 +990,8 @@ async function handleSalvarEdicaoTransacao() {
     const metaId      = document.getElementById('editTransMeta')?.value || null;
     const carteiraId  = document.getElementById('editTransCarteira')?.value || null;
 
+    if (avisarTextoSemEscolha('editTransCategory', 'categoria')) return;
+    if (avisarTextoSemEscolha('editTransCarteira', 'carteira'))  return;
     if (!categoriaId)          { UIModule.showError('Selecione uma categoria'); return; }
     if (!data)                 { UIModule.showError('A data é obrigatória'); return; }
     if (!valor || valor <= 0)  { UIModule.showError('Informe um valor válido'); return; }
@@ -1075,7 +1025,7 @@ async function handleSalvarEdicaoTransacao() {
 }
 
 function fecharModalEdicaoTransacao() {
-    fecharPainelEdicaoCategorias();
+    CampoBuscaModule.fechar();
     UIModule.closeModal('editTransactionModal');
 }
 
@@ -1115,6 +1065,10 @@ async function handleAddTransaction(event) {
     if (typeof aguardarClassificacaoSmartInputPendente === 'function') {
         await aguardarClassificacaoSmartInputPendente();
     }
+
+    // Texto digitado que não virou escolha: avisa, em vez de gravar outra coisa
+    if (avisarTextoSemEscolha('transCategory', 'categoria')) return;
+    if (avisarTextoSemEscolha('transCarteira', 'carteira'))  return;
 
     if (!document.getElementById('transCategory').value &&
         typeof autoClassify === 'function') {
@@ -1165,6 +1119,7 @@ async function handleAddTransaction(event) {
         }
 
         event.target.reset();
+        definirCategoriaNoCampo('transCategory', categoriaId); // solta a "escolha do usuário" para o próximo
 
         // reset() volta o seletor de carteira ao primeiro item; restaura a última usada
         if (typeof CarteirasModule !== 'undefined') CarteirasModule.atualizarSelects();
@@ -1298,174 +1253,103 @@ const GRUPO_LABEL_SELECT = {
     renda:          '📈 Dinheiro que entrou'
 };
 
-function setCategorySelectState(state, categorias = []) {
-    const trigger     = document.getElementById('transCategoryTrigger');
-    const triggerText = document.getElementById('transCategoryTriggerText');
-    const panel       = document.getElementById('transCategoryPanel');
-    const hiddenInput = document.getElementById('transCategory');
-    if (!trigger || !triggerText || !panel || !hiddenInput) return;
+const PLACEHOLDER_CATEGORIA = '🔎 Digite a categoria (ex.: mercado)';
 
-    fecharPainelDeCategorias();
-
-    if (state === 'carregando') {
-        trigger.disabled = true;
-        triggerText.textContent = 'Carregando categorias...';
-        panel.innerHTML = '';
-        hiddenInput.value = '';
-    } else if (state === 'ok') {
-        trigger.disabled = false;
-        triggerText.textContent = 'Selecione uma categoria';
-        hiddenInput.value = '';
-        panel.innerHTML = montarPainelAgrupado(categorias);
-        ligarCliquesDoPainel();
-    } else if (state === 'vazio') {
-        trigger.disabled = true;
-        triggerText.textContent = 'Nenhuma categoria cadastrada';
-        panel.innerHTML = '';
-        hiddenInput.value = '';
-    } else if (state === 'erro') {
-        trigger.disabled = false;
-        triggerText.textContent = '⚠️ Falha ao carregar — toque aqui para tentar de novo';
-        panel.innerHTML = '';
-        hiddenInput.value = '';
-    }
-}
-
-// Grupos de despesa primeiro (fluxo do dia a dia), renda por último —
-// dentro do dropdown do formulário. A convenção "Receita antes de
-// Despesa" pedida se aplica aos RESUMOS/LISTAS (Resumo do Mês,
-// Histórico, listas do admin); aqui o agrupamento por finalidade
-// (essencial/estilo de vida/... /renda) é intencionalmente mantido,
-// pois é assim que o cliente naturalmente busca uma categoria de
-// GASTO do dia a dia primeiro.
+// Grupos de despesa primeiro (fluxo do dia a dia), renda por último. A
+// convenção "Receita antes de Despesa" vale para RESUMOS/LISTAS; aqui o
+// agrupamento por finalidade é intencional: é assim que o cliente procura
+// a categoria de um gasto.
 const ORDEM_GRUPOS = ['essencial', 'estilo_de_vida', 'investimento', 'divida', 'transferencia', 'renda'];
 
-function montarPainelAgrupado(categorias) {
-    const porGrupo = {};
-    categorias.forEach(c => {
-        const grupo = c.grupo || 'outros';
-        if (!porGrupo[grupo]) porGrupo[grupo] = [];
-        porGrupo[grupo].push(c);
-    });
+let categoriasDoFormulario = []; // lista usada pelos campos de categoria (nova transação e edição)
 
-    const grupos = [
-        ...ORDEM_GRUPOS.filter(g => porGrupo[g]),
-        ...Object.keys(porGrupo).filter(g => !ORDEM_GRUPOS.includes(g))
-    ];
+function setCategorySelectState(state, categorias = []) {
+    const campo = document.getElementById('transCategoryBusca');
+    if (!campo) return;
 
-    return grupos.map(grupo => {
-        const label   = GRUPO_LABEL_SELECT[grupo] || grupo;
-        const options = porGrupo[grupo]
-            .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
-            .map(c => `<button type="button" class="custom-select__option" data-id="${c.id}" data-nome="${c.nome}">${c.nome}</button>`)
-            .join('');
-        return `
-            <div class="custom-select__group">
-                <div class="custom-select__group-label">${label}</div>
-                ${options}
-            </div>
-        `;
-    }).join('');
+    if (state === 'ok') categoriasDoFormulario = categorias;
+    campo.disabled = state === 'carregando';
+    campo.placeholder = {
+        carregando: 'Carregando categorias...',
+        ok:         PLACEHOLDER_CATEGORIA,
+        vazio:      'Nenhuma categoria cadastrada — digite para criar',
+        erro:       '⚠️ Falha ao carregar — toque aqui para tentar de novo'
+    }[state];
+    definirCategoriaNoCampo('transCategory', '');
 }
 
-function posicionarEReparentarPainel(trigger, panel) {
-    if (panel.parentElement !== document.body) {
-        document.body.appendChild(panel);
-    }
-
-    const rect            = trigger.getBoundingClientRect();
-    const margem           = 10;
-    // iOS 27 beta: visualViewport.height reflete a área visível real quando
-    // o teclado virtual está aberto — window.innerHeight não é confiável.
-    const alturaJanela     = window.visualViewport?.height ?? window.innerHeight;
-    const espacoAbaixo      = alturaJanela - rect.bottom - margem;
-    const espacoAcima       = rect.top - margem;
-    const alturaMaximaBase  = 280;
-    const abreParaCima      = espacoAbaixo < 160 && espacoAcima > espacoAbaixo;
-    const alturaDisponivel  = abreParaCima ? espacoAcima : espacoAbaixo;
-
-    panel.style.position  = 'fixed';
-    panel.style.left      = `${rect.left}px`;
-    panel.style.width     = `${rect.width}px`;
-    panel.style.maxHeight = `${Math.max(120, Math.min(alturaMaximaBase, alturaDisponivel))}px`;
-
-    if (abreParaCima) {
-        panel.style.top    = 'auto';
-        panel.style.bottom = `${alturaJanela - rect.top + 6}px`;
-    } else {
-        panel.style.top    = `${rect.bottom + 6}px`;
-        panel.style.bottom = 'auto';
-    }
+/** Categorias no formato do CampoBuscaModule, na ordem dos grupos. */
+function itensDeCategoria() {
+    const pos = (g) => { const i = ORDEM_GRUPOS.indexOf(g); return i === -1 ? 99 : i; };
+    return [...categoriasDoFormulario]
+        .sort((a, b) => (pos(a.grupo) - pos(b.grupo)) || a.nome.localeCompare(b.nome, 'pt-BR'))
+        .map(c => ({
+            id:     c.id,
+            nome:   c.nome,
+            grupo:  GRUPO_LABEL_SELECT[c.grupo] || c.grupo || 'Outras',
+            rotulo: c.tipo === 'receita' ? 'entrada' : 'saída',
+            // também encontra por sinônimo, código contábil e nome do grupo
+            busca:  [...(c.palavras_chave || []), c.codigo_contabil, GRUPO_LABEL_SELECT[c.grupo]].filter(Boolean).join(' ')
+        }));
 }
 
-function religarReposicionamentoAoRedimensionar() {
-    window.addEventListener('resize', () => {
-        const combinacoes = [
-            ['transCategoryTrigger', 'transCategoryPanel'],
-            ['editTransCategoryTrigger', 'editTransCategoryPanel']
-        ];
-        combinacoes.forEach(([triggerId, panelId]) => {
-            const trigger = document.getElementById(triggerId);
-            const panel   = document.getElementById(panelId);
-            if (trigger && panel && !panel.classList.contains('hidden')) {
-                posicionarEReparentarPainel(trigger, panel);
-            }
+/**
+ * Preenche o campo de categoria por código (sugestão, edição, limpeza).
+ * `dica` é a linha pequena abaixo do campo. A escolha feita PELA PESSOA
+ * marca data-escolhida-pelo-usuario: a sugestão automática não a troca
+ * (ver categoriaTravadaPeloUsuario em smart-input.js).
+ */
+function definirCategoriaNoCampo(idCategoria, categoriaId, dica = '') {
+    const oculto = document.getElementById(idCategoria);
+    if (!oculto) return;
+    oculto.value = categoriaId || '';
+    delete oculto.dataset.escolhidaPeloUsuario;
+    UIModule.setText(`${idCategoria}Dica`, dica);
+    CampoBuscaModule.sincronizar(idCategoria);
+}
+
+/** true (e avisa) se há texto digitado que não corresponde a nenhuma opção. */
+function avisarTextoSemEscolha(chave, oQue) {
+    const texto = CampoBuscaModule.textoPendente(chave);
+    if (!texto) return false;
+    UIModule.showError(`“${texto}” não está na sua lista. Escolha uma ${oQue} da lista ou toque em “➕ Criar”.`);
+    CampoBuscaModule.focar(chave);
+    return true;
+}
+
+function initCamposDeCategoria() {
+    [
+        ['transCategory',     'transMetaWrapper',     'transMeta'],
+        ['editTransCategory', 'editTransMetaWrapper', 'editTransMeta']
+    ].forEach(([idCategoria, idMetaWrapper, idMeta]) => {
+        const oculto = document.getElementById(idCategoria);
+        const input  = document.getElementById(`${idCategoria}Busca`);
+        if (!oculto || !input) return;
+
+        CampoBuscaModule.registrar(idCategoria, {
+            input,
+            obterItens: itensDeCategoria,
+            obterId:    () => oculto.value,
+            definirId:  (id) => { oculto.value = id; },
+            aoEscolher: (item) => {
+                if (item) oculto.dataset.escolhidaPeloUsuario = '1';
+                else delete oculto.dataset.escolhidaPeloUsuario;
+                UIModule.setText(`${idCategoria}Dica`, '');
+                if (idCategoria === 'transCategory' && typeof TransactionFormState !== 'undefined') {
+                    TransactionFormState.categoriaId   = item?.id || null;
+                    TransactionFormState.categoriaNome = item?.nome || null;
+                    TransactionFormState.tipo          = categoriasDoFormulario.find(c => c.id === item?.id)?.tipo || null;
+                }
+                atualizarSeletorDeMeta(idCategoria, idMetaWrapper, idMeta);
+            },
+            opcoesDeCriar: (texto) => (typeof opcoesDeCriarCategoria === 'function' ? opcoesDeCriarCategoria(texto, categoriasDoFormulario) : [])
         });
     });
-}
 
-function handleScrollGlobalFechaPaineisCategoria(e) {
-    const paineis = [
-        { id: 'transCategoryPanel',     fechar: fecharPainelDeCategorias },
-        { id: 'editTransCategoryPanel', fechar: fecharPainelEdicaoCategorias }
-    ];
-
-    paineis.forEach(({ id, fechar }) => {
-        const panel = document.getElementById(id);
-        if (!panel || panel.classList.contains('hidden')) return;
-
-        const alvo = e.target;
-        if (alvo && panel.contains(alvo)) return;
-
-        fechar();
+    // Falhou ao carregar? Tocar no campo tenta de novo.
+    document.getElementById('transCategoryBusca')?.addEventListener('focus', () => {
+        if (categoriasEstado === 'erro') populateCategorySelect();
     });
-}
-
-function religarFechamentoAoRolar() {
-    document.addEventListener('scroll', handleScrollGlobalFechaPaineisCategoria, true);
-}
-
-function ligarCliquesDoPainel() {
-    const panel = document.getElementById('transCategoryPanel');
-    if (!panel) return;
-
-    panel.querySelectorAll('.custom-select__option').forEach(btn => {
-        btn.addEventListener('click', () => {
-            document.getElementById('transCategory').value = btn.dataset.id;
-            document.getElementById('transCategoryTriggerText').textContent = btn.dataset.nome;
-
-            panel.querySelectorAll('.custom-select__option.selected').forEach(el => el.classList.remove('selected'));
-            btn.classList.add('selected');
-
-            fecharPainelDeCategorias();
-            atualizarSeletorDeMeta('transCategory', 'transMetaWrapper', 'transMeta');
-        });
-    });
-}
-
-function abrirPainelDeCategorias() {
-    const trigger = document.getElementById('transCategoryTrigger');
-    const panel   = document.getElementById('transCategoryPanel');
-    if (!trigger || !panel) return;
-
-    posicionarEReparentarPainel(trigger, panel);
-    panel.classList.remove('hidden');
-    trigger.classList.add('open');
-}
-
-function fecharPainelDeCategorias() {
-    document.getElementById('transCategoryPanel')?.classList.add('hidden');
-    document.getElementById('transCategoryTrigger')?.classList.remove('open');
 }
 
 async function populateCategorySelect() {
@@ -1495,33 +1379,6 @@ async function populateCategorySelect() {
 async function garantirCategoriasCarregadas() {
     if (categoriasEstado === 'ok' || categoriasEstado === 'carregando') return;
     await populateCategorySelect();
-}
-
-function initTransCategoryRetry() {
-    const trigger = document.getElementById('transCategoryTrigger');
-    const wrapper = document.getElementById('transCategoryWrapper');
-    if (!trigger || !wrapper) return;
-
-    trigger.addEventListener('click', () => {
-        if (categoriasEstado === 'erro' || categoriasEstado === 'vazio') {
-            populateCategorySelect();
-            return;
-        }
-        const abrindo = document.getElementById('transCategoryPanel')?.classList.contains('hidden');
-        if (abrindo) abrirPainelDeCategorias();
-        else fecharPainelDeCategorias();
-    });
-
-    document.addEventListener('click', (e) => {
-        const panel = document.getElementById('transCategoryPanel');
-        if (!wrapper.contains(e.target) && !(panel && panel.contains(e.target))) {
-            fecharPainelDeCategorias();
-        }
-    });
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') fecharPainelDeCategorias();
-    });
 }
 
 /**
@@ -1604,13 +1461,10 @@ function preencherOnboardingComMetadados(user) {
 }
 
 async function initializeApp() {
-    initTransCategoryRetry();
+    initCamposDeCategoria();
     initHistoryFilters();
     initDashboardFilters();
-    initEditCategoryDropdown();
     initAutoResizeMensagem();
-    religarReposicionamentoAoRedimensionar();
-    religarFechamentoAoRolar();
 
     try {
         const ok = await waitForSupabase();

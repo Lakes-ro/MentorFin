@@ -456,44 +456,34 @@ function encontrarCategoriaCorrespondente(categorias, nomeSugerido, tipoSugerido
 // FEEDBACK VISUAL NO DROPDOWN DE CATEGORIA
 // ══════════════════════════════════════════════════════════════
 
+/** Linha de dica abaixo do campo de categoria. O campo nunca é travado: a pessoa pode já estar digitando nele. */
 function setSmartInputEstadoVisual(estado, texto) {
-    const trigger     = document.getElementById('transCategoryTrigger');
-    const triggerText = document.getElementById('transCategoryTriggerText');
-    if (!trigger || !triggerText) return;
+    const dica = document.getElementById('transCategoryDica');
+    if (!dica) return;
 
-    if (estado === 'carregando') {
-        triggerText.textContent = '🤖 Analisando descrição...';
-        trigger.disabled = true;
-    } else if (estado === 'sugestao') {
-        triggerText.textContent = `🤖 ${texto}`;
-        trigger.disabled = false;
-    } else if (estado === 'sem-match') {
-        triggerText.textContent = texto || 'Não identifiquei a categoria — selecione manualmente';
-        trigger.disabled = false;
-    } else {
-        trigger.disabled = false;
-    }
+    if (estado === 'carregando')     dica.textContent = '🤖 Analisando descrição...';
+    else if (estado === 'sugestao')  dica.textContent = `🤖 Sugestão pela descrição: ${texto}`;
+    else if (estado === 'sem-match') dica.textContent = texto || 'Não identifiquei a categoria — digite para buscar ou criar';
+    else                             dica.textContent = '';
 }
 
-function marcarOpcaoSelecionadaNoPainel(categoriaId) {
-    const panel = document.getElementById('transCategoryPanel');
-    if (!panel) return;
-    panel.querySelectorAll('.custom-select__option.selected')
-        .forEach(el => el.classList.remove('selected'));
-    panel.querySelector(`.custom-select__option[data-id="${categoriaId}"]`)
-        ?.classList.add('selected');
+/** A pessoa escolheu (ou está digitando) a categoria: a sugestão automática não mexe nela. */
+function categoriaTravadaPeloUsuario() {
+    return !!document.getElementById('transCategory')?.dataset.escolhidaPeloUsuario
+        || (typeof CampoBuscaModule !== 'undefined' && !!CampoBuscaModule.textoPendente('transCategory'));
 }
 
 async function preencherFormularioComClassificacao(resultado) {
-    const hiddenInput = document.getElementById('transCategory');
-    if (!hiddenInput) return;
+    if (!document.getElementById('transCategory')) return;
 
     const categorias = await getCategoriasParaClassificacao();
     const match = encontrarCategoriaCorrespondente(categorias, resultado.categoriaNome, resultado.tipo);
 
+    // Escolheu/digitou enquanto a classificação rodava
+    if (categoriaTravadaPeloUsuario()) { setSmartInputEstadoVisual('limpar'); return; }
+
     if (match) {
-        hiddenInput.value = match.id;
-        marcarOpcaoSelecionadaNoPainel(match.id);
+        definirCategoriaNoCampo('transCategory', match.id);
 
         const nomeExibido = resultado.confiancaAlta === false ? `${match.nome} (confira)` : match.nome;
         setSmartInputEstadoVisual('sugestao', nomeExibido);
@@ -524,7 +514,7 @@ async function preencherFormularioComClassificacao(resultado) {
             atualizarSeletorDeMeta('transCategory', 'transMetaWrapper', 'transMeta');
         }
     } else {
-        hiddenInput.value = '';
+        definirCategoriaNoCampo('transCategory', '');
         setSmartInputEstadoVisual('sem-match');
 
         TransactionFormState.tipo          = null;
@@ -546,7 +536,8 @@ async function autoClassify(description) {
         return null;
     }
 
-    if (descricao === smartInputUltimaDescricao) {
+    if (descricao === smartInputUltimaDescricao || categoriaTravadaPeloUsuario()) {
+        setSmartInputEstadoVisual('limpar');
         return null;
     }
 
@@ -629,7 +620,11 @@ async function autoClassify(description) {
 
         // 4) Nada reconheceu a descrição — não inventa nada
         if (!resultado) {
-            setSmartInputEstadoVisual('sem-match');
+            // Sem isto, a categoria do lançamento anterior continuava valendo por baixo
+            if (!categoriaTravadaPeloUsuario()) {
+                definirCategoriaNoCampo('transCategory', '');
+                setSmartInputEstadoVisual('sem-match');
+            }
             TransactionFormState.tipo          = null;
             TransactionFormState.categoriaId   = null;
             TransactionFormState.categoriaNome = null;
@@ -659,7 +654,7 @@ async function aguardarClassificacaoSmartInputPendente() {
 }
 
 // ══════════════════════════════════════════════════════════════
-// SINCRONIZAÇÃO DO ESTADO COM O DOM (data, descrição, categoria)
+// SINCRONIZAÇÃO DO ESTADO COM O DOM (data, descrição; a categoria vem de app.js)
 // ══════════════════════════════════════════════════════════════
 
 let smartInputSincronizacaoLigada = false;
@@ -676,19 +671,6 @@ function ligarSincronizacaoDeEstado() {
     const campoDescricao = document.getElementById('transDescription');
     campoDescricao?.addEventListener('input', () => {
         TransactionFormState.descricao = campoDescricao.value;
-    });
-
-    const panel = document.getElementById('transCategoryPanel');
-    panel?.addEventListener('click', async (e) => {
-        const opcao = e.target.closest('.custom-select__option');
-        if (!opcao) return;
-
-        TransactionFormState.categoriaId   = opcao.dataset.id;
-        TransactionFormState.categoriaNome = opcao.dataset.nome;
-
-        const categorias = await getCategoriasParaClassificacao();
-        const cat = categorias.find(c => c.id === opcao.dataset.id);
-        TransactionFormState.tipo = cat?.tipo || null;
     });
 }
 

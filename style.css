@@ -38,7 +38,6 @@
 .modal,
 .modal__content,
 .mensagens-lista,
-.custom-select__panel,
 .import-review__table-wrapper,
 .sidebar,
 textarea {
@@ -297,109 +296,6 @@ input::placeholder {
 
 .btn--secondary:hover {
   background: rgba(100, 150, 255, 0.25);
-}
-
-/* ── Dropdown de categoria — 100% nosso, sem depender do picker
-   nativo do sistema operacional. ── */
-.custom-select {
-  position: relative;
-}
-
-.custom-select__trigger {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 15px;
-  background: rgba(26, 26, 46, 0.85);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  color: var(--text-primary);
-  font-size: 14px;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color var(--transition), box-shadow var(--transition);
-}
-
-.custom-select__trigger:hover:not(:disabled) {
-  border-color: rgba(100, 150, 255, 0.6);
-}
-
-.custom-select__trigger.open {
-  border-color: rgba(100, 150, 255, 0.8);
-  box-shadow: 0 0 10px rgba(100, 150, 255, 0.18);
-}
-
-.custom-select__trigger:disabled {
-  cursor: default;
-  opacity: 0.65;
-}
-
-.custom-select__trigger span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.custom-select__chevron {
-  color: var(--accent);
-  font-size: 12px;
-  flex-shrink: 0;
-  transition: transform var(--transition);
-}
-
-.custom-select__trigger.open .custom-select__chevron {
-  transform: rotate(180deg);
-}
-
-.custom-select__panel {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
-  max-height: 280px;
-  overflow-y: auto;
-  background: #14152a;
-  border: 1px solid rgba(100, 150, 255, 0.35);
-  border-radius: var(--radius);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
-  z-index: 10500;
-  padding: 6px 0;
-}
-
-.custom-select__panel.hidden {
-  display: none;
-}
-
-.custom-select__group-label {
-  padding: 10px 15px 4px;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
-}
-
-.custom-select__option {
-  display: block;
-  width: 100%;
-  background: none;
-  border: none;
-  padding: 10px 15px;
-  color: var(--text-primary);
-  font-size: 14px;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background var(--transition), color var(--transition);
-}
-
-.custom-select__option:hover,
-.custom-select__option.selected {
-  background: rgba(100, 150, 255, 0.15);
-  color: var(--accent);
 }
 
 /* ── Link "+ Criar categoria personalizada" (form de transação) ── */
@@ -2445,6 +2341,11 @@ input::placeholder {
 }
 .cat-combo__limpar:hover { background: rgba(255, 255, 255, 0.08); color: var(--text-primary); }
 .cat-combo__limpar:disabled { visibility: hidden; }
+.cat-combo__input--pendente { border-color: #fbbf24 !important; }
+.cat-combo__dica { margin: 6px 0 0; font-size: 12px; line-height: 1.4; color: var(--text-muted); }
+.cat-combo__dica:empty { display: none; }
+.cat-panel__item--criar { border-top: 1px solid rgba(100, 150, 255, 0.18); }
+.cat-panel__item--criar .cat-panel__nome { color: var(--accent); font-weight: 600; white-space: normal; }
 
 /* Painel de sugestões — fica no <body>, acima de modais (z-index alto) */
 .cat-panel {
@@ -2517,4 +2418,42 @@ input::placeholder {
 @media (max-width: 480px) {
   .ciclo-modal__acoes { flex-direction: column-reverse; }
   .ciclo-modal__acoes .btn { width: 100%; }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   SIMULADOR "VIVER DE RENDA" (viver-de-renda.js)
+   ══════════════════════════════════════════════════════════════ */
+.vr-intro { color: var(--text-mid); font-size: 13px; line-height: 1.5; margin-bottom: 16px; }
+.vr-dica { display: block; margin-top: 6px; font-size: 11.5px; color: var(--text-muted); }
+.vr-nota { margin-top: 12px; font-size: 12px; color: var(--text-muted); line-height: 1.45; }
+
+.vr-alvo {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 16px 18px; margin-bottom: 14px;
+  background: linear-gradient(135deg, rgba(100, 150, 255, 0.16), rgba(52, 211, 153, 0.1));
+  border: 1px solid rgba(100, 150, 255, 0.35); border-radius: 12px;
+}
+.vr-alvo__rotulo { font-size: 13px; color: var(--text-mid); }
+.vr-alvo__valor { font-size: 28px; font-weight: 900; color: #fff; line-height: 1.2; }
+.vr-alvo__calculo { font-size: 12px; color: var(--text-muted); }
+
+.vr-passos { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.vr-passo {
+  display: flex; align-items: center; gap: 12px; padding: 12px;
+  background: rgba(100, 150, 255, 0.05);
+  border: 1px solid rgba(100, 150, 255, 0.12); border-radius: 10px;
+}
+.vr-passo__num {
+  width: 28px; height: 28px; flex-shrink: 0; display: grid; place-items: center;
+  background: var(--accent); color: #fff; border-radius: 50%; font-size: 13px; font-weight: 800;
+}
+.vr-passo__corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.vr-passo__corpo strong { color: #fff; font-size: 14px; }
+.vr-passo__corpo small { color: var(--text-muted); font-size: 12px; }
+.vr-passo__valor { font-size: 16px; font-weight: 800; color: var(--accent); white-space: nowrap; }
+
+@media (max-width: 480px) {
+  .vr-alvo__valor { font-size: 23px; }
+  .vr-passo { flex-wrap: wrap; }
+  .vr-passo__valor { margin-left: 40px; }
 }

@@ -1,0 +1,115 @@
+# CLAUDE.md: guia do MentorFin
+
+Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma regra, um arquivo ou uma pendência mudar.
+
+## 1. Regras de trabalho (definidas pelo Gama)
+
+1. Manter este arquivo sempre atualizado.
+2. Ao mesclar versões, **nenhuma funcionalidade pode ser perdida nem sobrescrita em silêncio**. Compare com o `main` antes de trocar um arquivo inteiro (`git diff main -- arquivo`) e registre cada conflito e como foi resolvido.
+3. Manter a arquitetura atual, sem dependência nova sem necessidade.
+4. Entregar arquivos completos, nunca blocos parciais.
+5. Na dúvida, perguntar. Responder em português do Brasil.
+
+## 2. Stack e arquitetura
+
+- HTML, CSS e JavaScript puro, **sem build, sem import/export**. Cada arquivo é um script global; a maioria expõe um módulo (`const XModule = (() => { ... return {...}; })()`).
+- Supabase (auth, Postgres com RLS, RPC, realtime, edge function). Chamadas diretas pelo cliente `supabase-js` v2.
+- PapaParse para CSV. pdf.js 3.11.174 é baixado do cdnjs só quando alguém importa um PDF.
+- Como tudo é global, dois arquivos carregados na mesma página não podem declarar o mesmo nome. Antes de criar função ou `const` de topo, procure o nome no projeto.
+- `node --check arquivo.js` só valida sintaxe. Chamada a função inexistente só aparece no navegador.
+
+### Páginas
+
+| Página | Uso | CSS |
+|---|---|---|
+| `index.html` e `client.html` | App do cliente. **Devem ser idênticos** (`cmp index.html client.html`) | `style.css`, depois `carteiras.css` |
+| `admin.html` | Painel do mentor | `admin.css` |
+| `demo.html` | Demonstração (dados fictícios, script próprio) | `style.css` |
+
+### Ordem dos scripts (importa)
+
+- **Cliente:** config, seguranca, ciclo, ui, campo-busca, som, push, ver-senha, auth, database, dashboard, transactions, goals, planning, client, app, smart-input, regras-aprendidas, importacao-extrato, categoria-personalizada, mensagens-cliente, gamificacao, notifications, tour, carteiras, viver-de-renda.
+- **Admin:** config, seguranca, admin, campo-busca, som, push, notificacoes-admin, contabilidade, categorias, privacidade, clientes, ciclo, gamificacao, dashboards, lancamentos-gestao, metas, planejamentos, razonete, smart-input, regras-aprendidas, importacao-extrato, lancamentos-admin, mensagens-admin, regras-admin.
+- `importacao-pdf.js` **não** tem tag: `importacao-extrato.js` o carrega sob demanda.
+- `lancamentos-admin.js` cria versões de `ClientModule`, `DatabaseModule` e `UIModule` para o painel do mentor. Não carregue os originais em `admin.html`.
+
+## 3. Mapa dos módulos
+
+| Arquivo | Papel |
+|---|---|
+| `app.js` | Inicialização do cliente, formulários, histórico e filtros, Perfil |
+| `campo-busca.js` | `CampoBuscaModule`: campo de digitar para buscar, usado em conta e categoria |
+| `carteiras.js` / `.css` | Carteiras: carrossel, criar, editar, arquivar, excluir, transferir, campos digitáveis |
+| `transactions.js`, `database.js` | Lista de lançamentos e acesso a dados |
+| `categoria-personalizada.js` | Criar categoria (modal e direto do campo) |
+| `smart-input.js`, `regras-aprendidas.js` | Sugestão automática de categoria pela descrição |
+| `importacao-extrato.js`, `importacao-pdf.js` | Importar OFX, CSV e PDF, com revisão |
+| `viver-de-renda.js` | Simulador "viver de renda" (tela Metas) |
+| `ciclo.js` | Ciclo financeiro (mês que não começa no dia 1) |
+| `som.js`, `push.js`, `notifications.js`, `service-worker.js` | Som, push, lembretes (`NotificacoesModule`) |
+| `gamificacao.js`, `tour.js` | Níveis e conquistas, tour guiado |
+| `categorias.js`, `clientes.js`, `dashboards.js`, `contabilidade.js`, `razonete.js`, `lancamentos-*.js`, `regras-admin.js`, `mensagens-admin.js`, `notificacoes-admin.js` | Painel do mentor |
+| `app client.js` | Nenhuma página carrega. Versão antiga, mantida até o Gama decidir |
+
+## 4. Regras de negócio
+
+### Digitar conta e categoria
+- Categoria e carteira são campos de texto: digitar filtra (sem diferença de acento ou maiúscula), ↑ ↓ e Enter escolhem, Esc fecha.
+- O valor de verdade continua no campo original (`#transCategory`, `#editTransCategory`, selects de carteira). O texto visível é só a busca.
+- Sem correspondência exata, a lista oferece "➕ Criar". Vale no registro, na edição e na revisão da importação. No painel do mentor, os campos de lançamento só buscam, não criam.
+- Texto digitado sem escolher **bloqueia o salvamento** (borda âmbar). Nunca salvar com a escolha anterior por baixo.
+- A lista abre com clique, digitação ou setas, e não ao receber foco pelo Tab (senão cobre o botão Registrar).
+- Uma sugestão automática nunca troca uma categoria escolhida à mão.
+- Carteira criada pelo campo nasce com saldo 0 e `saldo_inicial_definido = false`; o card pede o saldo real depois.
+
+### Carteiras
+- Toda carteira pode ser excluída, pela RPC `excluir_carteira(p_id, p_destino)`:
+  - sem lançamentos: confirma e exclui;
+  - com lançamentos e outra carteira disponível: pede o destino e move;
+  - última carteira com lançamentos: só apagando os lançamentos junto (marcar a caixa e confirmar), porque `transacoes.carteira_id` é obrigatório.
+- A contagem de lançamentos é feita em `transacoes`. A `qtd_movimentos` da view pode ignorar os anteriores ao saldo inicial.
+- Mover lançamentos muda o saldo do destino, e o saldo inicial da excluída deixa de contar.
+- Arquivar exige saldo zerado.
+- Nome de carteira ativa é único por cliente.
+- Carrossel sem `scroll-snap`, com posição preservada ao redesenhar. Arrasto acima de 6px não vira clique.
+
+### Histórico
+- Filtros Período, Tipo e Carteira se combinam. O de Carteira só aparece com 2 ou mais e inclui as arquivadas.
+- Transferência aparece nas duas carteiras. Lançamento sem `carteira_id` só aparece em "Todas".
+
+### Importação
+- `import_hash` evita importar o mesmo extrato duas vezes. Linhas iguais no mesmo arquivo recebem sufixo (`#2`, `#3`), para a segunda compra igual não sumir. **Não mude o hash da 1ª ocorrência**: ele precisa bater com o que já está no banco.
+- "⚠️ Parece já lançada": mesma data e valor de um lançamento manual. A linha vem desmarcada.
+- PDF: colunas reconhecidas pelo centro ou pela borda direita, com conferência de saldo quando o extrato permite. PDF escaneado (imagem) não é lido.
+
+### Viver de renda
+- Patrimônio = renda desejada × 150. Investir 20% da renda, reserva de 6 rendas, gastos fixos até 50%, gasto livre 10%.
+
+### Som e push
+- Som sintetizado (Web Audio), volume 0.25 (`xp` 0.1). O navegador só libera áudio depois de uma interação; som bloqueado fica pendente por 60 s.
+- `SomModule.tocar()` é assíncrona.
+- iPhone só recebe push com o app na Tela de Início (iOS 16.4+), o que depende das meta tags e do `manifest.json` no `<head>`.
+
+## 5. Supabase (projeto "Gestão-financeira")
+
+- RPCs usadas: `excluir_carteira`, `definir_carteira_padrao`, `transferir_entre_carteiras`, `registrar_push`, `definir_ciclo_financeiro`. Edge function: `mentorfin-avisos`.
+- Realtime: `planejamentos`, `mensagens_cliente`, `notificacoes_admin`.
+- RLS: o cliente só escreve nas próprias `categorias`, `carteiras` e `transacoes`.
+- Mudança em produção só com aprovação do Gama.
+
+## 6. Pendências
+
+- **Compras parceladas:** `categorias.js` já considera a tabela `compras_parceladas`, mas ela **não existe no banco** e falta o código que cria parcelas.
+- **`carteiras-admin.js`:** citado em resumo antigo, nunca chegou ao repositório.
+- **Contrapartida de investimento na importação (RDB):** `carteiraDeDestino` e `irmaInvestimento` existem em `carteiras.js`, mas ninguém chama.
+- **Banco, a conferir:** dois gatilhos em `categorias` (`on_nova_categoria`, `zz_mf_nova_categoria`) parecem avisar o mentor em dobro; `trg_fn_definir_carteira` e `trg_fn_transferencia_espelho` são executáveis por `anon`; proteção contra senha vazada desligada; um grupo de categorias duplicadas.
+- **Ainda não testado:** banco real, extratos PDF reais, som e push em aparelhos.
+
+## 7. Histórico de mesclas
+
+### Dezembro de 2026: arquivos enviados + repositório
+- **Entrou dos envios:** simulador viver de renda, carrossel livre, filtro por carteira, som pendente, leitura de PDF melhorada.
+- **Recriado, porque só havia a descrição:** exclusão completa de carteiras.
+- **Recuperado do histórico** (perdido no commit `dad63f0`): `notifications.js` correto (o arquivo no lugar era de um sistema de marketplace), tag do `push.js`, manifest e meta tags, botão de aviso de teste, tratamento de linhas iguais e aviso "parece já lançada".
+- **Corrigido:** o Perfil do cliente não abria (`app.js` chamava funções que não existiam em `ciclo.js`); a importação de PDF nunca tinha sido ligada.
+- **Não restaurado, de propósito:** o pop-up "Quando você recebe?" do primeiro acesso. O formulário de ciclo no Perfil e o link no painel cumprem esse papel.

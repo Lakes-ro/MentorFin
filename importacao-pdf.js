@@ -13,8 +13,9 @@
  *      remontado em linhas visuais (mesma altura = mesma linha).
  *   3. Se houver cabeçalho de tabela (Data | Descrição | Crédito |
  *      Débito | Saldo — padrão Santander), cada valor é atribuído à
- *      coluna mais próxima: crédito = receita, débito = despesa, saldo =
- *      só para conferência.
+ *      coluna mais próxima (pelo centro OU pela borda direita, já que os
+ *      valores são alinhados à direita): crédito = receita, débito =
+ *      despesa, saldo = só para conferência.
  *   4. Sem colunas separadas, o sinal vem de: "-" antes/depois do valor,
  *      sufixo D/C, variação do saldo da linha e, por último, palavras da
  *      descrição ("recebido", "salário", "estorno"...). Na dúvida vira
@@ -25,6 +26,14 @@
  *      quem recebeu o PIX) e são coladas nela.
  *   6. Linhas de saldo ("SALDO ANTERIOR", "SALDO DO DIA"...) não viram
  *      lançamento — servem para conferir se a soma bate com o saldo.
+ *
+ * CORREÇÕES (nov/2026):
+ *   - Coluna do valor: compara centro E borda direita com o cabeçalho
+ *     (antes só o centro — valores alinhados à direita caíam na coluna
+ *     errada).
+ *   - "R$" colado ao valor ("R$-50,00", "-R$ 50,00") é reconhecido.
+ *   - Linhas com valor mas SEM data (resumo, limite, rodapé) não viram
+ *     lançamento: só entram movimentos depois da primeira data lida.
  *
  * Limitações honestas:
  *   - PDF escaneado (foto/imagem) não tem texto — pedimos OFX/CSV.
@@ -78,7 +87,7 @@ function carregarPdfJs() {
         s.src = PDFJS_URL;
         s.async = true;
         s.onload = () => {
-            if (!window.pdfjsLib) { reject(new Error('Leitor de PDF não carregou.')); return; }
+            if (!window.pdfjsLib) { promessaPdfJs = null; reject(new Error('Leitor de PDF não carregou.')); return; }
             window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
             resolve(window.pdfjsLib);
         };
@@ -169,6 +178,7 @@ function agruparItensEmLinhas(itens, numPagina) {
     }
 
     linhas.forEach(l => l.tokens.sort((a, b) => a.x - b.x));
+    // Página 1 antes da 2: ordena por página e, dentro dela, de cima p/ baixo
     linhas.sort((a, b) => b.y - a.y);
     return linhas;
 }
@@ -212,7 +222,7 @@ function interpretarLinhasExtratoPdf(linhas, opcoes = {}) {
     const documentoUsaSinal = linhas.some(l => juntarSinaisSoltos(l.tokens).some((t, i, arr) =>
         ehValorPdf(t.str) && (/^-|-$/.test(t.str) || /^D$/i.test(arr[i + 1]?.str || ''))));
 
-    let colunas = null;          // { credito, debito, saldo, valor, docto, descricao } (x central)
+    let colunas = null;          // { credito, debito, saldo, valor, docto, descricao }
     let dataAtual = null;
     let saldoAnterior = null;
     let ultimoSaldo = null;
@@ -284,6 +294,14 @@ function interpretarLinhasExtratoPdf(linhas, opcoes = {}) {
         }
 
         if (/^(total|subtotal|resumo)\b/.test(descNorm) && !dataDaLinha) continue;
+
+        // Valor sem data na linha: só vale se já estamos dentro da tabela
+        // (data herdada) e a linha não é resumo/limite/rodapé.
+        if (!dataDaLinha) {
+            if (!dataAtual) continue;
+            if (PADRAO_LINHA_IGNORAR.test(descNorm) || PADRAO_LINHA_IGNORAR.test(textoLinha)) continue;
+        }
+
         if (agendado) { ignoradosAgendados++; continue; }
 
         // Classifica cada valor pela coluna
@@ -293,7 +311,7 @@ function interpretarLinhasExtratoPdf(linhas, opcoes = {}) {
 
         if (colunas && (colunas.credito != null || colunas.debito != null || colunas.saldo != null)) {
             for (const v of valores) {
-                const col = colunaMaisProxima(v.x, colunas);
+                const col = colunaMaisProxima(v, colunas);
                 if (col === 'saldo') saldoDaLinha = v.valor;
                 else if (col === 'credito' && valorMov === null) { valorMov = Math.abs(v.valor); sinalDefinido = true; }
                 else if (col === 'debito'  && valorMov === null) { valorMov = -Math.abs(v.valor); sinalDefinido = true; }
@@ -384,8 +402,29 @@ function interpretarLinhasExtratoPdf(linhas, opcoes = {}) {
     return { linhas: saida, banco, conferencia, agendados: ignoradosAgendados };
 }
 
-/** "-" ou "+" soltos colados a um valor, e "R$ -" → um token só. */
-function juntarSinaisSoltos(tokens) {
+/**
+ * Normaliza tokens com "R$" colado e junta "-" / "+" soltos ao valor.
+ *   "R$-50,00" / "-R$50,00" / "R$ 50,00-" → "-50,00" / "50,00-"
+ *   "-" + "50,00"  → "-50,00"      "50,00" + "-" → "50,00-"
+ */
+function juntarSinaisSoltos(tokensOriginais) {
+    // 1) R$ colado ao número (ou sinal colado ao R$ sozinho)
+    const tokens = [];
+    for (const t of tokensOriginais) {
+        const m = t.str.match(/^([-+]?)R\$\s*([-+]?)(\d[\d.,]*)([-+]?)$/i);
+        if (m) {
+            const sinal = m[1] || m[2] || m[4];
+            tokens.push({ str: sinal + m[3], x: t.x, x2: t.x2 });
+            continue;
+        }
+        if (/^[-+]R\$$/i.test(t.str)) {            // "-R$" sozinho → vira só o sinal
+            tokens.push({ str: t.str[0], x: t.x, x2: t.x + (t.x2 - t.x) / 3 });
+            continue;
+        }
+        tokens.push(t);
+    }
+
+    // 2) sinais soltos
     const out = [];
     for (let i = 0; i < tokens.length; i++) {
         const t = tokens[i];
@@ -401,6 +440,11 @@ function juntarSinaisSoltos(tokens) {
     return out;
 }
 
+/**
+ * Detecta a linha de cabeçalho da tabela e devolve a posição das colunas.
+ * Cada coluna de valor guarda { c: centro, r: borda direita } — o texto do
+ * cabeçalho inclui o "(R$)" que vem logo depois, quando existir.
+ */
 function detectarCabecalho(tokens, textoLinha) {
     if (!/\bdata\b/.test(textoLinha)) return null;
     const marcadores = ['credito', 'debito', 'saldo', 'valor', 'movimento', 'historico', 'descricao', 'lancamento', 'entrada', 'saida'];
@@ -409,13 +453,17 @@ function detectarCabecalho(tokens, textoLinha) {
     if (!/credito|debito|valor|movimento|entrada|saida/.test(textoLinha)) return null;
 
     const col = {};
-    for (const t of tokens) {
+    for (let i = 0; i < tokens.length; i++) {
+        const t = tokens[i];
         const n = normPdf(t.str);
-        const centro = (t.x + t.x2) / 2;
-        if (/^(creditos?|entradas?)\b/.test(n) && col.credito == null) col.credito = centro;
-        else if (/^(debitos?|saidas?)\b/.test(n) && col.debito == null) col.debito = centro;
-        else if (/^saldos?\b/.test(n) && col.saldo == null) col.saldo = centro;
-        else if (/^(valor(es)?|movimentos?|movimentacao)\b/.test(n) && col.valor == null) col.valor = centro;
+        const prox = tokens[i + 1];
+        const direita = prox && /^\(?r\$\)?$/i.test(prox.str) ? prox.x2 : t.x2;
+        const pos = { c: (t.x + direita) / 2, r: direita };
+
+        if (/^(creditos?|entradas?)\b/.test(n) && col.credito == null) col.credito = pos;
+        else if (/^(debitos?|saidas?)\b/.test(n) && col.debito == null) col.debito = pos;
+        else if (/^saldos?\b/.test(n) && col.saldo == null) col.saldo = pos;
+        else if (/^(valor(es)?|movimentos?|movimentacao)\b/.test(n) && col.valor == null) col.valor = pos;
         else if (/^(docto|documento|doc\.?|n[ºo°]?)$/.test(n) && col.docto == null) col.docto = { x: t.x, x2: t.x2 };
         else if (/^(descricao|historico|lancamento|lancamentos)$/.test(n) && col.descricao == null) col.descricao = t.x;
     }
@@ -423,11 +471,13 @@ function detectarCabecalho(tokens, textoLinha) {
     return col;
 }
 
-function colunaMaisProxima(x, colunas) {
+/** Coluna mais próxima do valor: menor distância entre centros OU bordas direitas. */
+function colunaMaisProxima(valor, colunas) {
     let melhor = null, dist = Infinity;
     for (const nome of ['credito', 'debito', 'saldo', 'valor']) {
-        if (colunas[nome] == null) continue;
-        const d = Math.abs(colunas[nome] - x);
+        const c = colunas[nome];
+        if (c == null) continue;
+        const d = Math.min(Math.abs(c.c - valor.x), Math.abs(c.r - valor.x2));
         if (d < dist) { dist = d; melhor = nome; }
     }
     return melhor;
@@ -488,7 +538,7 @@ function montarData(m, referencia) {
 
 /**
  * @param {File} arquivo
- * @returns {Promise<{ linhas: Array, banco: string|null, conferencia: Object|null }>}
+ * @returns {Promise<{ linhas: Array, banco: string|null, conferencia: Object|null, agendados: number }>}
  */
 async function parsearPdfExtrato(arquivo) {
     const pdfjsLib = await carregarPdfJs();
@@ -503,6 +553,13 @@ async function parsearPdfExtrato(arquivo) {
         }
 
         const resultado = interpretarLinhasExtratoPdf(linhasVisuais);
+
+        // Diagnóstico: abra o console (F12) para ver como o PDF foi lido
+        try {
+            console.log('📄 PDF lido:', linhasVisuais.length, 'linhas visuais →', resultado.linhas.length, 'lançamentos');
+            console.log('📄 Primeiras linhas do PDF:', linhasVisuais.slice(0, 40).map(l => l.tokens.map(t => t.str).join(' ')));
+        } catch (_) { /* só diagnóstico */ }
+
         if (!resultado.linhas.length) {
             throw new Error('Não encontrei lançamentos neste PDF. Confira se é o EXTRATO da conta (com data, descrição e valor de cada movimentação). Se continuar, use OFX ou CSV.');
         }
