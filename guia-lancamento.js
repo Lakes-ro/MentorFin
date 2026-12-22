@@ -21,7 +21,7 @@ const GuiaLancamentoModule = (() => {
         {
             campo: 'transDescription',
             titulo: 'O que foi?',
-            texto: 'Escreva com o nome do lugar ou da coisa: “Supermercado Extra”, “Uber”, “Salário”. Com isso, o app já tenta escolher a categoria para você.'
+            texto: 'Este campo é obrigatório. Escreva o nome do lugar ou da coisa: “Supermercado Extra”, “Uber”, “Salário”. Com isso, o app já tenta escolher a categoria para você.'
         },
         {
             campo: 'transCategory',
@@ -199,6 +199,7 @@ const GuiaLancamentoModule = (() => {
         if (!mostrar) return;
 
         const pendentes = [];
+        if (!c.descricao) pendentes.push('a descrição');
         const semEscolha = (id, oQue) => {
             const texto = CampoBuscaModule.textoPendente(id);
             if (texto) pendentes.push(`escolher ${oQue} da lista (“${texto}” não existe)`);

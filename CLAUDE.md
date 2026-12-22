@@ -86,8 +86,10 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - `calcularFaturas` usa o mesmo recorte da view `v_carteiras_saldo`: a soma do que falta pagar tem de bater com o saldo do cartão.
 
 ### Ajuda ao lançar
+- **A descrição é obrigatória** para registrar e para salvar a edição no app do cliente (pedido do Gama); só espaços não vale. Exceção: editar uma transferência entre carteiras. No painel do mentor ela continua opcional.
 - O tutorial abre sozinho na 1ª vez em Transações (por aparelho) e volta em "❓ Como preencher". A caixa fica abaixo do campo, sem cobrir a tela. Mudou um campo do formulário? Atualize `PASSOS`.
 - A conferência antes de Registrar mostra o que vai ser lançado, o que falta e um aviso de engano comum. Ela só orienta; quem bloqueia é `handleAddTransaction`.
+- Avisos na tela (`UIModule.showMessage`) precisam do `display: block` em `ui.js`: a classe `.message` do `style.css` nasce com `display: none`, e sem isso nenhum aviso aparece.
 
 ### Histórico
 - Filtros Período, Tipo e Carteira se combinam. O de Carteira só aparece com 2 ou mais e inclui as arquivadas.
