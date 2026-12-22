@@ -109,6 +109,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - Extrato: "Aplicação" e "Resgate" classificados como transferência, e linhas com categoria de investimento, ganham a outra ponta na carteira de `#importDestino`. O `import_hash` fica só na linha do extrato.
 - Carteira sem saldo informado conta desde o aporte mais antigo (`garantirInicio`). Com saldo informado, o que veio antes já está nele.
 - Compra parcelada no cartão com categoria de investimento não pede destino.
+- **Pouco texto na tela** (pedido do Gama: não poluir nem complicar). O resgate é explicado em uma linha na própria janela, e a meta só é citada quando o dinheiro guardado ali encheu uma (`metaDoResgate`). Quem descreve um resgate com categoria de renda recebe um aviso na conferência. Não acrescente explicação fixa: mostre só quando fizer sentido.
 
 ### Investimento não é gasto
 - No banco, o aporte continua com `tipo = 'despesa'` (o dinheiro sai da carteira). Nas telas e nos cálculos, o grupo `investimento` é dinheiro **guardado** e fica fora de "Despesas", "Maiores Gastos" e do risco.
