@@ -45,11 +45,11 @@ const PlanningModule = (() => {
             const html = allPlannings
                 .map(p => `
                     <div class="planning-card">
-                        <h3>${p.titulo}</h3>
-                        <p>${p.cliente?.nome || 'Cliente'}</p>
+                        <h3>${escaparHtml(p.titulo)}</h3>
+                        <p>${escaparHtml(p.cliente?.nome || 'Cliente')}</p>
                         <div class="planning-details">
                             <p><strong>Recomendações:</strong></p>
-                            <p>${p.recomendacoes || '-'}</p>
+                            <p>${escaparHtml(p.recomendacoes || '-')}</p>
                         </div>
                     </div>
                 `)

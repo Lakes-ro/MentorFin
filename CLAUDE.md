@@ -96,6 +96,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - Realtime: `planejamentos`, `mensagens_cliente`, `notificacoes_admin`.
 - RLS: o cliente só escreve nas próprias `categorias`, `carteiras` e `transacoes`.
 - Mudança em produção só com aprovação do Gama.
+- Texto vindo do banco ou digitado por alguém (nome, categoria, meta, descrição, planejamento) passa por `escaparHtml` (`seguranca.js`) antes de ir para `innerHTML`.
 
 ## 6. Pendências
 

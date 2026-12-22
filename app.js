@@ -845,9 +845,9 @@ async function loadClientPlanning() {
             } else {
                 container.innerHTML = plannings.map(p => `
                     <div class="card" style="margin-bottom: 15px;">
-                        <h3>${p.titulo}</h3>
-                        ${p.recomendacoes ? `<p style="color:#a0a0b0; margin-top:10px; white-space:pre-line;">${p.recomendacoes}</p>` : ''}
-                        ${p.detalhes      ? `<p style="color:#6b7c8f; margin-top:8px; font-size:13px; white-space:pre-line;">${p.detalhes}</p>` : ''}
+                        <h3>${escaparHtml(p.titulo)}</h3>
+                        ${p.recomendacoes ? `<p style="color:#a0a0b0; margin-top:10px; white-space:pre-line;">${escaparHtml(p.recomendacoes)}</p>` : ''}
+                        ${p.detalhes      ? `<p style="color:#6b7c8f; margin-top:8px; font-size:13px; white-space:pre-line;">${escaparHtml(p.detalhes)}</p>` : ''}
                     </div>
                 `).join('');
             }
@@ -1180,7 +1180,7 @@ async function atualizarSeletorDeMeta(idCategoriaHidden, idWrapper, idSelect) {
         const valorSelecionadoAntes = select.value;
 
         select.innerHTML = '<option value="">Nenhuma meta</option>' +
-            metas.map(m => `<option value="${m.id}">${m.nome}</option>`).join('');
+            metas.map(m => `<option value="${m.id}">${escaparHtml(m.nome)}</option>`).join('');
 
         if (valorSelecionadoAntes && metas.some(m => m.id === valorSelecionadoAntes)) {
             select.value = valorSelecionadoAntes;
