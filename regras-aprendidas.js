@@ -17,7 +17,7 @@
  *   ... database.js, client.js, app.js, smart-input.js, regras-aprendidas.js, categoria-personalizada.js
  * Este ficheiro depende de funções/variáveis GLOBAIS definidas em
  * smart-input.js (normalizarTexto, getCategoriasParaClassificacao,
- * setSmartInputEstadoVisual, marcarOpcaoSelecionadaNoPainel,
+ * setSmartInputEstadoVisual, categoriaTravadaPeloUsuario,
  * TransactionFormState, autoClassify) — por isso deve vir DEPOIS dele.
  *
  * TABELA `regras_aprendidas` (Supabase, já criada via migration):
@@ -211,6 +211,9 @@ async function registerTransaction(inputData) {
         return null;
     }
 
+    // A pessoa já escolheu a categoria: não troca por sugestão
+    if (categoriaTravadaPeloUsuario()) return null;
+
     // a) Consulta a regra aprendida para este termo + cliente
     const regra = await buscarRegraComFeedbackVisual(clienteId, descricao);
 
@@ -250,11 +253,10 @@ async function buscarRegraComFeedbackVisual(clienteId, descricao) {
 // tanto pelo caminho "regra aprendida" quanto poderia ser reaproveitado
 // por outros fluxos futuros que já tenham a categoria certa em mãos.
 function preencherCategoriaNoFormulario(categoria, prefixoMensagem) {
-    const hiddenInput = document.getElementById('transCategory');
-    if (!hiddenInput) return;
+    // Escolheu/digitou enquanto a regra era consultada
+    if (categoriaTravadaPeloUsuario()) { setSmartInputEstadoVisual('limpar'); return; }
 
-    hiddenInput.value = categoria.id;
-    marcarOpcaoSelecionadaNoPainel(categoria.id);
+    definirCategoriaNoCampo('transCategory', categoria.id);
     setSmartInputEstadoVisual('sugestao', categoria.nome);
 
     TransactionFormState.tipo          = categoria.tipo;

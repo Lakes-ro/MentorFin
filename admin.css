@@ -2379,6 +2379,11 @@ body.privacidade-on .card:not(.card--revelado) .dado-sensivel,
 }
 .cat-combo__limpar:hover { background: rgba(255, 255, 255, 0.08); color: var(--text-primary); }
 .cat-combo__limpar:disabled { visibility: hidden; }
+.cat-combo__input--pendente { border-color: #fbbf24 !important; }
+.cat-combo__dica { margin: 6px 0 0; font-size: 12px; line-height: 1.4; color: var(--text-muted); }
+.cat-combo__dica:empty { display: none; }
+.cat-panel__item--criar { border-top: 1px solid rgba(100, 150, 255, 0.18); }
+.cat-panel__item--criar .cat-panel__nome { color: var(--accent-primary); font-weight: 600; white-space: normal; }
 
 /* Painel de sugestões — fica no <body>, acima de modais (z-index alto) */
 .cat-panel {

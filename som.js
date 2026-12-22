@@ -8,8 +8,7 @@
  * - Os sons são sintetizados (Web Audio) — nenhum arquivo de áudio.
  * - O navegador só libera som depois do PRIMEIRO toque/clique na
  *   página (regra de autoplay de Chrome/Safari). O módulo destrava o
- *   áudio sozinho nessa primeira interação; antes dela, avisos chegam
- *   só visualmente.
+ *   áudio nessa primeira interação e o re-ativa a cada nova interação.
  * - Liga/desliga por aparelho (localStorage). Qualquer botão com o
  *   atributo `data-som-toggle` vira o interruptor (com
  *   `data-som-compacto` mostra só o ícone).
@@ -17,6 +16,18 @@
  * - `contadorTitulo(n)` põe "(n)" no título da aba.
  * - `avisoSistema(...)` mostra a notificação do sistema operacional
  *   quando a aba está em segundo plano (se a pessoa permitiu).
+ *
+ * CORREÇÃO (nov/2026) — SOM QUE "NÃO TOCAVA":
+ * 1) tocar() chamava contexto() (que dispara resume(), assíncrono) e
+ *    checava `state !== 'running'` NA HORA — com o áudio suspenso
+ *    (aba em segundo plano, tela bloqueada, inatividade) o som era
+ *    descartado. Agora tocar() é assíncrona: espera o resume() terminar.
+ * 2) Se o navegador ainda não liberou o áudio (nenhuma interação desde
+ *    que a página abriu), o aviso fica guardado em `pendente` e toca na
+ *    próxima interação (se tiver chegado há menos de 60 s).
+ * 3) desbloquear() agora roda a cada interação (antes só na primeira),
+ *    porque o iOS volta a suspender o áudio depois de um tempo.
+ * 4) Volume padrão subiu de 0.18 para 0.25 (senoide a 0.18 é baixa em celular).
  */
 
 const SomModule = (() => {
@@ -24,6 +35,7 @@ const SomModule = (() => {
     let ctx = null;
     let desbloqueado = false;
     let ultimoToque = 0;
+    let pendente = null; // { tipo, em } — som que chegou antes do áudio ser liberado
 
     // [frequência Hz, início s, duração s]
     const SONS = {
@@ -49,37 +61,54 @@ const SomModule = (() => {
         return ctx;
     }
 
-    /** Primeira interação: destrava o áudio (no iOS, tocando um buffer mudo). */
+    /** Qualquer interação: destrava (iOS: buffer mudo) e re-ativa o áudio; toca o aviso que ficou preso. */
     function desbloquear() {
-        if (desbloqueado) return;
         const c = contexto();
         if (!c) return;
-        try {
-            const b = c.createBuffer(1, 1, 22050);
-            const s = c.createBufferSource();
-            s.buffer = b; s.connect(c.destination); s.start(0);
-            desbloqueado = true;
-        } catch (_) { /* tenta de novo no próximo toque */ }
+
+        if (!desbloqueado) {
+            try {
+                const b = c.createBuffer(1, 1, 22050);
+                const s = c.createBufferSource();
+                s.buffer = b; s.connect(c.destination); s.start(0);
+                desbloqueado = true;
+            } catch (_) { /* tenta de novo no próximo toque */ }
+        }
+
+        if (pendente) {
+            const { tipo, em } = pendente;
+            pendente = null;
+            if (Date.now() - em < 60000) setTimeout(() => tocar(tipo, { forcar: true }), 50);
+        }
     }
     ['pointerdown', 'touchend', 'keydown'].forEach(ev =>
         document.addEventListener(ev, desbloquear, { passive: true, capture: true }));
 
     /**
      * Toca um som. Tipos: mensagem, notificacao, alerta, sucesso, xp, conquista.
-     * Retorna false se não tocou (desligado, sem interação ainda, repetido).
+     * Assíncrona: resolve true se tocou; false se não tocou (desligado,
+     * repetido ou áudio ainda bloqueado — nesse caso fica pendente).
      */
-    function tocar(tipo = 'notificacao', { forcar = false } = {}) {
+    async function tocar(tipo = 'notificacao', { forcar = false } = {}) {
         if (!forcar && !ligado()) return false;
-        const agora = Date.now();
-        if (!forcar && agora - ultimoToque < 1200) return false; // evita som em rajada
+        if (!forcar && Date.now() - ultimoToque < 1200) return false; // evita som em rajada
+
         const c = contexto();
-        if (!c || c.state !== 'running') return false;
-        ultimoToque = agora;
+        if (!c) return false;
+
+        if (c.state !== 'running') {
+            try { await c.resume(); } catch (_) { /* segue para a checagem abaixo */ }
+        }
+        if (c.state !== 'running') {
+            pendente = { tipo, em: Date.now() }; // toca na próxima interação
+            return false;
+        }
+        ultimoToque = Date.now();
 
         const notas = SONS[tipo] || SONS.notificacao;
         const t0 = c.currentTime + 0.02;
         const volume = c.createGain();
-        volume.gain.value = tipo === 'xp' ? 0.1 : 0.18;
+        volume.gain.value = tipo === 'xp' ? 0.1 : 0.25;
         volume.connect(c.destination);
 
         notas.forEach(([freq, ini, dur]) => {

@@ -33,11 +33,27 @@
  * (tipo 'investimento', mesmo banco/logo). Patrimônio = disponível em contas + investido.
  * Aplicação/Resgate RDB do extrato gera a ponta espelho na carteira de investimentos do banco.
  *
+ * TRILHO DE CARTEIRAS (carrossel): sem "snap" forçado (era ele que puxava a lista de volta),
+ * posição de rolagem preservada entre redesenhos, arrastar com o mouse, setas que se desligam
+ * nas pontas e rolagem horizontal presa ao trilho (não arrasta a página).
+ *
+ * EXCLUIR CARTEIRA: toda carteira pode ser excluída (principal, com saldo, com lançamentos,
+ * arquivada), pela RPC `excluir_carteira(p_id, p_destino)`:
+ *   - sem lançamentos: confirma e exclui;
+ *   - com lançamentos e outra carteira: pergunta para onde eles vão;
+ *   - com lançamentos e sem outra carteira: só apagando os lançamentos junto (caixa de
+ *     confirmação + confirm), porque transacoes.carteira_id é obrigatório.
+ *
+ * ESCREVER A CARTEIRA: os campos de carteira (nova transação, edição, importação) são
+ * de digitar (campo-busca.js). Nome novo → "➕ Criar carteira": grava com saldo zero e
+ * saldo_inicial_definido = false, e o app pede o saldo real depois (aviso no painel e guia).
+ *
  * API pública:
  *   render(clientId)                         → carrega + desenha painel + selects
  *   atualizarSelects()                       → #transCarteira e #importCarteira
  *   preencherSelect(selectId, wrapperId, id) → usado pelo modal de edição
  *   nomeDaCarteira(id)                       → nome (só quando há 2+ carteiras)
+ *   preencherSelect não esconde mais o campo com 1 carteira: dá para digitar uma nova
  *   abrirNova() / abrirTransferencia(id) / abrirGuia()
  *   carteiraDeDestino(id) / irmaInvestimento(carteiraId)   → usados pela importação de extrato
  *   estaDisponivel()
@@ -127,7 +143,9 @@ const CarteirasModule = (() => {
     function traduzirErro(error) {
         const msg = `${error?.message || ''}`;
         if (error?.code === '23505' || /duplicate key|uq_carteiras_nome/i.test(msg)) return 'Você já tem uma carteira ativa com esse nome.';
-        if (error?.code === '23503' || /foreign key/i.test(msg))                    return 'Esta carteira tem lançamentos e não pode ser excluída. Arquive-a.';
+        if (error?.code === '23503' || /foreign key/i.test(msg))                    return 'Esta carteira ainda tem lançamentos. Escolha para onde eles vão antes de excluir.';
+        if (/destino_obrigatorio/.test(msg))               return 'Escolha a carteira que vai receber os lançamentos.';
+        if (error?.code === 'PGRST202')                    return 'A exclusão de carteiras ainda não está ativa no banco. Avise o seu consultor.';
         if (/valor_invalido/.test(msg))                    return 'Informe um valor maior que zero.';
         if (/mesma_carteira/.test(msg))                    return 'Escolha duas carteiras diferentes.';
         if (/carteira_nao_encontrada/.test(msg))           return 'Carteira não encontrada. Atualize a página e tente de novo.';
@@ -192,6 +210,7 @@ const CarteirasModule = (() => {
         ligarEventosGlobais();
         desenharPainel();
         atualizarSelects();
+        atualizarFiltroHistorico();
         agendarGuiaAutomatico();
     }
 
@@ -283,6 +302,11 @@ const CarteirasModule = (() => {
 
         if (!disponivel) { painel.innerHTML = ''; return; }
 
+        // Guarda a posição do trilho: sem isto, qualquer redesenho (salvar, transferir,
+        // abrir detalhes...) devolvia a lista para o início — era o "volta sozinho".
+        const trilhoAntigo = el('cartTrilho');
+        const scrollAnterior = trilhoAntigo ? trilhoAntigo.scrollLeft : 0;
+
         const lista = mostrarArquivadas ? carteiras : ativas();
         const qtdArquivadas = arquivadas().length;
 
@@ -322,6 +346,12 @@ const CarteirasModule = (() => {
             <div class="painel-grupo"><span>🏦 Seu patrimônio consolidado</span></div>
             ${corpo}`;
         ligarEventosPainel(painel);
+
+        const trilho = el('cartTrilho');
+        if (trilho) {
+            trilho.scrollLeft = scrollAnterior;
+            ligarTrilho(trilho);
+        }
     }
 
     function ligarEventosPainel(painel) {
@@ -351,7 +381,98 @@ const CarteirasModule = (() => {
 
     function rolarTrilho(direcao) {
         const trilho = el('cartTrilho');
-        if (trilho) trilho.scrollBy({ left: direcao * Math.max(240, trilho.clientWidth * 0.8), behavior: 'smooth' });
+        if (!trilho) return;
+        const passo = Math.max(180, Math.round(trilho.clientWidth * 0.8));
+        trilho.scrollBy({ left: direcao * passo, behavior: 'smooth' });
+    }
+
+    /** Desabilita as setas quando o trilho já está no começo/fim. */
+    function atualizarSetas(trilho) {
+        const painel = el('carteirasPainel');
+        if (!painel || !trilho) return;
+        const max = trilho.scrollWidth - trilho.clientWidth;
+        const esq = painel.querySelector('[data-acao="rolar-esq"]');
+        const dir = painel.querySelector('[data-acao="rolar-dir"]');
+        if (esq) esq.disabled = trilho.scrollLeft <= 2;
+        if (dir) dir.disabled = max <= 2 || trilho.scrollLeft >= max - 2;
+    }
+
+    /**
+     * Liga o comportamento do trilho (criado de novo a cada desenho, então
+     * os ouvintes nunca se acumulam):
+     *  - atualiza as setas ao rolar;
+     *  - no computador, arrastar com o mouse rola o trilho (o dedo no celular
+     *    já rola nativamente);
+     *  - setas ← → do teclado quando o trilho está focado;
+     *  - arrastar não dispara clique acidental nos cards/botões.
+     */
+    function ligarTrilho(trilho) {
+        trilho.setAttribute('tabindex', '0');
+        trilho.setAttribute('aria-label', 'Lista de carteiras. Arraste ou use as setas para ver mais.');
+        atualizarSetas(trilho);
+
+        let quadro = 0;
+        trilho.addEventListener('scroll', () => {
+            if (quadro) return;
+            quadro = requestAnimationFrame(() => { quadro = 0; atualizarSetas(trilho); });
+        }, { passive: true });
+
+        let pressionado = false, arrastando = false, bloquearClique = false;
+        let inicioX = 0, inicioScroll = 0, idPonteiro = null;
+
+        trilho.addEventListener('pointerdown', (e) => {
+            if (e.pointerType !== 'mouse' || e.button !== 0) return;
+            if (trilho.scrollWidth <= trilho.clientWidth) return;
+            pressionado = true;
+            arrastando = false;
+            inicioX = e.clientX;
+            inicioScroll = trilho.scrollLeft;
+            idPonteiro = e.pointerId;
+        });
+
+        trilho.addEventListener('pointermove', (e) => {
+            if (!pressionado || e.pointerId !== idPonteiro) return;
+            const dx = e.clientX - inicioX;
+            if (!arrastando) {
+                if (Math.abs(dx) < 6) return;       // ainda é um clique
+                arrastando = true;
+                bloquearClique = true;
+                trilho.classList.add('cart-trilho--arrastando');
+                try { trilho.setPointerCapture(idPonteiro); } catch (_) { /* sem captura: segue assim mesmo */ }
+            }
+            trilho.scrollLeft = inicioScroll - dx;
+        });
+
+        const soltar = (e) => {
+            if (!pressionado || (e && e.pointerId !== idPonteiro)) return;
+            pressionado = false;
+            if (arrastando) {
+                arrastando = false;
+                trilho.classList.remove('cart-trilho--arrastando');
+                try { trilho.releasePointerCapture(idPonteiro); } catch (_) { /* já solto */ }
+                // o "click" gerado ao soltar chega logo em seguida: libera depois dele
+                setTimeout(() => { bloquearClique = false; }, 0);
+            } else {
+                bloquearClique = false;
+            }
+        };
+        trilho.addEventListener('pointerup', soltar);
+        trilho.addEventListener('pointercancel', soltar);
+
+        trilho.addEventListener('click', (e) => {
+            if (!bloquearClique) return;
+            e.preventDefault();
+            e.stopPropagation();
+        }, true);
+
+        // Evita arrastar o "fantasma" de texto/imagem durante o arraste
+        trilho.addEventListener('dragstart', (e) => e.preventDefault());
+
+        trilho.addEventListener('keydown', (e) => {
+            if (e.target !== trilho) return;
+            if (e.key === 'ArrowRight') { e.preventDefault(); rolarTrilho(1); }
+            else if (e.key === 'ArrowLeft') { e.preventDefault(); rolarTrilho(-1); }
+        });
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -394,7 +515,7 @@ const CarteirasModule = (() => {
         } else {
             itens.push(['reativar', '♻️ Reativar']);
         }
-        if (!c.padrao && c.qtd_movimentos === 0) itens.push(['excluir', '🗑️ Excluir']);
+        itens.push(['excluir', '🗑️ Excluir']);
 
         m.dataset.id = id;
         m.innerHTML = itens.map(([k, t]) =>
@@ -449,7 +570,7 @@ const CarteirasModule = (() => {
 
     async function alterarAtiva(c, ativa) {
         if (!ativa && Math.abs(c.saldo_atual) >= 0.005) {
-            avisoErro(`“${c.nome}” ainda tem ${fmt(c.saldo_atual)}. Transfira o saldo para outra carteira antes de arquivar.`);
+            avisoErro(`“${c.nome}” ainda tem ${fmt(c.saldo_atual)}. Transfira o saldo para outra carteira antes de arquivar, ou use “Excluir” no menu ⋮.`);
             return;
         }
         if (!ativa && !confirm(`Arquivar a carteira “${c.nome}”? Ela some da lista, mas o histórico dela continua salvo e você pode reativá-la.`)) return;
@@ -460,15 +581,91 @@ const CarteirasModule = (() => {
         await atualizarTudo();
     }
 
-    async function excluir(c) {
-        if (!confirm(`Excluir a carteira “${c.nome}”? Esta ação não pode ser desfeita.`)) return;
+    /** Conta direto em `transacoes`: é o que impede (ou não) a exclusão no banco. */
+    async function contarLancamentos(id) {
+        const { count, error } = await supabaseClient
+            .from('transacoes').select('id', { count: 'exact', head: true }).eq('carteira_id', id);
+        if (error) throw error;
+        return count || 0;
+    }
 
-        // .select() devolve as linhas apagadas: RLS bloqueia sem erro (0 linhas)
-        const { data, error } = await supabaseClient.from('carteiras').delete().eq('id', c.id).select('id');
-        if (error) { avisoErro(traduzirErro(error)); return; }
-        if (!data?.length) { avisoErro('Não foi possível excluir esta carteira.'); return; }
-        avisoOk('Carteira excluída.');
+    async function excluir(c) {
+        let qtd;
+        try {
+            qtd = await contarLancamentos(c.id);
+        } catch (error) {
+            avisoErro(traduzirErro(error));
+            return;
+        }
+        if (qtd > 0) { abrirModalExclusao(c, qtd); return; }
+        if (!confirm(`Excluir a carteira “${c.nome}”? Esta ação não pode ser desfeita.`)) return;
+        await executarExclusao(c);
+    }
+
+    /** destinoId: recebe os lançamentos. apagarLancamentos: só quando não há outra carteira. */
+    async function executarExclusao(c, { destinoId = null, apagarLancamentos = false } = {}) {
+        try {
+            if (apagarLancamentos) {
+                const { error } = await supabaseClient.from('transacoes').delete().eq('carteira_id', c.id);
+                if (error) throw error;
+                // RLS bloqueia sem erro: confere antes de seguir
+                if (await contarLancamentos(c.id) > 0) throw new Error('Não foi possível apagar os lançamentos (sem permissão).');
+            }
+            const { error } = await supabaseClient.rpc('excluir_carteira', { p_id: c.id, p_destino: destinoId });
+            if (error) throw error;
+        } catch (error) {
+            console.error('❌ executarExclusao:', error);
+            avisoErro(traduzirErro(error));
+            return false;
+        }
+        avisoOk(destinoId ? `Carteira excluída. Os lançamentos foram para “${porId(destinoId)?.nome || 'outra carteira'}”.` : 'Carteira excluída.');
         await atualizarTudo();
+        return true;
+    }
+
+    let exclusao = null; // { carteira, qtd } enquanto o modal está aberto
+
+    function abrirModalExclusao(c, qtd) {
+        montarModais();
+        exclusao = { carteira: c, qtd };
+        const outras = [...ativas(), ...arquivadas()].filter(x => x.id !== c.id);
+        const lancamentos = `${qtd} lançamento${qtd === 1 ? '' : 's'}`;
+
+        el('exclCorpo').innerHTML = outras.length ? `
+            <p class="cart-dica">“${esc(c.nome)}” tem <strong>${lancamentos}</strong>. Eles não serão apagados: escolha a carteira que vai ficar com eles.</p>
+            <div class="form-group">
+                <label for="exclDestino">Mover os lançamentos para</label>
+                <select id="exclDestino">${outras.map(x => `<option value="${x.id}">${esc(x.nome)}${x.ativa ? '' : ' (arquivada)'}</option>`).join('')}</select>
+            </div>
+            <p class="cart-dica">⚠️ O saldo da carteira escolhida muda com esses lançamentos, e o saldo inicial de “${esc(c.nome)}” deixa de contar. Se precisar, acerte depois em ⋮ → Editar.</p>
+            <button type="button" class="btn btn--logout" data-excl="confirmar" style="width:100%;">🗑️ Mover e excluir carteira</button>` : `
+            <p class="cart-dica">“${esc(c.nome)}” é a sua única carteira e tem <strong>${lancamentos}</strong>. Para guardar o histórico, crie outra carteira antes e volte aqui.</p>
+            <label class="cart-dica" style="display:flex; gap:8px; align-items:flex-start; cursor:pointer;">
+                <input type="checkbox" id="exclApagar" style="width:auto; margin-top:2px;">
+                <span>Quero apagar também ${qtd === 1 ? 'o lançamento' : `os ${lancamentos}`}. Isso não pode ser desfeito.</span>
+            </label>
+            <button type="button" class="btn btn--logout" data-excl="confirmar" style="width:100%;">🗑️ Apagar tudo e excluir</button>`;
+        UIModule.openModal('modalExcluirCarteira');
+    }
+
+    async function confirmarExclusao(btn) {
+        if (!exclusao) return;
+        const { carteira, qtd } = exclusao;
+        const destinoId = el('exclDestino')?.value || null;
+
+        if (!destinoId) {
+            if (!el('exclApagar')?.checked) { avisoErro('Marque a caixa para confirmar que os lançamentos serão apagados.'); return; }
+            if (!confirm(`Última confirmação: apagar “${carteira.nome}” e ${qtd} lançamento(s) para sempre?`)) return;
+        }
+        btn.disabled = true;
+        const ok = await executarExclusao(carteira, { destinoId, apagarLancamentos: !destinoId });
+        btn.disabled = false;
+        if (ok) fecharModalExclusao();
+    }
+
+    function fecharModalExclusao() {
+        exclusao = null;
+        UIModule.closeModal('modalExcluirCarteira');
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -552,6 +749,17 @@ const CarteirasModule = (() => {
             </div>
         </div>`;
 
+        const htmlExcluir = `
+        <div id="modalExcluirCarteira" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="exclTitulo">
+            <div class="modal__content" style="max-width:460px;">
+                <header class="modal__header">
+                    <h2 id="exclTitulo">🗑️ Excluir carteira</h2>
+                    <button type="button" class="modal__close-btn" data-fechar="modalExcluirCarteira" aria-label="Fechar">✕</button>
+                </header>
+                <div class="modal__body" id="exclCorpo"></div>
+            </div>
+        </div>`;
+
         const htmlGuia = `
         <div id="modalCarteirasGuia" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="guiaTitulo">
             <div class="modal__content guia">
@@ -560,7 +768,7 @@ const CarteirasModule = (() => {
         </div>`;
 
         const wrap = document.createElement('div');
-        wrap.innerHTML = html + htmlGuia;
+        wrap.innerHTML = html + htmlExcluir + htmlGuia;
         while (wrap.firstChild) document.body.appendChild(wrap.firstChild);
 
         // Chips de instituição
@@ -573,6 +781,11 @@ const CarteirasModule = (() => {
         el('btnConfirmarTransferencia').addEventListener('click', confirmarTransferencia);
 
         el('transfOrigem').addEventListener('change', () => { montarDestino(); mostrarSaldoOrigem(); });
+
+        el('exclCorpo').addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-excl="confirmar"]');
+            if (btn) confirmarExclusao(btn);
+        });
 
         ligarEventosGuia();
 
@@ -755,8 +968,9 @@ const CarteirasModule = (() => {
 
     // ══════════════════════════════════════════════════════════════
     // SELETORES DE CARTEIRA NOS FORMULÁRIOS (transação, edição, importação)
-    // Só aparecem com 2+ carteiras ativas — com uma só, não há o que escolher
-    // e o banco já usa a principal.
+    // Campos de digitar (campo-busca.js): o <select> guarda o valor, o texto filtra
+    // e um nome novo pode ser criado ali. Por isso aparecem mesmo com 1 carteira só;
+    // em branco, o banco usa a principal.
     // ══════════════════════════════════════════════════════════════
     function preencherSelect(selectId, wrapperId, selecionarId, { semInvestimento = false } = {}) {
         const select  = el(selectId);
@@ -768,8 +982,8 @@ const CarteirasModule = (() => {
         const selecionada = selecionarId ? porId(selecionarId) : null;
         const incluirExtra = selecionada && !lista.some(c => c.id === selecionada.id); // arquivada (ou investimento, na edição)
 
-        const mostrar = disponivel && (lista.length >= 2 || incluirExtra);
-        if (wrapper) wrapper.classList.toggle('hidden', !mostrar);
+        if (wrapper) wrapper.classList.toggle('hidden', !disponivel);
+        ligarCampoDeCarteira(selectId);
 
         if (!disponivel || !lista.length) { select.innerHTML = ''; return; }
 
@@ -780,6 +994,78 @@ const CarteirasModule = (() => {
 
         const padrao = lista.find(c => c.padrao) || lista[0];
         select.value = selecionarId && opcoes.some(c => c.id === selecionarId) ? selecionarId : padrao.id;
+        CampoBuscaModule.sincronizar(selectId);
+    }
+
+    function ligarCampoDeCarteira(selectId) {
+        CampoBuscaModule.ligarSelect(selectId, {
+            placeholder: '🔎 Digite a carteira (ex.: Nubank)',
+            vazioMantem: true,
+            opcoesDeCriar: (texto) => {
+                const nome = texto.slice(0, 40);
+                const existe = ativas().some(c => CampoBuscaModule.normalizar(c.nome) === CampoBuscaModule.normalizar(nome));
+                return existe ? [] : [{ rotulo: `Criar carteira “${nome}”`, criar: () => criarCarteiraDigitada(nome, selectId) }];
+            }
+        });
+    }
+
+    /** "Conta Nubank" → nubank. Sem banco reconhecido → outro. */
+    function instituicaoPeloNome(nome) {
+        const texto = ` ${CampoBuscaModule.normalizar(nome)} `;
+        const achada = INSTITUICOES.find(i => i.id !== 'outro' && i.id !== 'carteira'
+            && (texto.includes(` ${CampoBuscaModule.normalizar(i.label)} `) || texto.includes(` ${i.id} `)));
+        if (achada) return achada.id;
+        return / (dinheiro|carteira fisica|carteira) /.test(texto) ? 'carteira' : 'outro';
+    }
+
+    async function criarCarteiraDigitada(nome, selectId) {
+        const inst = instituicaoPeloNome(nome);
+        try {
+            const { data, error } = await supabaseClient.from('carteiras').insert({
+                client_id: clientId, nome, instituicao: inst,
+                tipo: inst === 'carteira' ? 'dinheiro' : 'conta_corrente',
+                saldo_inicial: 0, data_saldo_inicial: hojeISO(), saldo_inicial_definido: false,
+                padrao: !carteiras.some(c => c.padrao)
+            }).select('id');
+            if (error) throw error;
+            if (!data?.length) throw new Error('Não foi possível criar a carteira (sem permissão).');
+
+            const id = data[0].id;
+            await carregar(clientId);
+            desenharPainel();
+            atualizarFiltroHistorico();
+            // Atualiza as listas sem perder o que já estava escolhido nos outros formulários
+            [['transCarteira', 'transCarteiraWrapper'], ['importCarteira', 'importCarteiraWrapper']].forEach(([sel, wrap]) =>
+                preencherSelect(sel, wrap, sel === selectId ? id : el(sel)?.value, { semInvestimento: true }));
+            if (selectId === 'editTransCarteira') preencherSelect(selectId, 'editTransCarteiraWrapper', id);
+
+            avisoOk(`Carteira “${nome}” criada! Depois informe quanto você tem nela hoje, no painel.`);
+            return id;
+        } catch (error) {
+            console.error('❌ criarCarteiraDigitada:', error);
+            avisoErro(traduzirErro(error));
+            return null;
+        }
+    }
+
+    /**
+     * Filtro "Carteira" do Histórico de transações (#histFiltroCarteira).
+     * Lista todas as carteiras (inclusive arquivadas, que ainda têm lançamentos)
+     * e só aparece com 2+ carteiras. Mantém a escolha atual entre redesenhos.
+     */
+    function atualizarFiltroHistorico() {
+        const select  = el('histFiltroCarteira');
+        const wrapper = el('histCarteiraWrapper');
+        if (!select) return;
+
+        const mostrar = disponivel && carteiras.length >= 2;
+        if (wrapper) wrapper.classList.toggle('hidden', !mostrar);
+
+        const atual = select.value;
+        select.innerHTML = '<option value="">Todas as carteiras</option>' + (mostrar
+            ? carteiras.map(c => `<option value="${c.id}">${esc(c.nome)}${c.ativa ? '' : ' (arquivada)'}</option>`).join('')
+            : '');
+        select.value = (mostrar && carteiras.some(c => c.id === atual)) ? atual : '';
     }
 
     function atualizarSelects() {
@@ -1175,7 +1461,7 @@ const CarteirasModule = (() => {
             const fechar = e.target.closest('[data-fechar]');
             if (fechar) { UIModule.closeModal(fechar.dataset.fechar); return; }
 
-            if (e.target.id === 'modalCarteira' || e.target.id === 'modalTransferenciaCarteira') {
+            if (['modalCarteira', 'modalTransferenciaCarteira', 'modalExcluirCarteira'].includes(e.target.id)) {
                 UIModule.closeModal(e.target.id);
             }
             if (e.target.id === 'modalCarteirasGuia') fecharGuia();
@@ -1187,7 +1473,7 @@ const CarteirasModule = (() => {
         document.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
             fecharMenu();
-            ['modalCarteira', 'modalTransferenciaCarteira'].forEach(id => {
+            ['modalCarteira', 'modalTransferenciaCarteira', 'modalExcluirCarteira'].forEach(id => {
                 if (el(id) && !el(id).classList.contains('hidden')) UIModule.closeModal(id);
             });
             if (el('modalCarteirasGuia') && !el('modalCarteirasGuia').classList.contains('hidden')) fecharGuia();

@@ -28,9 +28,8 @@
  * nenhuma gambiarra de integração.
  *
  * O Lançamento Manual, por outro lado, é uma implementação PRÓPRIA
- * (mais simples, com um <select> nativo agrupado em vez do dropdown
- * customizado do painel do cliente) — o dropdown customizado
- * (custom-select) e sua navegação por teclado vivem em app.js, que
+ * (mais simples: um <select> agrupado, com o campo de digitar de
+ * campo-busca.js por cima) — o formulário do cliente vive em app.js, que
  * tem efeitos colaterais perigosos demais pra carregar dentro do
  * admin (ex: redireciona sozinho pra admin.html se detectar sessão de
  * admin, o que causaria loop de reload). Mesmo assim, o Lançamento
@@ -166,6 +165,8 @@ function initLancamentosAdmin() {
         tab.addEventListener('click', () => ativarAbaLancamentosAdmin(tab.dataset.tab));
     });
 
+    CampoBuscaModule.ligarSelect('lancamento-manual-categoria', { placeholder: '🔎 Digite a categoria (ex.: mercado)' });
+
     document.getElementById('lancamento-manual-form')
         ?.addEventListener('submit', handleLancamentoManualAdmin);
 
@@ -283,7 +284,7 @@ function popularSelectCategoriaManual(categorias) {
         porGrupo[chave]
             .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
             .forEach(c => {
-                html += `<option value="${c.id}" data-tipo="${c.tipo}">${label} — ${escaparHtml(c.nome)}</option>`;
+                html += `<option value="${c.id}" data-tipo="${c.tipo}" data-busca="${escaparHtml([...(c.palavras_chave || []), c.codigo_contabil].filter(Boolean).join(' '))}">${label} — ${escaparHtml(c.nome)}</option>`;
             });
     });
 
@@ -307,7 +308,9 @@ function sugerirCategoriaLancamentoManual() {
     if (!match) return;
 
     const select = document.getElementById('lancamento-manual-categoria');
+    if (CampoBuscaModule.textoPendente('lancamento-manual-categoria')) return; // já está digitando
     if (select) select.value = match.id;
+    CampoBuscaModule.sincronizar('lancamento-manual-categoria');
 
     const aviso = match._confiancaAlta === false
         ? `🔎 Sugestão por semelhança: ${escaparHtml(match.nome)} — confira antes de salvar`
@@ -325,6 +328,8 @@ async function handleLancamentoManualAdmin(event) {
     const valor       = parseFloat(document.getElementById('lancamento-manual-valor').value);
     const data        = document.getElementById('lancamento-manual-data').value;
 
+    const textoSemEscolha = CampoBuscaModule.textoPendente('lancamento-manual-categoria');
+    if (textoSemEscolha)      { showToast(`“${textoSemEscolha}” não está na lista. Escolha uma categoria.`, 'error'); return; }
     if (!categoriaId)         { showToast('Selecione uma categoria.', 'error'); return; }
     if (!data)                { showToast('Data é obrigatória.', 'error'); return; }
     if (!valor || valor <= 0) { showToast('Informe um valor válido.', 'error'); return; }

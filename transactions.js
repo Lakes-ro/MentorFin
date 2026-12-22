@@ -132,7 +132,7 @@ const TransactionsModule = (() => {
         /**
          * @param {string} containerId  - ID do elemento onde renderizar
          * @param {Object} [filter={}]  - Filtros opcionais:
-         *   { clientId, type, dataInicio, dataFim }
+         *   { clientId, type, carteiraId, dataInicio, dataFim }
          *   dataInicio/dataFim: 'YYYY-MM-DD', comparação inclusiva sobre
          *   `data_competencia`.
          * @param {Array}  [list=null]  - Lista explícita (sobrescreve allTransactions)
@@ -151,6 +151,10 @@ const TransactionsModule = (() => {
                 source = source.filter(t => t.tipo === filter.type);
             }
 
+            if (filter.carteiraId) {
+                source = source.filter(t => t.carteira_id === filter.carteiraId);
+            }
+
             if (filter.dataInicio) {
                 source = source.filter(t => t.data_competencia && t.data_competencia >= filter.dataInicio);
             }
@@ -160,7 +164,7 @@ const TransactionsModule = (() => {
             }
 
             const html = source.map(t => formatTransaction(t)).join('');
-            const temFiltroAtivo = !!(filter.type || filter.dataInicio || filter.dataFim);
+            const temFiltroAtivo = !!(filter.type || filter.carteiraId || filter.dataInicio || filter.dataFim);
             const mensagemVazio = temFiltroAtivo
                 ? 'Nenhuma transação encontrada para o filtro selecionado'
                 : 'Nenhuma transação registrada';

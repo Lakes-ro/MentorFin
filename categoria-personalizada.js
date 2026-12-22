@@ -32,6 +32,11 @@
  * "Aluguel Ganho" cobrindo esse termo). Isso é só um AVISO — o cliente
  * continua com controle total e pode confirmar e criar a categoria
  * nova mesmo assim, se preferir.
+ *
+ * ATUALIZAÇÃO — CRIAR DIGITANDO (dez/2026): nos campos de categoria, digitar
+ * um nome que não existe mostra "➕ Criar ..." (opcoesDeCriarCategoria). Usa o
+ * mesmo classificador de grupo e a mesma gravação do modal
+ * (gravarCategoriaPersonalizada); o modal continua disponível.
  */
 
 const REGRAS_CLASSIFICACAO_CATEGORIA = [
@@ -165,43 +170,82 @@ async function handleClassificarNovaCategoria() {
     }
 }
 
+/** Grupo sugerido pelo classificador; se o tipo escolhido diverge da sugestão, usa o grupo padrão do tipo. */
+function grupoParaCategoria(tipoFinal, sugestao) {
+    return (tipoFinal === sugestao.tipoSugerido)
+        ? sugestao.grupoParaTipoSugerido
+        : (tipoFinal === 'receita' ? 'renda' : 'estilo_de_vida');
+}
+
+/** Grava a categoria do cliente e atualiza todas as listas em tela. Devolve o id. */
+async function gravarCategoriaPersonalizada(nome, tipo, grupo) {
+    const clientId = ClientModule.getClientId();
+    if (!nome || !clientId) throw new Error('Não foi possível identificar a categoria ou o cliente.');
+
+    const { data, error } = await supabaseClient.from('categorias').insert({
+        nome,
+        tipo,
+        grupo,
+        cliente_id: clientId,
+        revisado:   false
+    }).select('id');
+    if (error) throw error;
+    if (!data?.length) throw new Error('sem permissão para criar categoria.');
+
+    // Já está gravada: falha ao recarregar não pode parecer falha ao criar
+    try {
+        categoriasDoFormulario = await DatabaseModule.getCategorias();
+        if (typeof getCategoriasParaClassificacao === 'function') await getCategoriasParaClassificacao(true);
+        if (typeof atualizarCategoriasNaTabelaImportacao === 'function') await atualizarCategoriasNaTabelaImportacao();
+    } catch (err) {
+        console.warn('⚠️ Categoria criada, mas a lista não recarregou:', err.message);
+    }
+    return data[0].id;
+}
+
+/**
+ * Opções "➕ Criar ..." para o texto digitado num campo de categoria: uma por
+ * tipo (ou só o `tipoFixo`), sem oferecer o que já existe com o mesmo nome e tipo.
+ */
+function opcoesDeCriarCategoria(texto, categorias, tipoFixo = null) {
+    const nome = texto.replace(/\s+/g, ' ').trim();
+    if (nome.length < 2) return [];
+    const igual = (a, b) => normalizarTexto(a) === normalizarTexto(b);
+
+    return (tipoFixo ? [tipoFixo] : ['despesa', 'receita'])
+        .filter(tipo => !(categorias || []).some(c => c.tipo === tipo && igual(c.nome, nome)))
+        .map(tipo => ({
+            rotulo: `Criar “${nome}” como ${tipo === 'receita' ? 'entrada (receita)' : 'saída (despesa)'}`,
+            criar: async () => {
+                try {
+                    const sugestao = await classificarCategoriaComIA(nome, tipo);
+                    const id = await gravarCategoriaPersonalizada(nome, tipo, grupoParaCategoria(tipo, sugestao));
+                    UIModule.showSuccess(`Categoria “${nome}” criada! O consultor vai revisar a classificação dela.`);
+                    return id;
+                } catch (err) {
+                    console.error('❌ opcoesDeCriarCategoria:', err.message);
+                    UIModule.showError('Erro ao criar categoria: ' + err.message);
+                    return null;
+                }
+            }
+        }));
+}
+
 async function handleConfirmarNovaCategoria() {
     if (!sugestaoIACategoria) return;
 
-    const nome     = document.getElementById('novaCategoriaNome').value.trim();
-    const clientId = ClientModule.getClientId();
-
-    if (!nome || !clientId) { UIModule.showError('Não foi possível identificar a categoria ou o cliente.'); return; }
-
+    const nome      = document.getElementById('novaCategoriaNome').value.trim();
     const tipoFinal = document.getElementById('novaCategoriaTipo').value;
-
-    const grupoFinal = (tipoFinal === sugestaoIACategoria.tipoSugerido)
-        ? sugestaoIACategoria.grupoParaTipoSugerido
-        : (tipoFinal === 'receita' ? 'renda' : 'estilo_de_vida');
 
     const btn = document.getElementById('btnConfirmarCategoria');
     btn.disabled = true;
     btn.textContent = 'Salvando...';
 
     try {
-        const { error } = await supabaseClient.from('categorias').insert({
-            nome,
-            tipo:       tipoFinal,
-            grupo:      grupoFinal,
-            cliente_id: clientId,
-            revisado:   false
-        });
-
-        if (error) throw error;
+        await gravarCategoriaPersonalizada(nome, tipoFinal, grupoParaCategoria(tipoFinal, sugestaoIACategoria));
 
         UIModule.showSuccess('Categoria criada! O administrador vai revisar a classificação dela em breve.');
         UIModule.closeModal('modalNovaCategoria');
-
-        await populateCategorySelect();
-
-        if (typeof atualizarCategoriasNaTabelaImportacao === 'function') {
-            await atualizarCategoriasNaTabelaImportacao();
-        }
     } catch (err) {
         console.error('❌ handleConfirmarNovaCategoria:', err.message);
         UIModule.showError('Erro ao salvar categoria: ' + err.message);
