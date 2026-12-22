@@ -182,8 +182,8 @@ async function renderRazonete() {
     return `
       <div class="razonete-item ${t.tipo}">
         <div class="razonete-item-info">
-          <span class="razonete-cliente-nome ${isReceita ? '' : 'despesa'}">${cliente?.nome || '—'}</span>
-          <span class="razonete-descricao">${categoriaLabel}</span>
+          <span class="razonete-cliente-nome ${isReceita ? '' : 'despesa'}">${escaparHtml(cliente?.nome || '—')}</span>
+          <span class="razonete-descricao">${escaparHtml(categoriaLabel)}</span>
           <span class="razonete-data">${formatDate(t.data_competencia)}</span>
         </div>
         <span class="razonete-valor ${isReceita ? 'positivo' : 'negativo'}">

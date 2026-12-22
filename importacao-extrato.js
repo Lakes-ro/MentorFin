@@ -1143,7 +1143,7 @@ function destacarImpedimentoImportacao(linha, mensagem) {
     const aviso = document.getElementById('importAvisoImpedimento');
     if (aviso) {
         aviso.innerHTML = `<span class="import-aviso__icone">⛔</span>
-            <span class="import-aviso__texto">${mensagem}</span>
+            <span class="import-aviso__texto">${escaparHtml(mensagem)}</span>
             <button type="button" class="import-aviso__fechar" aria-label="Fechar aviso">✕</button>`;
         aviso.classList.remove('hidden');
         aviso.querySelector('.import-aviso__fechar')

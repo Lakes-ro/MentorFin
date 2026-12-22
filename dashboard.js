@@ -210,7 +210,7 @@ const DashboardModule = (() => {
                 <div class="gasto-icon-card">
                     <span class="gasto-icon-card__icone">${iconeParaCategoria(cat.name)}</span>
                     <div class="gasto-icon-card__corpo">
-                        <span class="gasto-icon-card__nome">${cat.name}</span>
+                        <span class="gasto-icon-card__nome">${escaparHtml(cat.name)}</span>
                         <span class="gasto-icon-card__valor">${UIModule.formatCurrency(cat.value)}</span>
                         ${percentual !== null ? `<span class="gasto-icon-card__percentual">${percentual.toFixed(1)}% da renda</span>` : ''}
                     </div>
