@@ -110,7 +110,7 @@ function calcularIntervaloPeriodo(periodo) {
 
     case 'mes': {
       const primeiroDia = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-      return { inicio: formatarDataLocalAdmin(primeiroDia), fim: hojeStr };
+      return { inicio: formatarDataLocalAdmin(primeiroDia), fim: CicloModule.fimDoPeriodoAtual() };
     }
 
     case 'mes_passado': {
@@ -130,7 +130,8 @@ function calcularIntervaloPeriodo(periodo) {
 
     case 'tudo':
     default:
-      return { inicio: null, fim: null };
+      // Parcelas do cartão têm data futura: "tudo" vai até o fim do mês atual.
+      return { inicio: null, fim: CicloModule.fimDoPeriodoAtual() };
   }
 }
 

@@ -697,7 +697,7 @@ function getFiltroDashboardAtual() {
         const agora       = new Date();
         const primeiroDia = new Date(agora.getFullYear(), agora.getMonth(), 1);
         filtro.dataInicio = formatarDataLocal(primeiroDia);
-        filtro.dataFim    = hojeStr;
+        filtro.dataFim    = formatarDataLocal(new Date(agora.getFullYear(), agora.getMonth() + 1, 0)); // inclui a parcela que vence ainda neste mês
     } else if (periodo === 'mes_passado') {
         const agora                = new Date();
         const primeiroDiaMesPassado = new Date(agora.getFullYear(), agora.getMonth() - 1, 1);
@@ -710,7 +710,10 @@ function getFiltroDashboardAtual() {
         if (inicio) filtro.dataInicio = inicio;
         if (fim)    filtro.dataFim    = fim;
     }
-    // periodo === 'todos' -> sem filtro nenhum
+    else {
+        // 'todos' = tudo até o período atual. Parcelas de meses futuros ficam de fora.
+        filtro.dataFim = CicloModule.fimDoPeriodoAtual(cicloClienteAtual);
+    }
 
     return filtro;
 }
@@ -783,7 +786,7 @@ function getFiltroHistoricoAtual() {
         const agora       = new Date();
         const primeiroDia = new Date(agora.getFullYear(), agora.getMonth(), 1);
         filtro.dataInicio = formatarDataLocal(primeiroDia);
-        filtro.dataFim    = hojeStr;
+        filtro.dataFim    = formatarDataLocal(new Date(agora.getFullYear(), agora.getMonth() + 1, 0)); // inclui a parcela que vence ainda neste mês
     } else if (periodo === 'mes_passado') {
         const agora                = new Date();
         const primeiroDiaMesPassado = new Date(agora.getFullYear(), agora.getMonth() - 1, 1);
@@ -795,6 +798,11 @@ function getFiltroHistoricoAtual() {
         const fim    = document.getElementById('histDataFim')?.value;
         if (inicio) filtro.dataInicio = inicio;
         if (fim)    filtro.dataFim    = fim;
+    } else if (periodo === 'futuros') {
+        filtro.dataDepoisDe = CicloModule.fimDoPeriodoAtual(cicloClienteAtual);
+    } else {
+        filtro.dataFim = CicloModule.fimDoPeriodoAtual(cicloClienteAtual);
+        filtro.periodoCompleto = true;
     }
 
     return filtro;
@@ -960,6 +968,7 @@ async function abrirModalEditarTransacao(transactionId) {
         CarteirasModule.preencherSelect('editTransCarteira', 'editTransCarteiraWrapper', transacao.carteira_id);
     }
 
+    ParcelasModule.avisoNaEdicao(transacao);
     UIModule.openModal('editTransactionModal');
 }
 
@@ -1004,15 +1013,19 @@ async function handleSalvarEdicaoTransacao() {
         const cat        = categorias.find(c => c.id === categoriaId);
         if (!cat) throw new Error('Categoria inválida');
 
-        await ClientModule.updateTransaction(id, {
-            categoria_id:     categoriaId,
-            valor,
-            data_competencia: data,
+        const camposDaCompra = {
+            categoria_id: categoriaId,
             descricao,
             tipo: cat.tipo,
             meta_id: cat.grupo === 'investimento' ? (metaId || null) : null,
             ...(carteiraId ? { carteira_id: carteiraId } : {})
-        });
+        };
+        const original = clienteTransacoesCache.find(t => t.id === id);
+        if (ParcelasModule.ehParcela(original)) {
+            if (cat.tipo !== 'despesa') throw new Error('Uma compra parcelada precisa de uma categoria de gasto.');
+            await ParcelasModule.atualizarCompra(original.parcelamento_id, camposDaCompra);
+        }
+        await ClientModule.updateTransaction(id, { ...camposDaCompra, valor, data_competencia: data });
 
         fecharModalEdicaoTransacao();
         UIModule.showSuccess('Transação atualizada!');
@@ -1041,6 +1054,7 @@ async function handleDeletarTransacaoRapido(transactionId) {
 
 async function excluirTransacaoComConfirmacao(transactionId, aoConcluir) {
     const alvo = clienteTransacoesCache.find(t => t.id === transactionId);
+    if (ParcelasModule.ehParcela(alvo)) { ParcelasModule.abrirExclusao(alvo, aoConcluir); return; }
     const ehTransferencia = !!alvo?.transferencia_id;
     const pergunta = ehTransferencia
         ? 'Esta transação é uma transferência entre carteiras. Excluir também remove a outra ponta (saída e entrada saem juntas). Continuar?'
@@ -1092,18 +1106,28 @@ async function handleAddTransaction(event) {
         const cat        = categorias.find(c => c.id === categoriaId);
         if (!cat) throw new Error('Categoria inválida');
 
-        await ClientModule.addTransaction({
+        if (!ParcelasModule.confirmarGastoComFatura([cat.nome], carteiraId)) return;
+
+        const base = {
             client_id:        clientId,
             categoria_id:     categoriaId,
-            valor,
-            data_competencia: data,
             descricao,
             tipo: cat.tipo,
             meta_id: cat.grupo === 'investimento' ? (metaId || null) : null,
             // Sem carteira escolhida (ou migração pendente) o campo nem é enviado:
             // o banco usa a carteira principal.
             ...(carteiraId ? { carteira_id: carteiraId } : {})
-        });
+        };
+        const parcelado = cat.tipo === 'despesa' ? ParcelasModule.lerFormulario() : null;
+        let aviso = 'Transação registrada!';
+        if (parcelado) {
+            const linhas = ParcelasModule.montarParcelas({ base, total: valor, dataCompra: data, ...parcelado });
+            if (linhas.some(l => l.valor <= 0)) throw new Error('O valor é pequeno demais para essa quantidade de parcelas.');
+            await DatabaseModule.addTransactionsBulk(linhas);
+            aviso = `Compra parcelada em ${linhas.length}x! A 1ª parcela vence em ${ParcelasModule.dataBR(linhas[0].data_competencia)}.`;
+        } else {
+            await ClientModule.addTransaction({ ...base, valor, data_competencia: data });
+        }
 
         if (typeof RegrasAprendidasModule !== 'undefined' && descricao.trim()) {
             try {
@@ -1132,7 +1156,7 @@ async function handleAddTransaction(event) {
 
         document.getElementById('transDescription')?.focus();
 
-        UIModule.showSuccess('Transação registrada!');
+        UIModule.showSuccess(aviso);
         await loadClientDashboard();
     } catch (error) {
         UIModule.showError(error.message || 'Erro ao registrar transação');
@@ -1306,6 +1330,7 @@ function definirCategoriaNoCampo(idCategoria, categoriaId, dica = '') {
     delete oculto.dataset.escolhidaPeloUsuario;
     UIModule.setText(`${idCategoria}Dica`, dica);
     CampoBuscaModule.sincronizar(idCategoria);
+    if (idCategoria === 'transCategory') ParcelasModule.atualizarFormulario();
 }
 
 /** true (e avisa) se há texto digitado que não corresponde a nenhuma opção. */
@@ -1341,6 +1366,7 @@ function initCamposDeCategoria() {
                     TransactionFormState.tipo          = categoriasDoFormulario.find(c => c.id === item?.id)?.tipo || null;
                 }
                 atualizarSeletorDeMeta(idCategoria, idMetaWrapper, idMeta);
+                if (idCategoria === 'transCategory') ParcelasModule.atualizarFormulario();
             },
             opcoesDeCriar: (texto) => (typeof opcoesDeCriarCategoria === 'function' ? opcoesDeCriarCategoria(texto, categoriasDoFormulario) : [])
         });

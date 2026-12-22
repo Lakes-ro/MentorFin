@@ -62,6 +62,8 @@ const TransactionsModule = (() => {
             ? `${esc(clienteNome)} — ${esc(categoriaNome)}${descricao}`
             : `${esc(categoriaNome)}${descricao}`;
 
+        const parcela = (typeof ParcelasModule !== 'undefined') ? ParcelasModule.rotulo(t) : '';
+
         const valorFormatado = UIModule.formatCurrency(t.valor);
 
         return `
@@ -69,7 +71,7 @@ const TransactionsModule = (() => {
                 <div class="transaction-info">
                     <div class="transaction-description">${linhaDesc}</div>
                     <div class="transaction-category">${esc(linhaCategoria)}</div>
-                    <div class="transaction-date">${data}</div>
+                    <div class="transaction-date">${data}${parcela ? ` · 💳 ${esc(parcela)}` : ''}</div>
                 </div>
                 <div class="transaction-value-actions">
                     <div class="transaction-value ${t.tipo}">
@@ -132,7 +134,9 @@ const TransactionsModule = (() => {
         /**
          * @param {string} containerId  - ID do elemento onde renderizar
          * @param {Object} [filter={}]  - Filtros opcionais:
-         *   { clientId, type, carteiraId, dataInicio, dataFim }
+         *   { clientId, type, carteiraId, dataInicio, dataFim, dataDepoisDe, periodoCompleto }
+         *   dataDepoisDe: só o que vem depois da data (parcelas futuras).
+         *   periodoCompleto: dataFim é só o corte das parcelas futuras, não um filtro da pessoa.
          *   dataInicio/dataFim: 'YYYY-MM-DD', comparação inclusiva sobre
          *   `data_competencia`.
          * @param {Array}  [list=null]  - Lista explícita (sobrescreve allTransactions)
@@ -159,12 +163,16 @@ const TransactionsModule = (() => {
                 source = source.filter(t => t.data_competencia && t.data_competencia >= filter.dataInicio);
             }
 
+            if (filter.dataDepoisDe) {
+                source = source.filter(t => t.data_competencia && t.data_competencia > filter.dataDepoisDe);
+            }
+
             if (filter.dataFim) {
                 source = source.filter(t => t.data_competencia && t.data_competencia <= filter.dataFim);
             }
 
             const html = source.map(t => formatTransaction(t)).join('');
-            const temFiltroAtivo = !!(filter.type || filter.carteiraId || filter.dataInicio || filter.dataFim);
+            const temFiltroAtivo = !!(filter.type || filter.carteiraId || filter.dataInicio || filter.dataDepoisDe || (filter.dataFim && !filter.periodoCompleto));
             const mensagemVazio = temFiltroAtivo
                 ? 'Nenhuma transação encontrada para o filtro selecionado'
                 : 'Nenhuma transação registrada';
