@@ -323,16 +323,31 @@
                         <div class="form-group hidden" id="transCarteiraWrapper">
                             <label for="transCarteira">🏦 Em qual carteira?</label>
                             <select id="transCarteira"></select>
+                            <button type="button" class="btn-link-nova-categoria hidden" id="transCadastrarCartao" onclick="CarteirasModule.abrirNovoCartao('', 'transCarteira')">💳 Comprou no cartão? Cadastre para poder parcelar</button>
                         </div>
                         <div class="form-row">
                             <div class="form-group">
-                                <label>Valor (R$)</label>
+                                <label for="transValue" id="transValueLabel">Valor (R$)</label>
                                 <input type="number" id="transValue" placeholder="0,00" step="0.01" min="0.01" required>
                             </div>
                             <div class="form-group">
                                 <label>Data</label>
                                 <input type="date" id="transDate" required>
                             </div>
+                        </div>
+                        <!-- Só aparece para compra em carteira de cartão de crédito (parcelas.js) -->
+                        <div class="hidden" id="transParcelasWrapper">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="transParcelas">💳 Em quantas vezes?</label>
+                                    <select id="transParcelas"></select>
+                                </div>
+                                <div class="form-group hidden" id="transPrimeiraFaturaWrapper">
+                                    <label for="transPrimeiraFatura">1ª parcela na fatura de</label>
+                                    <select id="transPrimeiraFatura"></select>
+                                </div>
+                            </div>
+                            <p class="cart-dica" id="transParcelasResumo" aria-live="polite"></p>
                         </div>
                         <button type="submit" class="btn btn--primary">Registrar</button>
                     </form>
@@ -412,7 +427,8 @@
                             <div class="form-group">
                                 <label>Período</label>
                                 <select id="histPeriodoRapido">
-                                    <option value="todos">Todos os lançamentos</option>
+                                    <option value="todos">Todos até este mês</option>
+                                    <option value="futuros">Próximos meses (parcelas)</option>
                                     <option value="hoje">Hoje</option>
                                     <option value="7dias">Últimos 7 dias</option>
                                     <option value="mes">Este mês</option>
@@ -682,6 +698,7 @@
         </header>
         <div class="modal__body">
             <input type="hidden" id="editTransId">
+            <p class="cart-dica hidden" id="editTransParcelaAviso"></p>
             <div class="form-group">
                 <label>Descrição</label>
                 <input type="text" id="editTransDescription" placeholder="Ex: Supermercado Extra">
@@ -746,6 +763,7 @@
 <script src="gamificacao.js"></script>
 <script src="notifications.js"></script>
 <script src="tour.js"></script>
+<script src="parcelas.js"></script>
 <script src="carteiras.js"></script>
 <script src="viver-de-renda.js"></script>
 

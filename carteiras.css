@@ -300,3 +300,26 @@
   .guia__linhas { max-height: 38vh; }
 }
 @media (max-width: 900px) { .cart-detalhe { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ── Cartão de crédito e faturas (carteiras.js + parcelas.js) ── */
+.cart-card--credito { flex-basis: 208px; background: linear-gradient(150deg, rgba(100, 150, 255, 0.16), rgba(26, 26, 46, 0.75) 60%); }
+.cart-card__botoes { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: auto; padding-top: 6px; }
+.cart-total__cartao { margin: 2px 0 0; font-size: 12.5px; color: #fbbf24; }
+.parc-opcoes { display: flex; flex-direction: column; gap: 10px; }
+.parc-opcoes .btn { width: 100%; }
+.parc-titulo { margin: 16px 0 8px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.parc-fatura { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; }
+.parc-fatura summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 11px 14px; cursor: pointer; list-style: none; color: var(--text-primary);
+}
+.parc-fatura summary::-webkit-details-marker { display: none; }
+.parc-fatura summary strong::first-letter { text-transform: uppercase; }
+.parc-fatura summary strong { display: inline-block; }
+.parc-fatura small { display: block; font-size: 11.5px; font-weight: 400; color: var(--text-muted); }
+.parc-fatura__valor { font-weight: 800; text-align: right; white-space: nowrap; }
+.parc-fatura ul { list-style: none; margin: 0; padding: 4px 14px 10px; border-top: 1px solid var(--border); }
+.parc-fatura li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 13px; color: var(--text-mid); }
+.parc-fatura li span:last-child { white-space: nowrap; }
+.parc-fatura em { font-style: normal; font-size: 11px; padding: 1px 6px; margin-left: 4px; border-radius: 6px; background: rgba(100, 150, 255, 0.18); color: var(--accent); }
+@media (max-width: 768px) { .cart-card--credito { flex-basis: 196px; } }

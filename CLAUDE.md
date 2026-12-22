@@ -28,7 +28,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 
 ### Ordem dos scripts (importa)
 
-- **Cliente:** config, seguranca, ciclo, ui, campo-busca, som, push, ver-senha, auth, database, dashboard, transactions, goals, planning, client, app, smart-input, regras-aprendidas, importacao-extrato, categoria-personalizada, mensagens-cliente, gamificacao, notifications, tour, carteiras, viver-de-renda.
+- **Cliente:** config, seguranca, ciclo, ui, campo-busca, som, push, ver-senha, auth, database, dashboard, transactions, goals, planning, client, app, smart-input, regras-aprendidas, importacao-extrato, categoria-personalizada, mensagens-cliente, gamificacao, notifications, tour, parcelas, carteiras, viver-de-renda.
 - **Admin:** config, seguranca, admin, campo-busca, som, push, notificacoes-admin, contabilidade, categorias, privacidade, clientes, ciclo, gamificacao, dashboards, lancamentos-gestao, metas, planejamentos, razonete, smart-input, regras-aprendidas, importacao-extrato, lancamentos-admin, mensagens-admin, regras-admin.
 - `importacao-pdf.js` **não** tem tag: `importacao-extrato.js` o carrega sob demanda.
 - `lancamentos-admin.js` cria versões de `ClientModule`, `DatabaseModule` e `UIModule` para o painel do mentor. Não carregue os originais em `admin.html`.
@@ -40,6 +40,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 | `app.js` | Inicialização do cliente, formulários, histórico e filtros, Perfil |
 | `campo-busca.js` | `CampoBuscaModule`: campo de digitar para buscar, usado em conta e categoria |
 | `carteiras.js` / `.css` | Carteiras: carrossel, criar, editar, arquivar, excluir, transferir, campos digitáveis |
+| `parcelas.js` | `ParcelasModule`: compras parceladas, faturas do cartão, campo de parcelas do formulário |
 | `transactions.js`, `database.js` | Lista de lançamentos e acesso a dados |
 | `categoria-personalizada.js` | Criar categoria (modal e direto do campo) |
 | `smart-input.js`, `regras-aprendidas.js` | Sugestão automática de categoria pela descrição |
@@ -73,13 +74,23 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - Nome de carteira ativa é único por cliente.
 - Carrossel sem `scroll-snap`, com posição preservada ao redesenhar. Arrasto acima de 6px não vira clique.
 
+### Cartão de crédito e parcelas
+- Cartão é uma carteira `tipo = 'cartao_credito'`, com `dia_fechamento`, `dia_vencimento` e `limite` (opcional). O saldo é negativo: é quanto se deve, com as parcelas futuras. Nunca é a carteira principal e uma conta não vira cartão (nem o contrário).
+- Compra parcelada = um lançamento por parcela em `transacoes`, com o mesmo `parcelamento_id`, mais `parcela_num`, `parcela_total` e `data_compra`. A data da parcela é o **vencimento** da fatura. Os centavos que sobram vão nas primeiras parcelas.
+- A 1ª parcela é sugerida na fatura em que a compra cai (compra no dia do fechamento já vai para a próxima) e a pessoa pode trocar. Compra à vista no cartão conta como gasto no dia da compra.
+- **O gasto conta na compra, nunca no pagamento.** Pagar a fatura é transferência da conta para o cartão. Registrar ou importar o pagamento como gasto, tendo cartão cadastrado, pede confirmação.
+- A dívida do cartão fica fora de "Patrimônio total em mãos" e aparece à parte.
+- **Parcela futura não entra em total de hoje.** "Todos" vai até `CicloModule.fimDoPeriodoAtual()`, no cliente, no mentor e no risco (`calcular_risco_cliente`). Consulta nova sem data final precisa do mesmo corte.
+- Editar uma parcela: descrição, categoria e carteira mudam em todas; valor e data, só nela. Excluir pergunta: compra inteira, esta e as próximas, ou só esta. No painel do mentor, editar e excluir valem só para a parcela.
+- `calcularFaturas` usa o mesmo recorte da view `v_carteiras_saldo`: a soma do que falta pagar tem de bater com o saldo do cartão.
+
 ### Histórico
 - Filtros Período, Tipo e Carteira se combinam. O de Carteira só aparece com 2 ou mais e inclui as arquivadas.
 - Transferência aparece nas duas carteiras. Lançamento sem `carteira_id` só aparece em "Todas".
 
 ### Importação
 - `import_hash` evita importar o mesmo extrato duas vezes. Linhas iguais no mesmo arquivo recebem sufixo (`#2`, `#3`), para a segunda compra igual não sumir. **Não mude o hash da 1ª ocorrência**: ele precisa bater com o que já está no banco.
-- "⚠️ Parece já lançada": mesma data e valor de um lançamento manual. A linha vem desmarcada.
+- "⚠️ Parece já lançada": mesma data e valor de um lançamento manual, ou mesma parcela (`2/4`) e valor de uma compra parcelada. A linha vem desmarcada.
 - PDF: colunas reconhecidas pelo centro ou pela borda direita, com conferência de saldo quando o extrato permite. PDF escaneado (imagem) não é lido.
 
 ### Viver de renda
@@ -100,7 +111,9 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 
 ## 6. Pendências
 
-- **Compras parceladas:** `categorias.js` já considera a tabela `compras_parceladas`, mas ela **não existe no banco** e falta o código que cria parcelas.
+- **`compras_parceladas`:** `categorias.js` ainda consulta essa tabela, que não existe no banco (o erro é ignorado). As parcelas ficam em `transacoes`; remover a consulta quando o Gama confirmar que não há outra versão.
+- **Banco do cartão:** o SQL que cria cartão e parcelas (`cartao-de-credito/01-aplicar.sql`, nos arquivos do projeto) precisa ser aplicado antes de publicar. Sem ele, o app funciona como antes e avisa ao tentar criar um cartão.
+- **Pagamento de fatura vindo do extrato:** entra como transferência só na conta; não abate a fatura do cartão. Usar "Pagar fatura".
 - **`carteiras-admin.js`:** citado em resumo antigo, nunca chegou ao repositório.
 - **Contrapartida de investimento na importação (RDB):** `carteiraDeDestino` e `irmaInvestimento` existem em `carteiras.js`, mas ninguém chama.
 - **Banco, a conferir:** dois gatilhos em `categorias` (`on_nova_categoria`, `zz_mf_nova_categoria`) parecem avisar o mentor em dobro; `trg_fn_definir_carteira` e `trg_fn_transferencia_espelho` são executáveis por `anon`; proteção contra senha vazada desligada; um grupo de categorias duplicadas.

@@ -504,11 +504,15 @@ async function processarArquivoImportacao() {
         for (const linha of linhasValidas) {
             const duplicada = hashesJaImportadosCache.has(linha.importHash);
 
-            // Já existe um lançamento MANUAL com a mesma data, valor e tipo?
+            // Já existe um lançamento MANUAL com a mesma data, valor e tipo
+            // (ou, se a descrição traz "2/4", essa mesma parcela já lançada)?
             // Cada manual "cobre" no máximo uma linha do extrato.
             let possivelDuplicataManual = false;
             if (!duplicada) {
-                const chaveManual = chaveComparacaoManual(linha.data, linha.valorAbs, linha.tipo);
+                const parcela = linha.tipo === 'despesa' ? parcelaNaDescricao(linha.descricao) : '';
+                const chaves = [chaveComparacaoManual(linha.data, linha.valorAbs, linha.tipo)];
+                if (parcela) chaves.unshift(chaveComparacaoParcela(parcela, linha.valorAbs));
+                const chaveManual = chaves.find(k => manuaisParaComparar.get(k) > 0);
                 const restantes = manuaisParaComparar.get(chaveManual) || 0;
                 if (restantes > 0) {
                     manuaisParaComparar.set(chaveManual, restantes - 1);
@@ -606,10 +610,39 @@ async function buscarLancamentosManuaisParaComparar(clienteId, linhas) {
             const k = chaveComparacaoManual(t.data_competencia, t.valor, t.tipo);
             mapa.set(k, (mapa.get(k) || 0) + 1);
         });
+        await incluirParcelasNaComparacao(mapa, clienteId, linhas);
     } catch (err) {
         console.warn('⚠️ Não foi possível comparar com lançamentos manuais — prosseguindo sem esse aviso:', err.message);
     }
     return mapa;
+}
+
+/** "Loja X - Parcela 2/4", "LOJA X 02/04" → '2/4' ('' se a descrição não traz parcela). */
+function parcelaNaDescricao(descricao) {
+    const m = String(descricao || '').match(/(?:parc(?:ela)?\.?\s*)(\d{1,2})\s*(?:\/|de)\s*(\d{1,2})\b|\s(\d{1,2})\/(\d{1,2})\s*$/i);
+    if (!m) return '';
+    const num = Number(m[1] || m[3]), total = Number(m[2] || m[4]);
+    return total >= 2 && num >= 1 && num <= total ? `${num}/${total}` : '';
+}
+
+const chaveComparacaoParcela = (parcela, valor) => `parcela ${parcela}|${Math.abs(parseFloat(valor) || 0).toFixed(2)}`;
+
+/**
+ * A fatura do banco traz a parcela com outra data (a da compra), então ela é
+ * reconhecida pelo número da parcela e pelo valor, não pela data.
+ */
+async function incluirParcelasNaComparacao(mapa, clienteId, linhas) {
+    if (!linhas.some(l => parcelaNaDescricao(l.descricao))) return;
+    const { data, error } = await supabaseClient
+        .from('transacoes')
+        .select('parcela_num, parcela_total, valor')
+        .eq('client_id', clienteId)
+        .not('parcelamento_id', 'is', null);
+    if (error) throw error;
+    (data || []).forEach(t => {
+        const k = chaveComparacaoParcela(`${t.parcela_num}/${t.parcela_total}`, t.valor);
+        mapa.set(k, (mapa.get(k) || 0) + 1);
+    });
 }
 
 async function buscarHashesJaImportados(clienteId, hashes) {
@@ -1201,6 +1234,12 @@ async function confirmarImportacao() {
                 `Corrija o tipo ou troque a categoria.`);
             return;
         }
+    }
+
+    // Só no app do cliente: o painel do mentor não carrega as carteiras
+    if (typeof ParcelasModule !== 'undefined') {
+        const nomes = linhasParaSalvar.map(l => categoriasCacheImportacao.find(c => c.id === l.categoriaId)?.nome);
+        if (!ParcelasModule.confirmarGastoComFatura(nomes, document.getElementById('importCarteira')?.value)) return;
     }
 
     const btn = document.getElementById('btnConfirmarImportacao');

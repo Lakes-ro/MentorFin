@@ -139,7 +139,8 @@ async function calcularRiscosPorCliente(clienteIds) {
   const { data, error } = await supabaseClient
     .from('transacoes')
     .select('valor, tipo, client_id, categorias(grupo)')
-    .in('client_id', clienteIds);
+    .in('client_id', clienteIds)
+    .lte('data_competencia', CicloModule.fimDoPeriodoAtual()); // sem parcelas futuras
 
   if (error) {
     console.error('❌ calcularRiscosPorCliente:', error.message);
@@ -247,7 +248,7 @@ async function carregarDadosDashboard(clienteId, nome) {
   const [{ data: transacoes, error }, { data: metas }, { data: semanasMarcadas }, { data: estadoGami }] = await Promise.all([
     supabaseClient
       .from('transacoes')
-      .select('id, client_id, categoria_id, valor, tipo, descricao, data_competencia, created_at, meta_id, origem, categorias(nome, grupo)')
+      .select('*, categorias(nome, grupo)') // '*' traz também os campos de parcela
       .eq('client_id', clienteId)
       .order('data_competencia', { ascending: false }),
     supabaseClient
@@ -346,7 +347,11 @@ function calcularIntervaloPeriodoDashboard(periodo) {
 }
 
 function filtrarTransacoesPorPeriodoDashboard(transacoes, intervalo) {
-  if (!intervalo.inicio && !intervalo.fim) return transacoes;
+  if (!intervalo.inicio && !intervalo.fim) {
+    // "Todos" = até o período atual: parcela de mês futuro ainda não é gasto.
+    const limite = CicloModule.fimDoPeriodoAtual(dashboardContextoAtual.ciclo);
+    return transacoes.filter(t => (t.data_competencia || '').slice(0, 10) <= limite);
+  }
   return transacoes.filter(t => {
     const d = (t.data_competencia || '').slice(0, 10);
     if (!d) return false;

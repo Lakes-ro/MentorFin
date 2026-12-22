@@ -388,6 +388,7 @@ async function carregarUltimosLancamentosDoCliente(clienteId) {
         .from('transacoes')
         .select('id, valor, tipo, descricao, data_competencia, created_at, categorias(nome)')
         .eq('client_id', clienteId)
+        .lte('data_competencia', CicloModule.fimDoPeriodoAtual()) // sem parcelas futuras
         .order('data_competencia', { ascending: false })
         .order('created_at', { ascending: false })
         .limit(8);
