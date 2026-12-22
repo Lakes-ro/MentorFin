@@ -589,9 +589,13 @@ function preencherAnaliseCliente() {
     const taxa = ((m.saldoDisponivel + m.aportesInvestimento) / renda) * 100;
     el.textContent = `${taxa.toFixed(0)}%`;
     el.classList.add(taxa >= 20 ? 'bi-value--bom' : taxa >= 0 ? 'bi-value--atencao' : 'bi-value--ruim');
+    const pctInvestido = (m.aportesInvestimento / renda) * 100;
+    const composicao = m.aportesInvestimento > 0 && m.saldoDisponivel >= 0
+        ? ` · ${pctInvestido.toFixed(0)}% investido + ${(taxa - pctInvestido).toFixed(0)}% que sobrou`
+        : '';
     UIModule.setText('biSavingsRateDetail',
-        taxa >= 20 ? 'ótimo — você guardou 20% ou mais do que recebeu'
-        : taxa >= 0 ? `do que você recebeu · o recomendado é guardar 20%`
+        taxa >= 20 ? `ótimo — você guardou 20% ou mais do que recebeu${composicao}`
+        : taxa >= 0 ? `do que você recebeu · o recomendado é guardar 20%${composicao}`
         : 'você gastou mais do que recebeu');
 }
 
@@ -961,9 +965,9 @@ async function abrirModalEditarTransacao(transactionId) {
 
     await popularCategoriaEdicao(transacao.categoria_id);
 
-    const seletorMeta = document.getElementById('editTransMeta');
-    if (seletorMeta) seletorMeta.value = transacao.meta_id || '';
-    await atualizarSeletorDeMeta('editTransCategory', 'editTransMetaWrapper', 'editTransMeta');
+    // A meta vai por parâmetro: as opções do seletor ainda não existem neste
+    // ponto, e definir `.value` antes delas deixaria o campo vazio.
+    await atualizarSeletorDeMeta('editTransCategory', 'editTransMetaWrapper', 'editTransMeta', transacao.meta_id || '');
 
     if (typeof CarteirasModule !== 'undefined') {
         CarteirasModule.preencherSelect('editTransCarteira', 'editTransCarteiraWrapper', transacao.carteira_id);
@@ -1168,7 +1172,11 @@ async function handleAddTransaction(event) {
 // VÍNCULO OPCIONAL: TRANSAÇÃO → META/CAIXINHA
 // ================================================
 
-async function atualizarSeletorDeMeta(idCategoriaHidden, idWrapper, idSelect) {
+/**
+ * @param {string} [metaInicial] - meta já ligada ao lançamento (tela de edição).
+ *        Sem ela, mantém a que estiver escolhida no seletor.
+ */
+async function atualizarSeletorDeMeta(idCategoriaHidden, idWrapper, idSelect, metaInicial) {
     const wrapper        = document.getElementById(idWrapper);
     const select          = document.getElementById(idSelect);
     const categoriaAtual  = document.getElementById(idCategoriaHidden)?.value;
@@ -1202,7 +1210,7 @@ async function atualizarSeletorDeMeta(idCategoriaHidden, idWrapper, idSelect) {
             return;
         }
 
-        const valorSelecionadoAntes = select.value;
+        const valorSelecionadoAntes = metaInicial !== undefined ? metaInicial : select.value;
 
         select.innerHTML = '<option value="">Nenhuma meta</option>' +
             metas.map(m => `<option value="${m.id}">${escaparHtml(m.nome)}</option>`).join('');
@@ -1215,6 +1223,11 @@ async function atualizarSeletorDeMeta(idCategoriaHidden, idWrapper, idSelect) {
     } catch (err) {
         console.error('❌ atualizarSeletorDeMeta:', err.message);
         wrapper.classList.add('hidden');
+        // Falha de rede não pode desligar a meta ao salvar a edição.
+        if (metaInicial !== undefined) {
+            select.innerHTML = '<option value="">Nenhuma meta</option>';
+            if (metaInicial) select.add(new Option('Meta atual', metaInicial, true, true));
+        }
     }
 }
 

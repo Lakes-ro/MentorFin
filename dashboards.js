@@ -169,12 +169,14 @@ function classificarRisco(transacoes) {
     return { classe: 'cinza', emoji: '⚪', label: 'Sem dados' };
   }
 
+  // Aporte não é gasto: investir não pode piorar o risco. A mesma conta
+  // existe no banco (calcular_risco_cliente), que dispara os avisos.
   let totalReceita = 0, totalDespesa = 0;
 
   semTransferencias.forEach(t => {
     const valor = Math.abs(parseFloat(t.valor) || 0);
     if (t.tipo === 'receita') totalReceita += valor;
-    else                      totalDespesa += valor;
+    else if (t.categorias?.grupo !== 'investimento') totalDespesa += valor;
   });
 
   const saldo        = totalReceita - totalDespesa;
@@ -465,6 +467,14 @@ function grupoDashDaTransacao(t) {
   return (g === 'essencial' || g === 'investimento' || g === 'divida') ? g : 'estilo';
 }
 
+/** "Investiu X e sobrou Y" — composição do que o cliente guardou. */
+function textoGuardadoDash(aportes, saldo) {
+  if (aportes <= 0) return `Sobrou ${formatCurrency(saldo)}`;
+  return saldo >= 0
+    ? `Investiu ${formatCurrency(aportes)} e sobrou ${formatCurrency(saldo)}`
+    : `Investiu ${formatCurrency(aportes)}, sendo ${formatCurrency(-saldo)} além do que sobrou no período`;
+}
+
 function calcularEExibir(transacoes) {
   // Transferências internas (grupo 'transferencia') não são receita
   // nem despesa de verdade — dinheiro só mudou de lugar. Filtradas
@@ -475,7 +485,6 @@ function calcularEExibir(transacoes) {
   const despesas = semTransferencias.filter(t => t.tipo === 'despesa');
 
   const totalReceita = receitas.reduce((s, t) => s + Math.abs(t.valor), 0);
-  const totalDespesa = despesas.reduce((s, t) => s + Math.abs(t.valor), 0);
 
   const custoSobrevivencia = despesas
     .filter(t => t.categorias?.grupo === 'essencial')
@@ -492,11 +501,14 @@ function calcularEExibir(transacoes) {
     .filter(t => t.categorias?.grupo === 'divida')
     .reduce((s, t) => s + Math.abs(t.valor), 0);
 
-  const estiloDeVida = Math.max(0, totalDespesa - custoSobrevivencia - aportesInvestimento - custoDivida);
-  const saldo        = totalReceita - totalDespesa;
+  // Aporte sai da conta, mas é dinheiro guardado: não entra na despesa.
+  const totalDespesa = despesas.reduce((s, t) => s + Math.abs(t.valor), 0) - aportesInvestimento;
+  const estiloDeVida = Math.max(0, totalDespesa - custoSobrevivencia - custoDivida);
+  const guardado     = totalReceita - totalDespesa;        // investido + o que sobrou
+  const saldo        = guardado - aportesInvestimento;     // o que sobrou em conta
   // Taxa de poupança REAL — negativa quando o cliente gasta mais do que
-  // ganha (antes era cortada em 0%, escondendo justamente o pior caso).
-  const taxaPoupanca  = totalReceita > 0 ? (saldo / totalReceita) * 100 : 0;
+  // ganha. Mesma conta do "Quanto você guardou" do cliente (app.js).
+  const taxaPoupanca  = totalReceita > 0 ? (guardado / totalReceita) * 100 : 0;
 
   document.getElementById('kpi-sobrevivencia').textContent  = formatCurrency(custoSobrevivencia);
   document.getElementById('kpi-estilo').textContent         = formatCurrency(estiloDeVida);
@@ -519,11 +531,12 @@ function calcularEExibir(transacoes) {
   if (subPoup) {
     subPoup.textContent = totalReceita <= 0
       ? 'Sem receitas no período'
-      : saldo < 0 ? `Gastou ${formatCurrency(-saldo)} a mais do que recebeu` : `Sobrou ${formatCurrency(saldo)} · ideal 20%+`;
-    subPoup.className = 'kpi-sub ' + (totalReceita <= 0 ? '' : saldo < 0 ? 'kpi-sub--ruim' : taxaPoupanca >= 20 ? 'kpi-sub--bom' : 'kpi-sub--atencao');
+      : guardado < 0 ? `Gastou ${formatCurrency(-guardado)} a mais do que recebeu`
+      : `${textoGuardadoDash(aportesInvestimento, saldo)} · ideal 20%+`;
+    subPoup.className = 'kpi-sub ' + (totalReceita <= 0 ? '' : guardado < 0 ? 'kpi-sub--ruim' : taxaPoupanca >= 20 ? 'kpi-sub--bom' : 'kpi-sub--atencao');
   }
 
-  render503020({ totalReceita, custoSobrevivencia, estiloDeVida, aportesInvestimento, custoDivida, saldo });
+  render503020({ totalReceita, custoSobrevivencia, estiloDeVida, custoDivida, guardado });
 
   // Base dos gráficos interativos: cada despesa já com o grupo da rosca
   const despesasComGrupo = despesas.map(t => ({
@@ -555,7 +568,7 @@ function calcularEExibir(transacoes) {
   renderInsightsDashboard({
     totalReceita, totalDespesa, custoSobrevivencia, estiloDeVida,
     aportesInvestimento, custoDivida, saldo,
-    taxaPoupanca: totalReceita > 0 ? (saldo / totalReceita) * 100 : 0,
+    taxaPoupanca,
     totalTransacoes: semTransferencias.length
   });
 }
@@ -668,7 +681,8 @@ function renderBarChart() {
   if (chartBar) { chartBar.destroy(); chartBar = null; }
 
   const foco = grupoEmFocoDash();
-  const universo = foco ? baseGraficosDash.despesas.filter(d => d.grupo === foco) : baseGraficosDash.despesas;
+  // Sem filtro, só gastos: aporte aparece ao escolher "Investimentos".
+  const universo = baseGraficosDash.despesas.filter(d => foco ? d.grupo === foco : d.grupo !== 'investimento');
 
   // Soma por categoria (lembrando o grupo de cada uma para a cor)
   const mapa = {};
@@ -736,8 +750,8 @@ function renderAnalise() {
   if (!foco) {
     const custoSobrevivencia = b.porGrupo.essencial, estiloDeVida = b.porGrupo.estilo;
     const aportesInvestimento = b.porGrupo.investimento, custoDivida = b.porGrupo.divida;
-    const saldo        = b.totalReceita - b.totalDespesa;
-    const taxaEconomia = b.totalReceita > 0 ? ((saldo / b.totalReceita) * 100).toFixed(1) : 0;
+    const saldo        = b.saldo;
+    const taxaEconomia = b.totalReceita > 0 ? (((b.totalReceita - b.totalDespesa) / b.totalReceita) * 100).toFixed(1) : 0;
     if (titulo) titulo.textContent = '📊 ANÁLISE DETALHADA';
     items = [
       { label: 'Renda Total',       value: formatCurrency(b.totalReceita),      color: '#00f5a0' },
@@ -762,7 +776,9 @@ function renderAnalise() {
     if (titulo) titulo.textContent = `📊 ANÁLISE DETALHADA — ${nomeSel.toUpperCase()}`;
     items = [
       { label: `Total em ${nomeSel}`,  value: formatCurrency(total),                       color: cor },
-      { label: '% das despesas',       value: `${pctDesp.toFixed(1)}%`,                    color: '#7b96ff' },
+      ...(foco === 'investimento' ? [] : [
+        { label: '% das despesas',     value: `${pctDesp.toFixed(1)}%`,                    color: '#7b96ff' }
+      ]),
       { label: '% da renda',           value: pctRenda === null ? '—' : `${pctRenda.toFixed(1)}%`, color: '#7b96ff' },
       { label: 'Lançamentos',          value: lista.length,                                color: '#6b9e84' },
       { label: 'Média por lançamento', value: formatCurrency(lista.length ? total / lista.length : 0), color: '#9fb8ab' },
@@ -825,7 +841,8 @@ function renderDetalheSelecaoDash() {
   const lista = b.despesas.filter(d => cat ? d.categoria === cat : d.grupo === foco);
   const total = lista.reduce((s, d) => s + d.valor, 0);
   const pctRenda = b.totalReceita > 0 ? ` · ${((total / b.totalReceita) * 100).toFixed(0)}% da renda` : '';
-  const pctDesp  = b.totalDespesa > 0 ? `${((total / b.totalDespesa) * 100).toFixed(0)}% das despesas` : '';
+  const pctDesp  = foco === 'investimento' ? 'dinheiro guardado'
+    : b.totalDespesa > 0 ? `${((total / b.totalDespesa) * 100).toFixed(0)}% das despesas` : '';
   const cor = CORES_GRUPOS[foco];
   const fmtData = (iso) => iso ? iso.split('-').reverse().slice(0, 2).join('/') : '—';
 
@@ -937,7 +954,7 @@ function render503020(m) {
   }
 
   const r = m.totalReceita;
-  const guardado = m.aportesInvestimento + Math.max(0, m.saldo);
+  const guardado = Math.max(0, m.guardado);
   const linhas = [
     { nome: 'Essenciais',             valor: m.custoSobrevivencia, ref: 50, tipo: 'max', cor: CORES_GRUPOS.essencial,    dica: 'moradia, contas, mercado, saúde, transporte' },
     { nome: 'Estilo de vida',         valor: m.estiloDeVida,       ref: 30, tipo: 'max', cor: CORES_GRUPOS.estilo,       dica: 'lazer, delivery, compras, assinaturas' },
@@ -1048,11 +1065,11 @@ function renderEvolucaoAdmin(transacoes, ciclo) {
     if (custom) {
       const c = CicloModule.cicloPorOffset(ciclo, hoje, -i);
       meses.push({ chave: c.inicio, inicio: c.inicio, fim: c.fim,
-                   rotulo: CicloModule.formatarBR(c.inicioDate), rec: 0, desp: 0 });
+                   rotulo: CicloModule.formatarBR(c.inicioDate), rec: 0, desp: 0, inv: 0 });
     } else {
       const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
       meses.push({ chave: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
-                   rotulo: d.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''), rec: 0, desp: 0 });
+                   rotulo: d.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''), rec: 0, desp: 0, inv: 0 });
     }
   }
   const porChave = Object.fromEntries(meses.map(m => [m.chave, m]));
@@ -1064,7 +1081,9 @@ function renderEvolucaoAdmin(transacoes, ciclo) {
     const m = localizarPeriodo(t.data_competencia.slice(0, 10));
     if (!m) return;
     const v = Math.abs(parseFloat(t.valor) || 0);
-    if (t.tipo === 'receita') m.rec += v; else m.desp += v;
+    if (t.tipo === 'receita') m.rec += v;
+    else if (t.categorias?.grupo === 'investimento') m.inv += v; // guardado, não gasto
+    else m.desp += v;
   });
 
   chartEvolucao = new Chart(ctx, {
@@ -1083,7 +1102,7 @@ function renderEvolucaoAdmin(transacoes, ciclo) {
         legend: { position: 'top', align: 'end', labels: { color: '#9fb8ab', font: { size: 11 }, usePointStyle: true, boxWidth: 8 } },
         tooltip: { callbacks: {
           label: c => ` ${c.dataset.label}: ${formatCurrency(c.parsed.y)}`,
-          footer: items => { const m = meses[items[0].dataIndex]; return `Saldo: ${formatCurrency(m.rec - m.desp)}`; }
+          footer: items => { const m = meses[items[0].dataIndex]; return `Guardou: ${formatCurrency(m.rec - m.desp)}${m.inv > 0 ? ` (investiu ${formatCurrency(m.inv)})` : ''}`; }
         } }
       },
       scales: {
@@ -1118,9 +1137,10 @@ function gerarInsightsDashboard(m) {
     return { resumo: 'Sem lançamentos neste período.', itens };
   }
 
-  // Saldo / taxa de poupança
-  if (m.saldo < 0) {
-    itens.push({ tipo: 'alerta', texto: `O cliente está gastando mais do que ganha neste período (saldo de ${formatCurrency(m.saldo)}). É prioridade entender a causa antes de qualquer outra recomendação.` });
+  // Saldo / taxa de poupança. Aporte não é gasto (m.totalDespesa já vem sem ele).
+  const guardado = m.totalReceita - m.totalDespesa;
+  if (guardado < 0) {
+    itens.push({ tipo: 'alerta', texto: `O cliente está gastando mais do que ganha neste período (faltaram ${formatCurrency(-guardado)}). É prioridade entender a causa antes de qualquer outra recomendação.` });
   } else if (m.taxaPoupanca < 10) {
     itens.push({ tipo: 'atencao', texto: `A taxa de poupança está baixa (${m.taxaPoupanca.toFixed(1)}%). O ideal é conseguir guardar pelo menos 10% a 20% da renda.` });
   } else if (m.taxaPoupanca >= 20) {
@@ -1162,9 +1182,10 @@ function gerarInsightsDashboard(m) {
     itens.push({ tipo: 'info', texto: `Poucas transações registradas neste histórico (${m.totalTransacoes}). A análise fica mais precisa conforme o cliente for lançando mais dados.` });
   }
 
-  const resumo = m.saldo >= 0
-    ? `Neste período, o cliente recebeu ${formatCurrency(m.totalReceita)} e gastou ${formatCurrency(m.totalDespesa)}, ficando com um saldo positivo de ${formatCurrency(m.saldo)} (taxa de poupança de ${m.taxaPoupanca.toFixed(1)}%).`
-    : `Neste período, o cliente recebeu ${formatCurrency(m.totalReceita)} e gastou ${formatCurrency(m.totalDespesa)}, resultando em um saldo negativo de ${formatCurrency(Math.abs(m.saldo))}.`;
+  const investiu = m.aportesInvestimento > 0 ? ` Investiu ${formatCurrency(m.aportesInvestimento)}.` : '';
+  const resumo = (guardado >= 0
+    ? `Neste período, o cliente recebeu ${formatCurrency(m.totalReceita)} e gastou ${formatCurrency(m.totalDespesa)}, guardando ${formatCurrency(guardado)} (taxa de poupança de ${m.taxaPoupanca.toFixed(1)}%).`
+    : `Neste período, o cliente recebeu ${formatCurrency(m.totalReceita)} e gastou ${formatCurrency(m.totalDespesa)}, faltando ${formatCurrency(-guardado)}.`) + investiu;
 
   return { resumo, itens };
 }

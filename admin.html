@@ -198,6 +198,7 @@
     .lanc-gestao__valor { font-weight: 700; text-align: right; }
     .lanc-gestao__valor--receita { color: #34d399; }
     .lanc-gestao__valor--despesa { color: #f87171; }
+    .lanc-gestao__valor--aporte { color: #7b96ff; }
     .lanc-gestao__acoes { display: flex; gap: 4px; justify-content: flex-end; }
     .lanc-gestao__btn {
       width: 28px; height: 28px; border-radius: 7px; cursor: pointer; font-size: 0.8rem; line-height: 1;
@@ -501,6 +502,7 @@
             <option value="">Todos</option>
             <option value="receita">Receita</option>
             <option value="despesa">Despesa</option>
+            <option value="investimento">Investimento</option>
           </select>
         </div>
       </div>
@@ -889,7 +891,7 @@
 
           <div class="charts-row">
             <div class="chart-card">
-              <h4>🍩 Para onde foram as despesas</h4>
+              <h4>🍩 Para onde foi o dinheiro</h4>
               <div class="chart-container"><canvas id="chart-donut"></canvas></div>
             </div>
             <div class="chart-card">
@@ -970,6 +972,7 @@
               <option value="">Entradas e saídas</option>
               <option value="receita">Só receitas</option>
               <option value="despesa">Só despesas</option>
+              <option value="investimento">Só investimentos</option>
             </select>
             <button type="button" class="btn-primary-sm" id="lanc-gestao-novo">➕ Novo lançamento</button>
           </div>

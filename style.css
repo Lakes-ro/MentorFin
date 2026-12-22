@@ -1163,6 +1163,7 @@ input::placeholder {
 
 .transaction-item.receita { border-left-color: var(--green); }
 .transaction-item.despesa { border-left-color: var(--red); }
+.transaction-item.aporte { border-left-color: var(--accent); }
 
 .transaction-info {
   display: flex;
@@ -1193,6 +1194,7 @@ input::placeholder {
 
 .transaction-value.receita { color: var(--green); }
 .transaction-value.despesa { color: var(--red); }
+.transaction-value.aporte { color: var(--accent); }
 
 .transaction-actions {
   display: flex;

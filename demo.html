@@ -489,11 +489,12 @@ function navegarParaSecaoCliente(id) { mostrarSecao(id); }
             const v = t.valor, g = t.categorias.grupo;
             if (g === 'transferencia') return;
             if (t.tipo === 'receita') { m.rec += v; return; }
+            if (g === 'investimento') { m.inv += v; return; } // guardado, não gasto
             m.desp += v;
-            if (g === 'essencial') m.ess += v; else if (g === 'investimento') m.inv += v;
+            if (g === 'essencial') m.ess += v;
             else if (g === 'divida') m.div += v; else m.estilo += v;
         });
-        m.saldo = m.rec - m.desp;
+        m.saldo = m.rec - m.desp - m.inv;
         return m;
     }
     const ICONES = { 'Mercado': '🛒', 'Aluguel': '🏠', 'Energia': '💡', 'Internet': '📶', 'Transporte': '🚗', 'Farmácia': '💊',
@@ -507,7 +508,7 @@ function navegarParaSecaoCliente(id) { mostrarSecao(id); }
         UIModule.setText('totalReceitas', R(m.rec));
         UIModule.setText('totalDespesas', R(m.desp));
         UIModule.setText('saldo', R(m.saldo));
-        UIModule.setText('saldoAlocadoDetalhe', m.inv > 0 ? `já descontado ${R(m.inv)} em Metas/Investimentos` : '');
+        UIModule.setText('saldoAlocadoDetalhe', m.inv > 0 ? `já descontado ${R(m.inv)} que você guardou ou investiu` : '');
         UIModule.setText('biSurvivalCost', R(m.ess));
         UIModule.setText('biLifestyleCost', R(m.estilo));
         UIModule.setText('biInvestments', R(m.inv));
@@ -531,7 +532,7 @@ function navegarParaSecaoCliente(id) { mostrarSecao(id); }
         }
         // Maiores gastos
         const porCat = {};
-        lista.filter(t => t.tipo === 'despesa').forEach(t => { porCat[t.categorias.nome] = (porCat[t.categorias.nome] || 0) + t.valor; });
+        lista.filter(t => t.tipo === 'despesa' && t.categorias.grupo !== 'investimento').forEach(t => { porCat[t.categorias.nome] = (porCat[t.categorias.nome] || 0) + t.valor; });
         const top = Object.entries(porCat).sort((a, b) => b[1] - a[1]).slice(0, 5);
         document.getElementById('dashTopGastosGrid').innerHTML = top.length ? top.map(([nome, v]) => `
             <div class="gasto-icon-card">
@@ -549,18 +550,18 @@ function navegarParaSecaoCliente(id) { mostrarSecao(id); }
     let filtroLista = 'todos';
     function renderTransacoes() {
         const lista = transacoes.slice()
-            .filter(t => filtroLista === 'todos' || t.tipo === filtroLista)
+            .filter(t => filtroLista === 'todos' || (t.tipo === filtroLista && t.categorias.grupo !== 'investimento'))
             .sort((a, b) => b.data_competencia.localeCompare(a.data_competencia) || b.created_at.localeCompare(a.created_at))
             .slice(0, 30);
         document.getElementById('demoListaTransacoes').innerHTML = lista.map(t => `
-            <div class="transaction-item ${t.tipo}">
+            <div class="transaction-item ${t.categorias.grupo === 'investimento' ? 'aporte' : t.tipo}">
                 <div class="transaction-info">
                     <div class="transaction-description">${escaparHtml(t.categorias.nome)}${t.descricao ? ' · ' + escaparHtml(t.descricao) : ''}</div>
                     <div class="transaction-category">${GRUPO_LABEL[t.categorias.grupo] || ''}${t.origem === 'importacao' ? ' · 📥 importado' : ''}</div>
                     <div class="transaction-date">${new Date(t.data_competencia + 'T00:00:00').toLocaleDateString('pt-BR')}</div>
                 </div>
                 <div class="transaction-value-actions">
-                    <div class="transaction-value ${t.tipo}">${t.tipo === 'receita' ? '+' : '−'} ${R(t.valor)}</div>
+                    <div class="transaction-value ${t.categorias.grupo === 'investimento' ? 'aporte' : t.tipo}">${t.tipo === 'receita' ? '+' : '−'} ${R(t.valor)}</div>
                 </div>
             </div>`).join('');
     }
