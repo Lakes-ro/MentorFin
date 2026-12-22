@@ -456,6 +456,7 @@ function setSmartDate(forcar = false) {
     }
 
     TransactionFormState.data = campoData.value;
+    if (typeof atualizarCampoDeData === 'function') atualizarCampoDeData();
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -533,22 +534,13 @@ async function preencherFormularioComClassificacao(resultado) {
         TransactionFormState.categoriaId   = match.id;
         TransactionFormState.categoriaNome = match.nome;
 
-        if (resultado.palavraChave) {
-            if (resultado.confiancaAlta === false) {
-                UIModule.showMessage(`🔎 Sugestão por semelhança: ${match.nome} — confira antes de salvar`, 'info', 4500);
-            } else {
-                UIModule.showMessage(`🔑 Categoria reconhecida por sinônimo: ${match.nome}`, 'success', 2500);
-            }
-        } else if (resultado.local) {
-            UIModule.showMessage(`🤖 Categoria sugerida: ${match.nome}`, 'success', 2500);
-        } else if (resultado.fallback) {
+        // A linha de dica já diz o que foi sugerido. O aviso flutuante fica só para o caso incerto.
+        if (resultado.fallback) {
             UIModule.showMessage(
                 'Não consegui identificar a categoria com certeza. Confira antes de salvar.',
                 'info',
                 4000
             );
-        } else {
-            UIModule.showMessage(`🤖 Categoria sugerida: ${match.nome}`, 'success', 2500);
         }
 
         if (typeof atualizarSeletorDeMeta === 'function') {
@@ -561,8 +553,6 @@ async function preencherFormularioComClassificacao(resultado) {
         TransactionFormState.tipo          = null;
         TransactionFormState.categoriaId   = null;
         TransactionFormState.categoriaNome = null;
-
-        UIModule.showError('Não consegui sugerir uma categoria para essa descrição. Selecione manualmente.');
     }
 }
 

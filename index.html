@@ -314,47 +314,33 @@
                 <div class="card">
                     <div class="trans-topo">
                         <h3>➕ Registrar Transação</h3>
-                        <button type="button" class="gami-link" onclick="GuiaLancamentoModule.abrir()">❓ Como preencher</button>
+                        <button type="button" class="gami-link" onclick="GuiaLancamentoModule.abrir()">❓ Ajuda</button>
                     </div>
+                    <!-- Só o básico fica à vista. O resto aparece quando faz sentido:
+                         parcelas (cartão), destino e meta (guardar dinheiro), data (outro dia). -->
                     <form onsubmit="handleAddTransaction(event)">
-                        <div class="form-group">
-                            <label for="transDescription">Descrição (o que foi ou onde foi)</label>
-                            <input type="text" id="transDescription" placeholder="Ex: Supermercado Extra, Uber pro trabalho, Salário..." required>
-                        </div>
-                        <div class="form-group">
-                            <label for="transCategoryBusca">Categoria</label>
-                            <div class="cat-combo">
-                                <input type="text" class="cat-combo__input" id="transCategoryBusca" placeholder="Carregando categorias..." disabled>
-                                <input type="hidden" id="transCategory">
-                            </div>
-                            <p class="cat-combo__dica" id="transCategoryDica" aria-live="polite"></p>
-                            <button type="button" class="btn-link-nova-categoria" onclick="abrirModalNovaCategoria()">+ Criar categoria personalizada</button>
-                        </div>
-                        <div class="form-group hidden" id="transMetaWrapper">
-                            <label>🐷 Esse dinheiro vai para qual meta? (opcional)</label>
-                            <select id="transMeta">
-                                <option value="">Nenhuma meta</option>
-                            </select>
-                        </div>
-                        <div class="form-group hidden" id="transCarteiraWrapper">
-                            <label for="transCarteira">🏦 Em qual carteira?</label>
-                            <select id="transCarteira"></select>
-                            <button type="button" class="btn-link-nova-categoria hidden" id="transCadastrarCartao" onclick="CarteirasModule.abrirNovoCartao('', 'transCarteira')">💳 Comprou no cartão? Cadastre para poder parcelar</button>
-                        </div>
-                        <!-- Só aparece com categoria de guardar dinheiro (aportes.js) -->
-                        <div class="form-group hidden" id="transDestinoWrapper">
-                            <label for="transDestino">📈 Para onde foi o dinheiro?</label>
-                            <select id="transDestino"></select>
-                            <p class="cart-dica cart-dica--curta">Uma caixinha do mesmo banco ou uma conta em outro. O dinheiro só muda de lugar: seu patrimônio continua igual.</p>
-                        </div>
                         <div class="form-row">
+                            <div class="form-group">
+                                <label for="transDescription">Descrição</label>
+                                <input type="text" id="transDescription" placeholder="Ex: Supermercado Extra, Salário" required>
+                            </div>
                             <div class="form-group">
                                 <label for="transValue" id="transValueLabel">Valor (R$)</label>
                                 <input type="number" inputmode="decimal" id="transValue" placeholder="0,00" step="0.01" min="0.01" required>
                             </div>
+                        </div>
+                        <div class="form-row">
                             <div class="form-group">
-                                <label>Data</label>
-                                <input type="date" id="transDate" required>
+                                <label for="transCategoryBusca">Categoria</label>
+                                <div class="cat-combo">
+                                    <input type="text" class="cat-combo__input" id="transCategoryBusca" placeholder="Carregando categorias..." disabled>
+                                    <input type="hidden" id="transCategory">
+                                </div>
+                                <p class="cat-combo__dica" id="transCategoryDica" aria-live="polite"></p>
+                            </div>
+                            <div class="form-group hidden" id="transCarteiraWrapper">
+                                <label for="transCarteira">Conta ou cartão</label>
+                                <select id="transCarteira"></select>
                             </div>
                         </div>
                         <!-- Só aparece para compra em carteira de cartão de crédito (parcelas.js) -->
@@ -371,6 +357,26 @@
                             </div>
                             <p class="cart-dica" id="transParcelasResumo" aria-live="polite"></p>
                         </div>
+                        <!-- Só aparece com categoria de guardar dinheiro (aportes.js) -->
+                        <div class="form-group hidden" id="transDestinoWrapper">
+                            <label for="transDestino">📈 Para onde foi o dinheiro?</label>
+                            <select id="transDestino"></select>
+                            <p class="cart-dica cart-dica--curta">Uma caixinha do mesmo banco ou uma conta em outro.</p>
+                        </div>
+                        <div class="form-group hidden" id="transMetaWrapper">
+                            <label>🐷 Esse dinheiro vai para qual meta? (opcional)</label>
+                            <select id="transMeta">
+                                <option value="">Nenhuma meta</option>
+                            </select>
+                        </div>
+                        <!-- Hoje é o normal: o campo de data só abre para outro dia (atualizarCampoDeData, app.js) -->
+                        <div class="form-group" id="transDataBloco">
+                            <button type="button" class="trans-data" id="transDataAtalho" onclick="abrirCampoDeData()">📅 Hoje <span>Trocar data</span></button>
+                            <div class="hidden" id="transDateWrapper">
+                                <label for="transDate">Data</label>
+                                <input type="date" id="transDate" required>
+                            </div>
+                        </div>
                         <!-- Frase de conferência e avisos (guia-lancamento.js) -->
                         <div class="trans-conf hidden" id="transConferencia" aria-live="polite"></div>
                         <button type="submit" class="btn btn--primary">Registrar</button>
@@ -381,7 +387,12 @@
                      IMPORTAÇÃO DE EXTRATO (OFX/CSV/PDF)
                 ============================================================ -->
                 <div class="card">
-                    <h3>📥 Importar Extrato (OFX, CSV ou PDF)</h3>
+                    <button type="button" class="btn-collapse" aria-expanded="false" aria-controls="importacaoConteudo" onclick="alternarBloco(this)">
+                        <span>📥 Importar extrato do banco</span>
+                        <span class="collapse-icon">▸</span>
+                    </button>
+
+                    <div id="importacaoConteudo" class="hidden" style="margin-top:16px;">
                     <p style="color:var(--text-muted); font-size:12px; margin-bottom:14px;">
                         Envie um arquivo .ofx, .csv ou .pdf do seu banco. O sistema tenta classificar cada lançamento
                         automaticamente — você revisa e corrige antes de qualquer coisa ser salva.
@@ -440,6 +451,7 @@
                             <button type="button" class="btn btn--primary" id="btnConfirmarImportacao">✓ Confirmar Importação</button>
                         </div>
                     </div>
+                    </div>
                 </div>
 
                 <!-- HISTÓRICO — recolhível: o cabeçalho é um botão
@@ -452,7 +464,10 @@
                     </button>
 
                     <div id="historicoConteudo">
-                        <div class="history-filters" style="margin-top:16px;">
+                        <button type="button" class="gami-link hist-filtrar" aria-expanded="false" aria-controls="histFiltros" onclick="alternarBloco(this)">
+                            <span id="histFiltroResumo">🔍 Filtrar</span> <span class="collapse-icon">▸</span>
+                        </button>
+                        <div class="history-filters hidden" id="histFiltros">
                             <div class="form-group">
                                 <label>Período</label>
                                 <select id="histPeriodoRapido">

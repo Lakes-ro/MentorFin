@@ -150,6 +150,7 @@ const ParcelasModule = (() => {
 
     function atualizarFormulario() {
         atualizarCampoDeParcelas();
+        atualizarCampoDeData();
         if (typeof atualizarDestinoDoAporte === 'function') atualizarDestinoDoAporte();
         if (typeof GuiaLancamentoModule !== 'undefined') GuiaLancamentoModule.aoMudarFormulario();
     }
@@ -164,10 +165,6 @@ const ParcelasModule = (() => {
             && categoriasDoFormulario.find(c => c.id === el('transCategory')?.value)?.tipo === 'receita';
         const mostrar = !!cartao && !ehReceita;
         wrapper.classList.toggle('hidden', !mostrar);
-
-        const semCartao = typeof CarteirasModule !== 'undefined' && CarteirasModule.estaDisponivel()
-            && !CarteirasModule.getCarteiras().some(c => ehCartao(c) && c.ativa);
-        el('transCadastrarCartao')?.classList.toggle('hidden', !semCartao);
 
         const selParcelas = el('transParcelas');
         if (!mostrar) selParcelas.value = '1';

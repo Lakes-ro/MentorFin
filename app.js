@@ -92,6 +92,13 @@ function toggleHistoricoCard() {
     if (icone) icone.textContent = estaEscondido ? '▸' : '▾';
 }
 
+/** Abre/fecha o bloco indicado em aria-controls (importação e filtros do Histórico). */
+function alternarBloco(botao) {
+    const fechado = document.getElementById(botao.getAttribute('aria-controls')).classList.toggle('hidden');
+    botao.setAttribute('aria-expanded', String(!fechado));
+    botao.querySelector('.collapse-icon').textContent = fechado ? '▸' : '▾';
+}
+
 /**
  * Ativa uma secção do painel do cliente e executa os efeitos colaterais
  * associados a ela (ex: carregar categorias ao abrir Transações).
@@ -110,6 +117,7 @@ function ativarSecaoCliente(sectionId) {
         if (typeof initForm === 'function') {
             initForm(false);
         }
+        atualizarCampoDeData();
         GuiaLancamentoModule.aoAbrirTela();
     }
 
@@ -822,8 +830,17 @@ function formatarDataLocal(d) {
     return `${ano}-${mes}-${dia}`;
 }
 
+/** Com os filtros fechados, o botão diz o que está filtrado. */
+function atualizarResumoDoFiltro() {
+    const ativos = [['histPeriodoRapido', 'todos'], ['histFiltroTipo', ''], ['histFiltroCarteira', '']]
+        .map(([id, padrao]) => { const s = document.getElementById(id); return s && s.value !== padrao ? s.selectedOptions[0]?.textContent : ''; })
+        .filter(Boolean);
+    UIModule.setText('histFiltroResumo', ativos.length ? `🔍 Filtro: ${ativos.join(' · ')}` : '🔍 Filtrar');
+}
+
 function renderClientTransactionHistory() {
     const filtro = getFiltroHistoricoAtual();
+    atualizarResumoDoFiltro();
     TransactionsModule.renderTransactions('transactionHistoryList', filtro, clienteTransacoesCache);
 }
 
@@ -1110,6 +1127,31 @@ function avisarSemDescricao(campoId) {
     return true;
 }
 
+// ── DATA DO LANÇAMENTO ──
+// Hoje: só uma linha "📅 Hoje". Outro dia, data vazia ou toque em "Trocar data": o campo aparece.
+let campoDeDataAberto = false;
+
+function atualizarCampoDeData() {
+    const campo = document.getElementById('transDate');
+    if (!campo) return;
+    // Vazio também aparece: o navegador precisa poder apontar o erro
+    const mostrar = campoDeDataAberto || campo.value !== getDataDeHojeFormatoInput();
+    document.getElementById('transDateWrapper').classList.toggle('hidden', !mostrar);
+    document.getElementById('transDataAtalho').classList.toggle('hidden', mostrar);
+}
+
+function abrirCampoDeData() {
+    campoDeDataAberto = true;
+    atualizarCampoDeData();
+    document.getElementById('transDate').focus();
+}
+
+/** Lançamento registrado: a data volta para hoje, e o campo se recolhe. */
+function recolherCampoDeData() {
+    campoDeDataAberto = false;
+    atualizarCampoDeData();
+}
+
 // ── ADICIONAR TRANSAÇÃO (CLIENTE) ──
 
 async function handleAddTransaction(event) {
@@ -1207,6 +1249,7 @@ async function handleAddTransaction(event) {
         if (typeof initForm === 'function') {
             initForm(true);
         }
+        recolherCampoDeData();
 
         atualizarSeletorDeMeta('transCategory', 'transMetaWrapper', 'transMeta');
 
@@ -1480,7 +1523,10 @@ function initCamposDeCategoria() {
                 if (idCategoria === 'transCategory') ParcelasModule.atualizarFormulario();
                 else atualizarDestinoNaEdicao();
             },
-            opcoesDeCriar: (texto) => (typeof opcoesDeCriarCategoria === 'function' ? opcoesDeCriarCategoria(texto, categoriasDoFormulario) : [])
+            criarSemTexto: idCategoria === 'transCategory',
+            opcoesDeCriar: (texto) => texto
+                ? opcoesDeCriarCategoria(texto, categoriasDoFormulario)
+                : [{ rotulo: 'Criar categoria personalizada', criar: () => { abrirModalNovaCategoria(); return null; } }]
         });
     });
 

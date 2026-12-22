@@ -88,10 +88,17 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - Editar uma parcela: descrição, categoria e carteira mudam em todas; valor e data, só nela. Excluir pergunta: compra inteira, esta e as próximas, ou só esta. No painel do mentor, editar e excluir valem só para a parcela.
 - `calcularFaturas` usa o mesmo recorte da view `v_carteiras_saldo`: a soma do que falta pagar tem de bater com o saldo do cartão.
 
+### Tela de lançamento simples
+- **A tela mostra só o básico, e o resto aparece quando precisa** (preocupação do Gama com poluição visual). À vista: descrição, valor, categoria e conta. Parcelas só com cartão; destino e meta só ao guardar dinheiro. Campo ou texto novo segue a mesma regra.
+- A data é uma linha "📅 Hoje · Trocar data". O campo aparece para outro dia ou data vazia (`atualizarCampoDeData`, em `app.js`) e se recolhe depois de registrar.
+- "Criar categoria personalizada" e "Cadastrar cartão de crédito" (para quem não tem cartão) ficam no pé da lista de cada campo, não como links soltos.
+- Importar extrato e os filtros do Histórico nascem fechados (`alternarBloco`). Com filtro ativo, o botão diz qual é.
+- A sugestão de categoria aparece só na linha abaixo do campo, sem aviso flutuante repetido.
+
 ### Ajuda ao lançar
 - **A descrição é obrigatória** para registrar e para salvar a edição no app do cliente (pedido do Gama); só espaços não vale. Exceção: editar uma transferência entre carteiras. No painel do mentor ela continua opcional.
-- O tutorial abre sozinho na 1ª vez em Transações (por aparelho) e volta em "❓ Como preencher". A caixa fica abaixo do campo, sem cobrir a tela. Mudou um campo do formulário? Atualize `PASSOS`.
-- A conferência antes de Registrar mostra o que vai ser lançado, o que falta e um aviso de engano comum. Ela só orienta; quem bloqueia é `handleAddTransaction`.
+- O tutorial abre sozinho na 1ª vez em Transações (por aparelho) e volta em "❓ Ajuda". Passo com `soSeVisivel` só entra se o campo estiver na tela. A caixa fica abaixo do campo, sem cobrir a tela. Mudou um campo do formulário? Atualize `PASSOS`.
+- A conferência antes de Registrar mostra o que vai ser lançado e avisa de engano comum. O que falta só é listado depois de tocar em Registrar, com a ajuda aberta ou se o texto digitado não existe na lista. Ela só orienta; quem bloqueia é `handleAddTransaction`.
 - Avisos na tela (`UIModule.showMessage`) precisam do `display: block` em `ui.js`: a classe `.message` do `style.css` nasce com `display: none`, e sem isso nenhum aviso aparece.
 
 ### Histórico

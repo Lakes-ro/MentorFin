@@ -1234,7 +1234,12 @@ const CarteirasModule = (() => {
         CampoBuscaModule.ligarSelect(selectId, {
             placeholder: '🔎 Digite a carteira (ex.: Nubank)',
             vazioMantem: true,
+            criarSemTexto: selectId === 'transCarteira',
             opcoesDeCriar: (texto) => {
+                if (!texto) { // sem digitar nada: convida quem ainda não tem cartão
+                    return ativas().some(ehCartao) ? []
+                        : [{ rotulo: 'Cadastrar cartão de crédito', criar: () => { abrirNovoCartao('', selectId); return null; } }];
+                }
                 const nome = texto.slice(0, 40);
                 const existe = ativas().some(c => CampoBuscaModule.normalizar(c.nome) === CampoBuscaModule.normalizar(nome));
                 if (existe) return [];
