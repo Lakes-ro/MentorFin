@@ -375,6 +375,7 @@ async function handleLogin(event) {
     const errorEl  = document.getElementById('loginError');
 
     if (errorEl) { errorEl.textContent = ''; errorEl.classList.add('hidden'); }
+    document.getElementById('confirmarEmailAviso')?.classList.add('hidden');
 
     if (!email || !password) {
         showLoginError('Preencha o e-mail e a senha.');
@@ -396,7 +397,7 @@ async function handleLogin(event) {
                 `Não tem conta? <a href="#" onclick="toggleScreen('registerScreen'); return false;" style="color:#6495ff; font-weight:700;">Criar conta grátis</a>`
             );
         } else if (msg.includes('Email not confirmed')) {
-            showLoginError('E-mail ainda não confirmado. Verifique sua caixa de entrada.');
+            mostrarAvisoConfirmacao('Falta confirmar seu e-mail. Abra o link que enviamos e depois entre aqui.', email);
         } else {
             showLoginError(msg || 'Erro ao entrar. Tente novamente.');
         }
@@ -410,6 +411,47 @@ function showLoginError(msg, extra = '') {
     if (errorEl) {
         errorEl.innerHTML = '⚠️ ' + msg + (extra ? '<br><span style="font-size:12px; margin-top:6px; display:block;">' + extra + '</span>' : '');
         errorEl.classList.remove('hidden');
+    }
+}
+
+// ================================================
+// CONFIRMAÇÃO DE E-MAIL
+// ================================================
+
+let emailAguardandoConfirmacao = '';
+
+/** Aviso fixo na tela de login. Com `email`, oferece reenviar o link. */
+function mostrarAvisoConfirmacao(texto, email = '') {
+    emailAguardandoConfirmacao = email;
+    UIModule.setText('confirmarEmailTexto', '📧 ' + texto);
+    document.getElementById('btnReenviarConfirmacao')?.classList.toggle('hidden', !email);
+    document.getElementById('confirmarEmailAviso')?.classList.remove('hidden');
+}
+
+/** Mensagem em português para falha no envio do e-mail ('' se o erro for outro). */
+function traduzirErroEnvioEmail(error) {
+    const texto = `${error?.code || ''} ${error?.message || ''}`;
+    if (/over_email_send_rate_limit|rate limit|only request this after/i.test(texto)) {
+        return 'Muitos e-mails enviados em pouco tempo. Espere um pouco e tente de novo.';
+    }
+    if (/email_address_not_authorized|not authorized|error sending/i.test(texto)) {
+        return 'Não conseguimos enviar o e-mail de confirmação. Avise seu mentor.';
+    }
+    return '';
+}
+
+async function reenviarConfirmacaoEmail() {
+    if (!emailAguardandoConfirmacao) return;
+    const btn = document.getElementById('btnReenviarConfirmacao');
+    if (btn) { btn.disabled = true; btn.textContent = 'Enviando...'; }
+    try {
+        await AuthModule.reenviarConfirmacao(emailAguardandoConfirmacao);
+        mostrarAvisoConfirmacao(`Enviamos de novo para ${emailAguardandoConfirmacao}. Veja também a caixa de spam.`, emailAguardandoConfirmacao);
+    } catch (error) {
+        console.error('❌ reenviarConfirmacaoEmail:', error);
+        mostrarAvisoConfirmacao(traduzirErroEnvioEmail(error) || 'Não foi possível reenviar agora. Tente de novo.', emailAguardandoConfirmacao);
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Reenviar e-mail'; }
     }
 }
 
@@ -467,16 +509,16 @@ async function handleRegister(event) {
             return;
         }
 
-        UIModule.showSuccess(`Conta criada, ${apelido}! Confirme seu e-mail e depois faça login.`);
         event.target.reset();
-        setTimeout(() => UIModule.showScreen('loginScreen'), 2500);
+        mostrarAvisoConfirmacao(`Conta criada, ${apelido}! Enviamos um link para ${email}. Abra o link para confirmar e depois entre aqui. Veja também a caixa de spam.`, email);
+        UIModule.showScreen('loginScreen');
 
     } catch (error) {
         const msg = error.message || '';
         if (msg.includes('already registered') || msg.includes('already been registered')) {
             showErr('Este e-mail já tem uma conta. Faça login.');
         } else {
-            showErr(traduzirErroNomes(msg) || 'Erro ao criar conta.');
+            showErr(traduzirErroEnvioEmail(error) || traduzirErroNomes(msg) || 'Erro ao criar conta.');
         }
     } finally {
         if (btn) { btn.disabled = false; btn.textContent = 'Criar Conta'; }
@@ -1477,6 +1519,16 @@ function mostrarErroLogin(msg) {
 function tratarRetornoOAuth() {
     const params = new URLSearchParams(window.location.search + '&' + window.location.hash.replace(/^#/, ''));
     const erro = params.get('error_description') || params.get('error');
+
+    // Volta do link de confirmação de e-mail
+    if (params.get('type') === 'signup' || params.get('error_code') === 'otp_expired') {
+        history.replaceState(null, '', window.location.pathname);
+        setTimeout(() => mostrarAvisoConfirmacao(erro
+            ? 'O link de confirmação venceu ou já foi usado. Tente entrar: se ainda faltar confirmar, você poderá pedir outro.'
+            : 'E-mail confirmado! Agora é só entrar com sua senha.'), 0);
+        return;
+    }
+
     if (!erro) return;
     console.error('❌ Retorno OAuth:', erro);
     const msg = /database error/i.test(erro)

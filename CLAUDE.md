@@ -111,6 +111,11 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 ### Viver de renda
 - Patrimônio = renda desejada × 150. Investir 20% da renda, reserva de 6 rendas, gastos fixos até 50%, gasto livre 10%.
 
+### Confirmação de e-mail
+- Com a confirmação ligada no Supabase, o cadastro volta sem sessão: a tela de login mostra um aviso fixo com "Reenviar e-mail" (`mostrarAvisoConfirmacao`, `app.js`). Desligada, a pessoa entra direto.
+- E-mail que já tem conta não gera erro no Supabase nesse modo: `register` reconhece pelo usuário sem `identities`.
+- O envio padrão do Supabase só entrega à equipe do projeto. Para clientes, precisa de SMTP próprio, e a URL do app precisa estar em Redirect URLs.
+
 ### Som e push
 - Som sintetizado (Web Audio), volume 0.25 (`xp` 0.1). O navegador só libera áudio depois de uma interação; som bloqueado fica pendente por 60 s.
 - `SomModule.tocar()` é assíncrona.
