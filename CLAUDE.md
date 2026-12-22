@@ -89,7 +89,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - `calcularFaturas` usa o mesmo recorte da view `v_carteiras_saldo`: a soma do que falta pagar tem de bater com o saldo do cartão.
 
 ### Tela de lançamento simples
-- **A tela mostra só o básico, e o resto aparece quando precisa** (preocupação do Gama com poluição visual). À vista: descrição, valor, categoria e conta. Parcelas só com cartão; destino e meta só ao guardar dinheiro. Campo ou texto novo segue a mesma regra.
+- **A tela mostra só o básico, e o resto aparece quando precisa** (preocupação do Gama com poluição visual). À vista: descrição, valor, categoria e conta. A linha "💳 Cartão · Comprou parcelado?", abaixo da conta, fica sempre à vista em gastos (pedido do Gama): escolhe o cartão e mostra as parcelas, ou abre o cadastro se não houver cartão (`abrirParcelamento`). Os campos de parcela só aparecem com cartão escolhido; destino e meta só ao guardar dinheiro. Campo ou texto novo segue a mesma regra.
 - A data é uma linha "📅 Hoje · Trocar data". O campo aparece para outro dia ou data vazia (`atualizarCampoDeData`, em `app.js`) e se recolhe depois de registrar.
 - "Criar categoria personalizada" e "Cadastrar cartão de crédito" (para quem não tem cartão) ficam no pé da lista de cada campo, não como links soltos.
 - Importar extrato e os filtros do Histórico nascem fechados (`alternarBloco`). Com filtro ativo, o botão diz qual é.

@@ -343,6 +343,8 @@
                                 <select id="transCarteira"></select>
                             </div>
                         </div>
+                        <!-- Atalho para quem ainda não escolheu o cartão; dá lugar às parcelas (parcelas.js) -->
+                        <button type="button" class="trans-data trans-parcelar hidden" id="transParcelarAtalho" onclick="ParcelasModule.abrirParcelamento()">💳 Cartão <span>Comprou parcelado?</span></button>
                         <!-- Só aparece para compra em carteira de cartão de crédito (parcelas.js) -->
                         <div class="hidden" id="transParcelasWrapper">
                             <div class="form-row">

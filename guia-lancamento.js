@@ -38,7 +38,7 @@ const GuiaLancamentoModule = (() => {
         {
             campo: 'transCarteira',
             titulo: 'De onde saiu o dinheiro?',
-            texto: 'Escolha a conta que pagou ou recebeu. Débito, PIX ou dinheiro: a conta ou a carteira física. Comprou no crédito: escolha o cartão, e não a conta do banco, e diga em quantas vezes.'
+            texto: 'Escolha a conta que pagou ou recebeu. Débito, PIX ou dinheiro: a conta ou a carteira física. Comprou no crédito: escolha o cartão, e não a conta do banco. Parcelou? Toque em “Comprou parcelado?” e diga em quantas vezes.'
         },
         {
             campo: 'transParcelas',

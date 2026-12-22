@@ -165,6 +165,7 @@ const ParcelasModule = (() => {
             && categoriasDoFormulario.find(c => c.id === el('transCategory')?.value)?.tipo === 'receita';
         const mostrar = !!cartao && !ehReceita;
         wrapper.classList.toggle('hidden', !mostrar);
+        el('transParcelarAtalho').classList.toggle('hidden', !!cartao || ehReceita || !CarteirasModule.estaDisponivel());
 
         const selParcelas = el('transParcelas');
         if (!mostrar) selParcelas.value = '1';
@@ -201,6 +202,23 @@ const ParcelasModule = (() => {
             ? `${n} parcelas de ${fmt(valores[0])}`
             : `${n} parcelas: as primeiras de ${fmt(valores[0])} e as outras de ${fmt(valores[n - 1])}`;
         UIModule.setText('transParcelasResumo', `${texto}, de ${nomeDaFatura(selFatura.value)} a ${nomeDaFatura(ultima)}.`);
+    }
+
+    /**
+     * Atalho "Comprou parcelado?": escolhe o cartão e mostra "Em quantas vezes?".
+     * Sem cartão, abre o cadastro. Com vários, abre a lista para a pessoa conferir qual foi.
+     */
+    function abrirParcelamento() {
+        const cartoes = CarteirasModule.getCarteiras().filter(c => ehCartao(c) && c.ativa);
+        if (!cartoes.length) { CarteirasModule.abrirNovoCartao('', 'transCarteira'); return; }
+        const select = el('transCarteira');
+        select.value = cartoes[0].id;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        CampoBuscaModule.sincronizar('transCarteira');
+        if (cartoes.length > 1) {
+            CampoBuscaModule.focar('transCarteira');
+            el('transCarteiraBusca').click();
+        } else el('transParcelas').focus();
     }
 
     /** Parcelamento escolhido no formulário, ou null se for à vista. */
@@ -351,7 +369,7 @@ const ParcelasModule = (() => {
     return {
         dividirValor, somarMeses, vencimento, faturaDaCompra, calcularFaturas, resumoDoCartao, nomeDaFatura, montarParcelas,
         ehCartao, ehParcela, rotulo, dataBR,
-        atualizarFormulario, lerFormulario, confirmarGastoComFatura,
+        atualizarFormulario, abrirParcelamento, lerFormulario, confirmarGastoComFatura,
         avisoNaEdicao, atualizarCompra, abrirExclusao, faturasHtml
     };
 })();

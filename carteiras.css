@@ -332,6 +332,7 @@
   color: var(--text-mid); font: inherit; font-size: 13px;
 }
 .trans-data span { margin-left: 6px; color: var(--accent); font-weight: 600; }
+.trans-parcelar { margin: -8px 0 4px; }
 .trans-data:hover span { text-decoration: underline; }
 #cli-transactions .form-row .form-group { margin-bottom: 0; }
 .hist-filtrar { margin: 14px 0; padding: 0; text-align: left; }
