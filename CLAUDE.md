@@ -105,7 +105,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - Categoria de investimento pede o destino no registro, na edição, na importação e no painel do mentor. O app sugere a caixinha do mesmo banco ou o único investimento cadastrado; na dúvida deixa em branco e não salva sem resposta.
 - "Transferir" de uma conta para carteira `tipo = 'investimento'` grava o mesmo par de um aporte. Do investimento para a conta é **resgate**: transferência comum, não é renda e não reduz a meta sozinho (a pessoa acerta em Metas).
 - Editar pela entrada abre a saída. Trocar a categoria para uma que não é investimento apaga a entrada (`planejarEdicao`). Excluir uma parte exclui as duas (gatilho do banco).
-- Aporte antigo, sem destino, pode ser salvo assim; a edição avisa e deixa informar. Não corrija em massa sem o Gama decidir.
+- Aporte antigo, sem destino, pode ser salvo assim; a edição avisa e deixa informar. Não corrija em massa: o Gama decidiu que o acerto é pelo saldo de hoje da caixinha.
 - Extrato: "Aplicação" e "Resgate" classificados como transferência, e linhas com categoria de investimento, ganham a outra ponta na carteira de `#importDestino`. O `import_hash` fica só na linha do extrato.
 - Carteira sem saldo informado conta desde o aporte mais antigo (`garantirInicio`). Com saldo informado, o que veio antes já está nele.
 - Compra parcelada no cartão com categoria de investimento não pede destino.
@@ -161,7 +161,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - **`compras_parceladas`:** `categorias.js` ainda consulta essa tabela, que não existe no banco (o erro é ignorado). As parcelas ficam em `transacoes`; remover a consulta quando o Gama confirmar que não há outra versão.
 - **Pagamento de fatura vindo do extrato:** entra como transferência só na conta; não abate a fatura do cartão. Usar "Pagar fatura".
 - **`carteiras-admin.js`:** citado em resumo antigo, nunca chegou ao repositório.
-- **Aportes e aplicações antigos sem destino:** continuam fora do patrimônio até o Gama decidir o que fazer.
+- **Aportes e aplicações antigos sem destino:** decisão do Gama (22/12/2026): não alterar os lançamentos. Cada cliente cadastra a caixinha como carteira "Investimentos" com o saldo de hoje, e o patrimônio fica certo.
 - **Banco, a conferir:** `trg_fn_definir_carteira` e `trg_fn_transferencia_espelho` são executáveis por `anon`; proteção contra senha vazada desligada; um grupo de categorias duplicadas.
 - **Ainda não testado:** banco real, extratos PDF reais, som e push em aparelhos. O ajuste do iPhone foi testado em Chromium com tamanho de iPhone, não em aparelho nem no Safari.
 
