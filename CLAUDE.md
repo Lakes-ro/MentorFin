@@ -154,6 +154,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - Com o app na Tela de Início, o conteúdo ocupa a área do relógio. Elemento novo com `position: fixed` no topo ou no rodapé precisa de `env(safe-area-inset-top/bottom)`.
 - Use `100dvh`, não `100vh`. O teclado cobre a página sem encolhê-la: para posicionar algo junto de um campo, use `areaVisivel()` (`campo-busca.js`).
 - Fonte: `-apple-system` vem primeiro, senão o iPhone usa Verdana, que é bem mais larga.
+- Revisão da importação: a data precisa de 145px para caber inteira a 16px. Até 640px o selo de origem tem linha própria, e até 374px a data também. A regra existe em `style.css` e em `admin.css`: mude as duas.
 - Valor em dinheiro usa `inputmode="decimal"`. No menu, o ícone fica em `.sidebar__nav-icone`. No painel do mentor, a barra de baixo rola de lado.
 
 ## 5. Supabase (projeto "Gestão-financeira")
@@ -173,7 +174,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - **`carteiras-admin.js`:** citado em resumo antigo, nunca chegou ao repositório.
 - **Aportes e aplicações antigos sem destino:** decisão do Gama (22/12/2026): não alterar os lançamentos. Cada cliente cadastra a caixinha como carteira "Investimentos" com o saldo de hoje, e o patrimônio fica certo.
 - **Banco, a conferir:** `trg_fn_definir_carteira` e `trg_fn_transferencia_espelho` são executáveis por `anon`; proteção contra senha vazada desligada; um grupo de categorias duplicadas.
-- **Ainda não testado:** banco real, extratos PDF reais, som e push em aparelhos. O ajuste do iPhone foi testado em Chromium com tamanho de iPhone, não em aparelho nem no Safari.
+- **Ainda não testado:** banco real, extratos PDF reais, som e push em aparelhos. As telas foram testadas em Chromium (iPhone, Android, tablet, PC e Mac, por tamanho de tela) e o lançamento também em WebKitGTK, motor da família do Safari, não em aparelho nem no Safari de verdade.
 
 ## 7. Histórico de mesclas
 
