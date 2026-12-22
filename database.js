@@ -110,14 +110,13 @@ const DatabaseModule = (() => {
         },
 
         async getTransactionsByClient(clientId) {
-            const { data, error } = await supabaseClient
+            const { data, error } = await ordenarLancamentos(supabaseClient
                 .from(CONFIG.TABLES.TRANSACOES)
                 .select(`
                     *,
                     categorias(id, nome, tipo, grupo)
                 `)
-                .eq('client_id', clientId)
-                .order('data_competencia', { ascending: false });
+                .eq('client_id', clientId));
             if (error) throw error;
             return data || [];
         },
@@ -127,15 +126,14 @@ const DatabaseModule = (() => {
             if (clients.length === 0) return [];
 
             const clientIds = clients.map(c => c.id);
-            const { data, error } = await supabaseClient
+            const { data, error } = await ordenarLancamentos(supabaseClient
                 .from(CONFIG.TABLES.TRANSACOES)
                 .select(`
                     *,
                     clientes(id, nome),
                     categorias(id, nome, tipo, grupo)
                 `)
-                .in('client_id', clientIds)
-                .order('data_competencia', { ascending: false });
+                .in('client_id', clientIds));
             if (error) throw error;
             return data || [];
         },

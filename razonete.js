@@ -154,11 +154,10 @@ async function renderRazonete() {
 
   const { inicio, fim } = calcularIntervaloPeriodo(razonetePeriodoAtual);
 
-  let query = supabaseClient
+  let query = ordenarLancamentos(supabaseClient
     .from('transacoes')
     .select(`id, valor, tipo, descricao, data_competencia, client_id, ${filtroTipo === 'investimento' ? 'categorias!inner' : 'categorias'}(nome, grupo)`)
-    .in('client_id', clienteIds)
-    .order('data_competencia', { ascending: false })
+    .in('client_id', clienteIds))
     .limit(200);
 
   // Aporte é dinheiro guardado: tem filtro próprio e não entra em "Despesa".

@@ -100,6 +100,21 @@ function initSupabase() {
     }
 }
 
+/**
+ * Ordem única das listas de lançamentos: data mais recente primeiro e, no
+ * mesmo dia, o último registrado primeiro. As duas partes de uma
+ * transferência têm o mesmo created_at: transferencia_id as mantém juntas e
+ * tipo põe a saída antes da entrada. O id só evita que empates troquem de lugar.
+ */
+function ordenarLancamentos(consulta) {
+    return consulta
+        .order('data_competencia', { ascending: false })
+        .order('created_at',       { ascending: false })
+        .order('transferencia_id')
+        .order('tipo')
+        .order('id');
+}
+
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initSupabase);
 } else {
