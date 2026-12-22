@@ -116,6 +116,11 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 ### Viver de renda
 - Patrimônio = renda desejada × 150. Investir 20% da renda, reserva de 6 rendas, gastos fixos até 50%, gasto livre 10%.
 
+### Abertura do app
+- `carregandoScreen` é a única tela que nasce com `active`. O login só aparece depois que `checkSession` confirma que não há sessão salva. Não volte a marcar `loginScreen` como `active` no HTML: era isso que mostrava o login a quem já estava logado.
+- Falta de internet não é falta de sessão: o app fica no carregamento com "Tentar de novo", sem pedir login. Depois de 12 s o botão também aparece.
+- supabase-js e PapaParse carregam com `defer`: use-os só depois do `DOMContentLoaded`.
+
 ### Som e push
 - Som sintetizado (Web Audio), volume 0.25 (`xp` 0.1). O navegador só libera áudio depois de uma interação; som bloqueado fica pendente por 60 s.
 - `SomModule.tocar()` é assíncrona.

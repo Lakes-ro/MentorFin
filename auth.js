@@ -31,11 +31,14 @@ const AuthModule = (() => {
          * Verifica se existe uma sessão persistida (localStorage).
          * Se existir, restaura currentUser/userRole/currentClientId
          * e retorna o usuário. Caso contrário, retorna null.
+         * Sem conexão para renovar a sessão, lança erro: a sessão continua
+         * salva, então não é caso de pedir login.
          */
         async checkSession() {
             try {
                 const { data: { session }, error } = await supabaseClient.auth.getSession();
 
+                if (error?.name === 'AuthRetryableFetchError') throw error;
                 if (error || !session) {
                     return null;
                 }
@@ -55,6 +58,7 @@ const AuthModule = (() => {
                 console.log('✅ Sessão restaurada:', session.user.email, '| Role:', role);
                 return currentUser;
             } catch (err) {
+                if (err.name === 'AuthRetryableFetchError') throw err;
                 console.warn('⚠️ Erro ao verificar sessão:', err.message);
                 return null;
             }
