@@ -26,6 +26,7 @@
  *       definirId(id)  → grava a escolha ('' limpa)
  *       aoEscolher(item)?         → depois de o usuário escolher
  *       opcoesDeCriar(texto)?     → [{ rotulo, criar: async () => id|null }]
+ *       criarSemTexto? true = oferece "➕ Criar" já com o campo vazio (texto chega '')
  *       vazioMantem?   true = apagar o texto e sair devolve a escolha anterior
  *   ligarSelect(selectId, cfg)  → esconde um <select> e põe o campo no lugar;
  *       o <select> continua guardando o valor (quem lê `.value` não muda).
@@ -103,7 +104,7 @@ const CampoBuscaModule = (() => {
         const texto = filtrando ? campo.input.value : '';
         const idAtual = campo.obterId();
         const itens = filtrar(campo.obterItens(), texto);
-        const criar = (texto.trim() && campo.opcoesDeCriar) ? campo.opcoesDeCriar(texto.trim().replace(/\s+/g, ' ')) : [];
+        const criar = (campo.opcoesDeCriar && (texto.trim() || campo.criarSemTexto)) ? campo.opcoesDeCriar(texto.trim().replace(/\s+/g, ' ')) : [];
 
         aberto.linhas = [...itens.map(item => ({ item })), ...criar.map(c => ({ criar: c }))];
         const selecionado = filtrando ? -1 : itens.findIndex(i => i.id === idAtual);

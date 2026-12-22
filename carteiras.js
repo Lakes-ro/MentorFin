@@ -31,7 +31,7 @@
  *
  * CAIXINHAS / INVESTIMENTOS: dinheiro investido dentro de um banco é uma carteira própria
  * (tipo 'investimento', mesmo banco/logo). Patrimônio = disponível em contas + investido.
- * Aplicação/Resgate RDB do extrato gera a ponta espelho na carteira de investimentos do banco.
+ * Aporte (saída da conta + entrada aqui), resgate e a ponta espelho do extrato: aportes.js.
  *
  * TRILHO DE CARTEIRAS (carrossel): sem "snap" forçado (era ele que puxava a lista de volta),
  * posição de rolagem preservada entre redesenhos, arrastar com o mouse, setas que se desligam
@@ -60,7 +60,7 @@
  *   nomeDaCarteira(id)                       → nome (só quando há 2+ carteiras)
  *   preencherSelect não esconde mais o campo com 1 carteira: dá para digitar uma nova
  *   abrirNova() / abrirNovoCartao(nome, selectId) / abrirTransferencia(id) / abrirGuia()
- *   carteiraDeDestino(id) / irmaInvestimento(carteiraId)   → usados pela importação de extrato
+ *   aoCriarDestino() / instituicaoPeloNome(nome)           → usados por aportes.js
  *   estaDisponivel()
  */
 
@@ -336,7 +336,7 @@ const CarteirasModule = (() => {
                 <div><dt>A pagar no cartão</dt><dd class="cart-neg">${fmt(t.cartao)}</dd></div>
                 <div><dt>Patrimônio menos o cartão</dt><dd>${fmt(t.atual - t.cartao)}</dd></div>` : ''}
             </dl>
-            <p class="cart-detalhe__nota">Transferências entre suas contas não alteram o patrimônio total.${t.cartao > 0 ? ' Pagar a fatura diminui, porque o dinheiro sai de verdade.' : ''}</p>` : ''}`;
+            <p class="cart-detalhe__nota">Guardar, resgatar e transferir entre suas contas não altera o patrimônio total.${t.cartao > 0 ? ' Pagar a fatura diminui, porque o dinheiro sai de verdade.' : ''}</p>` : ''}`;
     }
 
     function desenharPainel() {
@@ -563,7 +563,7 @@ const CarteirasModule = (() => {
                 if (c.saldo_atual < 0) itens.push(['pagar', '✅ Pagar fatura']);
             }
             itens.push(['editar', '✏️ Editar']);
-            if (!ehCartao(c) && ativas().length >= 2) itens.push(['transferir', '🔄 Transferir daqui']);
+            if (!ehCartao(c) && ativas().length >= 2) itens.push(['transferir', c.tipo === 'investimento' ? '💸 Resgatar para uma conta' : '🔄 Transferir daqui']);
             if (!c.padrao && c.tipo !== 'investimento' && !ehCartao(c)) itens.push(['padrao', '⭐ Definir como principal']);
             if (!c.padrao)            itens.push(['arquivar', '🗄️ Arquivar']);
         } else {
@@ -869,7 +869,8 @@ const CarteirasModule = (() => {
         el('btnSalvarCarteira').addEventListener('click', salvarCarteira);
         el('btnConfirmarTransferencia').addEventListener('click', confirmarTransferencia);
 
-        el('transfOrigem').addEventListener('change', () => { montarDestino(); mostrarSaldoOrigem(); });
+        el('transfOrigem').addEventListener('change', () => { montarDestino(); mostrarSaldoOrigem(); explicarTransferencia(); });
+        el('transfDestino').addEventListener('change', explicarTransferencia);
 
         el('exclCorpo').addEventListener('click', (e) => {
             const btn = e.target.closest('[data-excl="confirmar"]');
@@ -1071,6 +1072,39 @@ const CarteirasModule = (() => {
         el('transfSaldoOrigem').textContent = c ? `Saldo atual: ${fmt(c.saldo_atual)}` : '';
     }
 
+    /** Da conta para um investimento é aporte; o contrário é resgate; o resto é troca simples. */
+    function sentidoDaTransferencia() {
+        const de   = porId(el('transfOrigem').value)?.tipo;
+        const para = porId(el('transfDestino').value)?.tipo;
+        if (pagandoCartao || (de === 'investimento') === (para === 'investimento')) return 'transferencia';
+        if (para === 'investimento') return 'aporte';
+        return para === 'cartao_credito' ? 'transferencia' : 'resgate';
+    }
+
+    function explicarTransferencia() {
+        el('transfDica').textContent = pagandoCartao
+            ? 'Não é um gasto novo: as compras já contaram quando você lançou. O dinheiro sai da conta e a fatura diminui.'
+            : {
+                aporte:  '📈 Você está guardando dinheiro. Conta como investido, e o patrimônio continua igual. Para encher uma meta, edite o lançamento depois ou registre em Transações.',
+                resgate: '💸 Resgate não é renda: o dinheiro só volta para a conta. Se ele era de uma meta, acerte o valor dela em Metas, no ✏️.',
+                transferencia: 'Não é gasto nem ganho: o dinheiro só muda de lugar. Escolher um cartão em “Para” paga a fatura dele.'
+            }[sentidoDaTransferencia()];
+    }
+
+    /** O mesmo que registrar em Transações com uma categoria de guardar dinheiro. */
+    async function registrarAporte({ origem, destino, valor, data, descricao }) {
+        const categorias = await DatabaseModule.getCategorias();
+        const deGuardar  = categorias.filter(c => !c.cliente_id && c.tipo === 'despesa' && c.grupo === 'investimento');
+        const categoria  = deGuardar.find(c => c.nome === 'Aporte em Investimentos') || deGuardar[0];
+        if (!categoria) throw new Error('Falta uma categoria de investimento. Avise o seu consultor.');
+        const linha = {
+            client_id: clientId, categoria_id: categoria.id, tipo: 'despesa', valor, data_competencia: data, carteira_id: origem,
+            descricao: descricao || `Guardado: ${porId(origem).nome} → ${porId(destino).nome}`
+        };
+        await AportesModule.garantirInicio(porId(destino), data);
+        await DatabaseModule.addTransactionsBulk(AportesModule.montarPar(linha, destino, categorias));
+    }
+
     let pagandoCartao = null; // id do cartão enquanto o modal serve para pagar a fatura
 
     /** Pagar a fatura = transferir da conta para o cartão. O gasto já contou na compra. */
@@ -1103,15 +1137,18 @@ const CarteirasModule = (() => {
 
         pagandoCartao = cartaoId;
         el('transfTitulo').textContent = cartaoId ? '✅ Pagar fatura' : '🔄 Transferir entre carteiras';
-        el('transfDica').textContent = cartaoId
-            ? 'Não é um gasto novo: as compras já contaram quando você lançou. O dinheiro sai da conta e a fatura diminui.'
-            : 'Não é gasto nem ganho: o dinheiro só muda de lugar. Escolher um cartão em “Para” paga a fatura dele.';
         el('btnConfirmarTransferencia').textContent = cartaoId ? 'Pagar fatura' : 'Transferir';
         const lista = contas(); // dinheiro não sai de um cartão
         el('transfOrigem').innerHTML = lista.map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
         el('transfOrigem').value = (origemId && lista.some(c => c.id === origemId)) ? origemId : lista[0].id;
-        montarDestino();
+        // Resgate volta, por padrão, para a conta do mesmo banco ou para a principal
+        const de = porId(el('transfOrigem').value);
+        const volta = de.tipo === 'investimento'
+            ? (lista.find(c => c.tipo !== 'investimento' && c.instituicao === de.instituicao) || AportesModule.contaPrincipal(carteiras))?.id
+            : null;
+        montarDestino(volta);
         mostrarSaldoOrigem();
+        explicarTransferencia();
 
         el('transfValor').value     = '';
         el('transfData').value      = hojeISO();
@@ -1135,17 +1172,23 @@ const CarteirasModule = (() => {
         const btn = el('btnConfirmarTransferencia');
         btn.disabled = true; btn.textContent = pagandoCartao ? 'Registrando...' : 'Transferindo...';
 
+        const sentido = sentidoDaTransferencia();
         try {
-            const { error } = await supabaseClient.rpc('transferir_entre_carteiras', {
-                p_origem: origem, p_destino: destino,
-                p_valor: Math.round(valor * 100) / 100,
-                p_data: data,
-                p_descricao: obs || null
-            });
-            if (error) throw error;
+            if (sentido === 'aporte') {
+                await registrarAporte({ origem, destino, valor: arredondar(valor), data, descricao: obs });
+            } else {
+                const { error } = await supabaseClient.rpc('transferir_entre_carteiras', {
+                    p_origem: origem, p_destino: destino,
+                    p_valor: arredondar(valor),
+                    p_data: data,
+                    p_descricao: obs || (sentido === 'resgate' ? `Resgate: ${porId(origem).nome} → ${porId(destino).nome}` : null)
+                });
+                if (error) throw error;
+            }
 
             UIModule.closeModal('modalTransferenciaCarteira');
-            avisoOk(pagandoCartao ? 'Pagamento da fatura registrado!' : 'Transferência registrada!');
+            avisoOk(pagandoCartao ? 'Pagamento da fatura registrado!'
+                : { aporte: 'Dinheiro guardado!', resgate: 'Resgate registrado!', transferencia: 'Transferência registrada!' }[sentido]);
             await atualizarTudo();
         } catch (error) {
             console.error('❌ confirmarTransferencia:', error);
@@ -1211,6 +1254,14 @@ const CarteirasModule = (() => {
             && (texto.includes(` ${CampoBuscaModule.normalizar(i.label)} `) || texto.includes(` ${i.id} `)));
         if (achada) return achada.id;
         return / (dinheiro|carteira fisica|carteira) /.test(texto) ? 'carteira' : 'outro';
+    }
+
+    /** Carteira de investimento criada no campo "Para onde foi o dinheiro?" (aportes.js). */
+    async function aoCriarDestino(nova) {
+        await carregar(clientId);
+        desenharPainel();
+        atualizarFiltroHistorico();
+        avisoOk(`“${nova.nome}” criada! Se já havia dinheiro nela, informe o saldo depois, no painel.`);
     }
 
     async function criarCarteiraDigitada(nome, selectId) {
@@ -1286,21 +1337,6 @@ const CarteirasModule = (() => {
     function saldoInicialParaSaldoHoje(carteira, saldoHoje) {
         const movimento = carteira ? (carteira.entradas - carteira.saidas) : 0;
         return arredondar(saldoHoje - movimento);
-    }
-
-    /** Carteira que vai receber um lançamento/extrato: a escolhida, ou a principal. */
-    function carteiraDeDestino(id) {
-        if (id) return porId(id);
-        return contas().find(c => c.padrao && c.tipo !== 'investimento')
-            || contas().find(c => c.tipo !== 'investimento')
-            || null;
-    }
-
-    /** Carteira de investimentos do mesmo banco (caixinhas, RDB...), se existir. */
-    function irmaInvestimento(carteiraId) {
-        const c = porId(carteiraId);
-        if (!c || c.tipo === 'investimento' || ehCartao(c) || c.instituicao === 'carteira') return null;
-        return ativas().find(x => x.tipo === 'investimento' && x.instituicao === c.instituicao && x.id !== c.id) || null;
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -1693,8 +1729,8 @@ const CarteirasModule = (() => {
         abrirNovoCartao,
         abrirTransferencia,
         abrirGuia,
-        carteiraDeDestino,
-        irmaInvestimento,
+        aoCriarDestino,
+        instituicaoPeloNome,
         estaDisponivel: () => disponivel,
         getCarteiras:   () => carteiras.slice()
     };

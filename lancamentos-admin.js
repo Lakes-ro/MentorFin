@@ -156,6 +156,7 @@ async function loadClientDashboard() {
 // ══════════════════════════════════════════════════════════════
 
 let categoriasCacheLancamentoManual = [];
+let carteirasCacheLancamentoManual  = [];
 
 function initLancamentosAdmin() {
     document.getElementById('lancamentos-cliente-select')
@@ -166,6 +167,15 @@ function initLancamentosAdmin() {
     });
 
     CampoBuscaModule.ligarSelect('lancamento-manual-categoria', { placeholder: '🔎 Digite a categoria (ex.: mercado)' });
+
+    document.getElementById('lancamento-manual-categoria')?.addEventListener('change', atualizarDestinoLancamentoManual);
+    AportesModule.ligarCampo('lancamento-manual-destino', () => ({
+        clienteId: adminClienteSelecionadoId,
+        carteiras: carteirasCacheLancamentoManual,
+        origemId:  AportesModule.contaPrincipal(carteirasCacheLancamentoManual)?.id || '',
+        data:      document.getElementById('lancamento-manual-data').value || getDataDeHojeFormatoInputAdmin(),
+        aoCriar:   async () => { carteirasCacheLancamentoManual = await AportesModule.carregarCarteiras(adminClienteSelecionadoId); }
+    }));
 
     document.getElementById('lancamento-manual-form')
         ?.addEventListener('submit', handleLancamentoManualAdmin);
@@ -225,7 +235,9 @@ async function selecionarClienteParaLancamento(clienteId) {
     conteudo?.classList.remove('hidden');
 
     categoriasCacheLancamentoManual = await DatabaseModule.getCategorias();
+    carteirasCacheLancamentoManual  = await AportesModule.carregarCarteiras(adminClienteSelecionadoId);
     popularSelectCategoriaManual(categoriasCacheLancamentoManual);
+    atualizarDestinoLancamentoManual();
 
     const campoData = document.getElementById('lancamento-manual-data');
     if (campoData && !campoData.value) campoData.value = getDataDeHojeFormatoInputAdmin();
@@ -291,6 +303,15 @@ function popularSelectCategoriaManual(categorias) {
     select.innerHTML = html;
 }
 
+/** "Para onde foi o dinheiro?": só com categoria de investimento (aportes.js). */
+function atualizarDestinoLancamentoManual() {
+    const id = document.getElementById('lancamento-manual-categoria').value;
+    const mostrar = categoriasCacheLancamentoManual.find(c => c.id === id)?.grupo === 'investimento';
+    document.getElementById('lancamento-manual-destino-wrapper').classList.toggle('hidden', !mostrar);
+    if (mostrar) AportesModule.preencher('lancamento-manual-destino');
+    return mostrar;
+}
+
 /**
  * Ao sair do campo Descrição, tenta sugerir a categoria — reaproveita
  * a MESMA função pura de classificação do painel do cliente
@@ -311,6 +332,7 @@ function sugerirCategoriaLancamentoManual() {
     if (CampoBuscaModule.textoPendente('lancamento-manual-categoria')) return; // já está digitando
     if (select) select.value = match.id;
     CampoBuscaModule.sincronizar('lancamento-manual-categoria');
+    atualizarDestinoLancamentoManual();
 
     const aviso = match._confiancaAlta === false
         ? `🔎 Sugestão por semelhança: ${escaparHtml(match.nome)} — confira antes de salvar`
@@ -337,11 +359,15 @@ async function handleLancamentoManualAdmin(event) {
     const cat = categoriasCacheLancamentoManual.find(c => c.id === categoriaId);
     if (!cat) { showToast('Categoria inválida.', 'error'); return; }
 
+    const guardando = cat.tipo === 'despesa' && cat.grupo === 'investimento';
+    const destinoId = guardando ? document.getElementById('lancamento-manual-destino').value : '';
+    if (guardando && !destinoId) { showToast('Escolha para onde foi o dinheiro: uma caixinha do mesmo banco ou outra conta.', 'error'); return; }
+
     const btn = event.target.querySelector('button[type="submit"]');
     if (btn) { btn.disabled = true; btn.textContent = 'Salvando...'; }
 
     try {
-        await ClientModule.addTransaction({
+        const linha = {
             client_id:        adminClienteSelecionadoId,
             categoria_id:     categoriaId,
             valor,
@@ -349,7 +375,14 @@ async function handleLancamentoManualAdmin(event) {
             descricao,
             tipo:             cat.tipo,
             origem:           'lancamento_admin'
-        });
+        };
+        if (guardando) {
+            linha.carteira_id = await AportesModule.garantirOrigem(adminClienteSelecionadoId, carteirasCacheLancamentoManual, data);
+            await AportesModule.garantirInicio(carteirasCacheLancamentoManual.find(c => c.id === destinoId), data);
+            await DatabaseModule.addTransactionsBulk(AportesModule.montarPar(linha, destinoId, categoriasCacheLancamentoManual));
+        } else {
+            await ClientModule.addTransaction(linha);
+        }
 
         // Aprende a classificação pro futuro, igual acontece no painel
         // do cliente — falha ao aprender não deve travar o lançamento
@@ -369,6 +402,7 @@ async function handleLancamentoManualAdmin(event) {
         event.target.reset();
         document.getElementById('lancamento-manual-data').value = getDataDeHojeFormatoInputAdmin();
         document.getElementById('lancamento-manual-descricao')?.focus();
+        atualizarDestinoLancamentoManual();
 
         await carregarUltimosLancamentosDoCliente(adminClienteSelecionadoId);
     } catch (err) {

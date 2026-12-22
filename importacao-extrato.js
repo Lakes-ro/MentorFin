@@ -579,6 +579,12 @@ async function processarArquivoImportacao() {
             });
         }
 
+        try {
+            carteirasImportacao = await AportesModule.carregarCarteiras(clienteId);
+        } catch (errCarteiras) {
+            console.warn('⚠️ Carteiras indisponíveis: aplicações entram só com a saída.', errCarteiras.message);
+            carteirasImportacao = null;
+        }
         renderizarTabelaRevisao();
 
         const totalDuplicadas = linhasImportacao.filter(l => l.duplicada).length;
@@ -689,6 +695,47 @@ function exibirStatusImportacao(mensagem, ehErro) {
     el.textContent = mensagem;
     el.classList.remove('hidden');
     el.classList.toggle('import-status--error', !!ehErro);
+}
+
+// ══════════════════════════════════════════════════════════════
+// APLICAÇÕES, RESGATES E APORTES DO EXTRATO (regras em aportes.js)
+// O extrato só mostra um lado. O outro entra na caixinha escolhida em
+// #importDestino, para o dinheiro não sumir do patrimônio.
+// ══════════════════════════════════════════════════════════════
+let carteirasImportacao = [];
+
+/** A linha é dinheiro indo para um investimento, ou voltando dele? */
+function mexeComInvestimento(linha) {
+    if (!linha.incluir || linha.duplicada) return false;
+    const grupo = (categoriasCacheImportacao || []).find(c => c.id === linha.categoriaId)?.grupo;
+    if (grupo === 'investimento') return linha.tipo === 'despesa';
+    return grupo === 'transferencia' && AportesModule.descricaoDeInvestimento(linha.descricao);
+}
+
+/** Carteira do extrato: a escolhida no app; no painel do mentor, a principal. */
+const carteiraDoExtrato = () => document.getElementById('importCarteira')?.value
+    || AportesModule.contaPrincipal(carteirasImportacao)?.id || '';
+
+function ligarDestinoDaImportacao() {
+    AportesModule.ligarCampo('importDestino', () => ({
+        clienteId: ClientModule.getClientId(),
+        carteiras: carteirasImportacao,
+        origemId:  carteiraDoExtrato(),
+        data:      linhasImportacao.map(l => l.data).filter(Boolean).sort()[0],
+        aoCriar:   async (nova) => {
+            if (typeof CarteirasModule !== 'undefined') await CarteirasModule.aoCriarDestino(nova);
+            carteirasImportacao = await AportesModule.carregarCarteiras(ClientModule.getClientId());
+        }
+    }));
+    document.getElementById('importCarteira')?.addEventListener('change', atualizarDestinoDaImportacao);
+}
+
+/** Mostra o campo só quando há linha de investimento marcada. Devolve se está visível. */
+function atualizarDestinoDaImportacao() {
+    const mostrar = carteirasImportacao !== null && linhasImportacao.some(mexeComInvestimento);
+    document.getElementById('importDestinoWrapper')?.classList.toggle('hidden', !mostrar);
+    if (mostrar && !CampoBuscaModule.textoPendente('importDestino')) AportesModule.preencher('importDestino');
+    return mostrar;
 }
 
 function esconderTabelaRevisao() {
@@ -1045,6 +1092,7 @@ function atualizarEstadoLinhaDom(tr, linha) {
     tr.classList.toggle('import-row--sem-categoria', !linha.duplicada && !linha.categoriaId);
     const celulaOrigem = tr.querySelector('.imp-c-origem');
     if (celulaOrigem) celulaOrigem.innerHTML = montarBadgeOrigemHtml(linha);
+    atualizarDestinoDaImportacao();
 }
 
 function renderizarTabelaRevisao() {
@@ -1095,6 +1143,7 @@ function renderizarTabelaRevisao() {
     }
 
     ligarEventosLinhasImportacao();
+    atualizarDestinoDaImportacao();
 }
 
 function escaparHtmlAtributo(texto) {
@@ -1109,6 +1158,7 @@ function ligarEventosLinhasImportacao() {
 
         tr.querySelector('.import-check-incluir')?.addEventListener('change', (e) => {
             linha.incluir = e.target.checked;
+            atualizarDestinoDaImportacao();
         });
         tr.querySelector('.import-input-data')?.addEventListener('change', (e) => {
             linha.data = e.target.value;
@@ -1156,6 +1206,7 @@ async function atualizarCategoriasNaTabelaImportacao() {
 }
 
 function initImportacaoExtrato() {
+    ligarDestinoDaImportacao();
     document.getElementById('btnProcessarImportacao')?.addEventListener('click', processarArquivoImportacao);
     document.getElementById('btnCancelarImportacao')?.addEventListener('click', cancelarImportacao);
     document.getElementById('btnConfirmarImportacao')?.addEventListener('click', confirmarImportacao);
@@ -1164,6 +1215,7 @@ function initImportacaoExtrato() {
         const marcarTodas = e.target.checked;
         linhasImportacao.forEach(l => { if (!l.duplicada) l.incluir = marcarTodas; });
         document.querySelectorAll('.import-check-incluir:not(:disabled)').forEach(chk => { chk.checked = marcarTodas; });
+        atualizarDestinoDaImportacao();
     });
 
     initPainelCategoria();
@@ -1258,6 +1310,19 @@ async function confirmarImportacao() {
         }
     }
 
+    // Descrição editada na tabela também pode mudar o que é investimento
+    const temInvestimento = atualizarDestinoDaImportacao();
+    const destinoId = temInvestimento ? document.getElementById('importDestino').value : '';
+    if (temInvestimento && !destinoId) {
+        const texto = CampoBuscaModule.textoPendente('importDestino');
+        UIModule.showError(texto
+            ? `“${texto}” não está na lista de carteiras. Escolha uma ou toque em “➕ Criar”.`
+            : 'Diga em qual caixinha ou investimento entram as aplicações deste extrato. Se ainda não existe, toque no campo e em “➕ Criar”.');
+        document.getElementById('importDestinoWrapper').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        CampoBuscaModule.focar('importDestino');
+        return;
+    }
+
     // Só no app do cliente: o painel do mentor não carrega as carteiras
     if (typeof ParcelasModule !== 'undefined') {
         const nomes = linhasParaSalvar.map(l => categoriasCacheImportacao.find(c => c.id === l.categoriaId)?.nome);
@@ -1270,21 +1335,31 @@ async function confirmarImportacao() {
     try {
         // Carteira de destino do extrato (seletor #importCarteira existe só no painel do
         // cliente). Sem ele — ex.: admin — o banco usa a principal.
-        const carteiraId = document.getElementById('importCarteira')?.value || null;
+        let carteiraId = document.getElementById('importCarteira')?.value || null;
+        const comPar = new Set(destinoId ? linhasParaSalvar.filter(mexeComInvestimento) : []);
+        if (comPar.size) {
+            const datas = [...comPar].map(l => l.data).sort();
+            carteiraId = carteiraId || await AportesModule.garantirOrigem(clientId, carteirasImportacao, datas[0]);
+            await AportesModule.garantirInicio(carteirasImportacao.find(c => c.id === destinoId), datas[0]);
+        }
 
-        const payload = linhasParaSalvar.map(linha => ({
-            client_id:        clientId,
-            categoria_id:     linha.categoriaId,
-            valor:            linha.valor,
-            data_competencia: linha.data,
-            descricao:        linha.descricao,
-            tipo:             linha.tipo,
-            origem:           'importacao',
-            import_hash:      linha.importHash,
-            ...(carteiraId ? { carteira_id: carteiraId } : {})
-        }));
+        // Um grupo por linha do extrato: aplicação e resgate levam junto a outra ponta
+        const grupos = linhasParaSalvar.map(linha => {
+            const registro = {
+                client_id:        clientId,
+                categoria_id:     linha.categoriaId,
+                valor:            linha.valor,
+                data_competencia: linha.data,
+                descricao:        linha.descricao,
+                tipo:             linha.tipo,
+                origem:           'importacao',
+                import_hash:      linha.importHash,
+                ...(carteiraId ? { carteira_id: carteiraId } : {})
+            };
+            return comPar.has(linha) ? AportesModule.montarPar(registro, destinoId, categoriasCacheImportacao) : [registro];
+        });
 
-        const { inseridas, duplicadasNoMomentoDeSalvar } = await salvarLoteComTratamentoDeDuplicados(payload);
+        const { inseridas, duplicadasNoMomentoDeSalvar } = await salvarLoteComTratamentoDeDuplicados(grupos);
 
         if (typeof RegrasAprendidasModule !== 'undefined') {
             for (const linha of linhasParaSalvar) {
@@ -1317,10 +1392,11 @@ async function confirmarImportacao() {
     }
 }
 
-async function salvarLoteComTratamentoDeDuplicados(payload) {
+/** grupos: [[linha]] ou [[linha, outra ponta]]. As duas pontas entram juntas ou nenhuma entra. */
+async function salvarLoteComTratamentoDeDuplicados(grupos) {
     try {
-        const inseridas = await DatabaseModule.addTransactionsBulk(payload);
-        return { inseridas: inseridas.length, duplicadasNoMomentoDeSalvar: 0 };
+        await DatabaseModule.addTransactionsBulk(grupos.flat());
+        return { inseridas: grupos.length, duplicadasNoMomentoDeSalvar: 0 };
     } catch (err) {
         const ehConflitoDeDuplicado = err.code === '23505' || /duplicate key|unique_import_hash/i.test(err.message || '');
         if (!ehConflitoDeDuplicado) throw err;
@@ -1329,9 +1405,9 @@ async function salvarLoteComTratamentoDeDuplicados(payload) {
         let inseridas = 0;
         let duplicadas = 0;
 
-        for (const linha of payload) {
+        for (const grupo of grupos) {
             try {
-                await DatabaseModule.addTransaction(linha);
+                await DatabaseModule.addTransactionsBulk(grupo);
                 inseridas++;
             } catch (erroLinha) {
                 const duplicada = erroLinha.code === '23505' || /duplicate key|unique_import_hash/i.test(erroLinha.message || '');

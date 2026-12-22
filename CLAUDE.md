@@ -28,8 +28,8 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 
 ### Ordem dos scripts (importa)
 
-- **Cliente:** config, seguranca, ciclo, ui, campo-busca, som, push, ver-senha, auth, database, dashboard, transactions, goals, planning, client, app, smart-input, regras-aprendidas, importacao-extrato, categoria-personalizada, mensagens-cliente, gamificacao, notifications, tour, parcelas, guia-lancamento, carteiras, viver-de-renda.
-- **Admin:** config, seguranca, admin, campo-busca, som, push, notificacoes-admin, contabilidade, categorias, privacidade, clientes, ciclo, gamificacao, dashboards, lancamentos-gestao, metas, planejamentos, razonete, smart-input, regras-aprendidas, importacao-extrato, lancamentos-admin, mensagens-admin, regras-admin.
+- **Cliente:** config, seguranca, ciclo, ui, campo-busca, som, push, ver-senha, auth, database, dashboard, transactions, goals, planning, client, app, smart-input, regras-aprendidas, importacao-extrato, categoria-personalizada, mensagens-cliente, gamificacao, notifications, tour, aportes, parcelas, guia-lancamento, carteiras, viver-de-renda.
+- **Admin:** config, seguranca, admin, campo-busca, aportes, som, push, notificacoes-admin, contabilidade, categorias, privacidade, clientes, ciclo, gamificacao, dashboards, lancamentos-gestao, metas, planejamentos, razonete, smart-input, regras-aprendidas, importacao-extrato, lancamentos-admin, mensagens-admin, regras-admin.
 - `importacao-pdf.js` **não** tem tag: `importacao-extrato.js` o carrega sob demanda.
 - `lancamentos-admin.js` cria versões de `ClientModule`, `DatabaseModule` e `UIModule` para o painel do mentor. Não carregue os originais em `admin.html`.
 
@@ -40,6 +40,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 | `app.js` | Inicialização do cliente, formulários, histórico e filtros, Perfil |
 | `campo-busca.js` | `CampoBuscaModule`: campo de digitar para buscar, usado em conta e categoria |
 | `carteiras.js` / `.css` | Carteiras: carrossel, criar, editar, arquivar, excluir, transferir, campos digitáveis |
+| `aportes.js` | `AportesModule`: guardar dinheiro como transferência (campo "Para onde foi o dinheiro?"), no cliente e no mentor |
 | `parcelas.js` | `ParcelasModule`: compras parceladas, faturas do cartão, campo de parcelas do formulário |
 | `guia-lancamento.js` | `GuiaLancamentoModule`: tutorial de como preencher a transação e frase de conferência antes de registrar |
 | `transactions.js`, `database.js` | Lista de lançamentos e acesso a dados |
@@ -58,7 +59,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 ### Digitar conta e categoria
 - Categoria e carteira são campos de texto: digitar filtra (sem diferença de acento ou maiúscula), ↑ ↓ e Enter escolhem, Esc fecha.
 - O valor de verdade continua no campo original (`#transCategory`, `#editTransCategory`, selects de carteira). O texto visível é só a busca.
-- Sem correspondência exata, a lista oferece "➕ Criar". Vale no registro, na edição e na revisão da importação. No painel do mentor, os campos de lançamento só buscam, não criam.
+- Sem correspondência exata, a lista oferece "➕ Criar". Vale no registro, na edição e na revisão da importação. No painel do mentor, os campos de lançamento só buscam, não criam; a exceção é o destino do aporte.
 - Texto digitado sem escolher **bloqueia o salvamento** (borda âmbar). Nunca salvar com a escolha anterior por baixo.
 - A lista abre com clique, digitação ou setas, e não ao receber foco pelo Tab (senão cobre o botão Registrar).
 - **Sugestão automática de categoria (função essencial, não pode se perder em mescla):** ao escrever a descrição, a categoria se preenche sozinha após 0,6 s de pausa ou ao sair do campo. Ordem: regra aprendida do cliente, regra global, sinônimo ou nome, regras fixas, semelhança.
@@ -97,6 +98,17 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - Ordem das listas de lançamentos: data mais recente primeiro e, no mesmo dia, o último registrado primeiro. As duas partes de uma transferência ficam juntas (saída, depois entrada). Lista nova de `transacoes` usa `ordenarLancamentos` (`config.js`), no cliente e no mentor.
 - Filtros Período, Tipo e Carteira se combinam. O de Carteira só aparece com 2 ou mais e inclui as arquivadas.
 - Transferência aparece nas duas carteiras. Lançamento sem `carteira_id` só aparece em "Todas".
+
+### Investir é mudar o dinheiro de lugar
+- Regra do Gama: investimento é troca de banco ou caixinha do próprio banco. **O patrimônio total não cai.**
+- Aporte = duas linhas com o mesmo `transferencia_id`, gravadas no mesmo insert: a **saída** (`despesa`, categoria do grupo `investimento`, com a meta) e a **entrada** no destino (`receita`, categoria de transferência, sem meta). Só a saída conta como "Investido"; a entrada nunca é renda. Não foi preciso mudar o banco.
+- Categoria de investimento pede o destino no registro, na edição, na importação e no painel do mentor. O app sugere a caixinha do mesmo banco ou o único investimento cadastrado; na dúvida deixa em branco e não salva sem resposta.
+- "Transferir" de uma conta para carteira `tipo = 'investimento'` grava o mesmo par de um aporte. Do investimento para a conta é **resgate**: transferência comum, não é renda e não reduz a meta sozinho (a pessoa acerta em Metas).
+- Editar pela entrada abre a saída. Trocar a categoria para uma que não é investimento apaga a entrada (`planejarEdicao`). Excluir uma parte exclui as duas (gatilho do banco).
+- Aporte antigo, sem destino, pode ser salvo assim; a edição avisa e deixa informar. Não corrija em massa sem o Gama decidir.
+- Extrato: "Aplicação" e "Resgate" classificados como transferência, e linhas com categoria de investimento, ganham a outra ponta na carteira de `#importDestino`. O `import_hash` fica só na linha do extrato.
+- Carteira sem saldo informado conta desde o aporte mais antigo (`garantirInicio`). Com saldo informado, o que veio antes já está nele.
+- Compra parcelada no cartão com categoria de investimento não pede destino.
 
 ### Investimento não é gasto
 - No banco, o aporte continua com `tipo = 'despesa'` (o dinheiro sai da carteira). Nas telas e nos cálculos, o grupo `investimento` é dinheiro **guardado** e fica fora de "Despesas", "Maiores Gastos" e do risco.
@@ -149,11 +161,15 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - **`compras_parceladas`:** `categorias.js` ainda consulta essa tabela, que não existe no banco (o erro é ignorado). As parcelas ficam em `transacoes`; remover a consulta quando o Gama confirmar que não há outra versão.
 - **Pagamento de fatura vindo do extrato:** entra como transferência só na conta; não abate a fatura do cartão. Usar "Pagar fatura".
 - **`carteiras-admin.js`:** citado em resumo antigo, nunca chegou ao repositório.
-- **Contrapartida de investimento na importação (RDB):** `carteiraDeDestino` e `irmaInvestimento` existem em `carteiras.js`, mas ninguém chama.
+- **Aportes e aplicações antigos sem destino:** continuam fora do patrimônio até o Gama decidir o que fazer.
 - **Banco, a conferir:** `trg_fn_definir_carteira` e `trg_fn_transferencia_espelho` são executáveis por `anon`; proteção contra senha vazada desligada; um grupo de categorias duplicadas.
 - **Ainda não testado:** banco real, extratos PDF reais, som e push em aparelhos. O ajuste do iPhone foi testado em Chromium com tamanho de iPhone, não em aparelho nem no Safari.
 
 ## 7. Histórico de mesclas
+
+### Dezembro de 2026: investimento como transferência
+- `irmaInvestimento` e `carteiraDeDestino` saíram de `carteiras.js` (ninguém chamava) e viraram `irmaInvestimento` e `contaPrincipal` em `aportes.js`, agora em uso.
+- Corrigido junto: no painel do mentor, a janela de editar lançamento abria atrás do dashboard.
 
 ### Dezembro de 2026: arquivos enviados + repositório
 - **Entrou dos envios:** simulador viver de renda, carrossel livre, filtro por carteira, som pendente, leitura de PDF melhorada.

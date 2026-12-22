@@ -35,6 +35,7 @@ const GestaoLancamentosAdmin = (() => {
   let emEdicao = null;          // transação sendo editada (null = nova)
   let categoriasDoCliente = []; // cache por cliente
   let categoriasDeQuem = null;
+  let carteirasDoCliente = []; // recarregadas a cada abertura do modal
 
   const esc = (s) => (typeof escaparHtml === 'function' ? escaparHtml(s) : String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'));
   const moeda = (v) => (typeof formatCurrency === 'function' ? formatCurrency(v) : `R$ ${Number(v).toFixed(2)}`);
@@ -59,7 +60,7 @@ const GestaoLancamentosAdmin = (() => {
     modal = document.createElement('div');
     modal.id = 'modal-editar-lancamento';
     modal.className = 'modal-overlay hidden';
-    modal.style.zIndex = '1200'; // por cima do modal do dashboard
+    modal.style.zIndex = '10060'; // por cima do modal do dashboard (.modal-overlay usa 10050)
     modal.innerHTML = `
       <div class="modal">
         <div class="modal-header">
@@ -82,6 +83,10 @@ const GestaoLancamentosAdmin = (() => {
           <div class="form-group">
             <label>Categoria</label>
             <select id="lanc-ed-categoria"></select>
+          </div>
+          <div class="form-group hidden" id="lanc-ed-destino-wrapper">
+            <label for="lanc-ed-destino">📈 Para onde foi o dinheiro?</label>
+            <select id="lanc-ed-destino"></select>
           </div>
           <div class="form-row-admin">
             <div class="form-group">
@@ -106,9 +111,17 @@ const GestaoLancamentosAdmin = (() => {
     document.body.appendChild(modal);
 
     CampoBuscaModule.ligarSelect('lanc-ed-categoria', { placeholder: '🔎 Digite a categoria (ex.: mercado)' });
+    AportesModule.ligarCampo('lanc-ed-destino', () => ({
+      clienteId: clienteDoModal(),
+      carteiras: carteirasDoCliente,
+      origemId: origemDoModal(),
+      data: modal.querySelector('#lanc-ed-data').value || hojeISO(),
+      aoCriar: async () => { carteirasDoCliente = await AportesModule.carregarCarteiras(clienteDoModal()); }
+    }));
+    modal.querySelector('#lanc-ed-categoria').addEventListener('change', () => atualizarDestino());
     modal.querySelectorAll('[data-acao="fechar"]').forEach(b => b.addEventListener('click', fechar));
     modal.addEventListener('click', (e) => { if (e.target === modal) fechar(); });
-    modal.querySelector('#lanc-ed-tipo').addEventListener('change', () => preencherCategorias(null));
+    modal.querySelector('#lanc-ed-tipo').addEventListener('change', () => { preencherCategorias(null); atualizarDestino(); });
     modal.querySelector('#lanc-ed-salvar').addEventListener('click', salvar);
     modal.querySelector('#lanc-ed-excluir').addEventListener('click', () => emEdicao && excluir(emEdicao));
     document.addEventListener('keydown', (e) => {
@@ -135,6 +148,21 @@ const GestaoLancamentosAdmin = (() => {
     CampoBuscaModule.sincronizar('lanc-ed-categoria');
   }
 
+  const clienteDoModal = () => emEdicao?.client_id || contexto().clienteId;
+  const origemDoModal  = () => emEdicao?.carteira_id || AportesModule.contaPrincipal(carteirasDoCliente)?.id || '';
+  const espelhoEmEdicao = () => AportesModule.espelhoDe(emEdicao, contexto().transacoesTodas);
+  const categoriaEscolhida = () => categoriasDoCliente.find(c => c.id === modal.querySelector('#lanc-ed-categoria').value);
+
+  /** Aporte pede o destino (aportes.js). Parcela de cartão fica de fora. */
+  const pedeDestino = () => categoriaEscolhida()?.grupo === 'investimento' && !emEdicao?.parcelamento_id;
+
+  function atualizarDestino(selecionado) {
+    modal.querySelector('#lanc-ed-destino-wrapper').classList.toggle('hidden', !pedeDestino());
+    // Na edição não sugere: o destino é um fato, e quem corrige tem de dizer qual foi
+    const atual = selecionado ?? (emEdicao ? modal.querySelector('#lanc-ed-destino').value : undefined);
+    AportesModule.preencher('lanc-ed-destino', { selecionado: atual });
+  }
+
   /**
    * Abre o modal. transacao = linha de `transacoes` (com id) para editar,
    * ou null para um lançamento novo do cliente do dashboard aberto.
@@ -145,10 +173,14 @@ const GestaoLancamentosAdmin = (() => {
     if (!clienteId) { showToast('Abra o dashboard de um cliente primeiro.', 'error'); return; }
 
     montarModal();
+    // Entrada de um aporte: edita a saída, que tem a categoria e o destino
+    transacao = AportesModule.aporteDoEspelho(transacao, ctx.transacoesTodas) || transacao;
     emEdicao = transacao ? { ...transacao, client_id: clienteId } : null;
 
-    try { await carregarCategorias(clienteId); }
-    catch (err) { showToast('Erro ao carregar categorias: ' + err.message, 'error'); return; }
+    try {
+      await carregarCategorias(clienteId);
+      carteirasDoCliente = await AportesModule.carregarCarteiras(clienteId);
+    } catch (err) { showToast('Erro ao carregar categorias e carteiras: ' + err.message, 'error'); return; }
 
     modal.querySelector('#lanc-ed-titulo').textContent = transacao ? '✏️ Editar lançamento' : '➕ Novo lançamento';
     modal.querySelector('#lanc-ed-cliente').textContent = ctx.clienteNome ? `Cliente: ${ctx.clienteNome}` : '';
@@ -157,6 +189,7 @@ const GestaoLancamentosAdmin = (() => {
     modal.querySelector('#lanc-ed-valor').value = transacao ? Math.abs(parseFloat(transacao.valor) || 0).toFixed(2) : '';
     modal.querySelector('#lanc-ed-data').value = (transacao?.data_competencia || hojeISO()).slice(0, 10);
     preencherCategorias(transacao?.categoria_id || null);
+    atualizarDestino(emEdicao ? espelhoEmEdicao()?.carteira_id || '' : undefined);
 
     const origem = modal.querySelector('#lanc-ed-origem');
     origem.textContent = !transacao ? 'Será registrado como lançamento feito pelo consultor.'
@@ -194,19 +227,36 @@ const GestaoLancamentosAdmin = (() => {
     const cat = categoriasDoCliente.find(c => c.id === categoriaId);
     if (!cat || cat.tipo !== tipo) { showToast('A categoria precisa ser do mesmo tipo do lançamento.', 'error'); return; }
 
+    const aporte = pedeDestino();
+    const destinoId = aporte ? modal.querySelector('#lanc-ed-destino').value : '';
+    const espelho = espelhoEmEdicao();
+    // Aporte antigo, de antes do destino existir, pode ser salvo sem ele
+    if (aporte && (CampoBuscaModule.textoPendente('lanc-ed-destino')
+        || (!destinoId && (espelho || !AportesModule.ehAporte(emEdicao))))) {
+      showToast('Escolha para onde foi o dinheiro: uma caixinha do mesmo banco ou outra conta.', 'error');
+      return;
+    }
+
     const btn = modal.querySelector('#lanc-ed-salvar');
     btn.disabled = true; btn.textContent = 'Salvando...';
     try {
       const campos = { tipo, descricao: descricao || null, categoria_id: categoriaId, valor, data_competencia: data };
-      let error;
+      if (destinoId) await AportesModule.garantirInicio(carteirasDoCliente.find(c => c.id === destinoId), data);
       if (emEdicao) {
-        ({ error } = await supabaseClient.from('transacoes').update(campos).eq('id', emEdicao.id));
+        const plano = AportesModule.planejarEdicao({
+          original: emEdicao, espelho, aporte, destinoId, categorias: categoriasDoCliente,
+          linha: { ...campos, client_id: emEdicao.client_id, origem: emEdicao.origem }
+        });
+        const { error } = await supabaseClient.from('transacoes').update({ ...campos, ...plano.campos }).eq('id', emEdicao.id);
+        if (error) throw error;
+        await plano.depois();
       } else {
-        ({ error } = await supabaseClient.from('transacoes').insert({
-          ...campos, client_id: ctx.clienteId, origem: 'lancamento_admin'
-        }));
+        const linha = { ...campos, client_id: ctx.clienteId, origem: 'lancamento_admin' };
+        if (destinoId) linha.carteira_id = await AportesModule.garantirOrigem(ctx.clienteId, carteirasDoCliente, data);
+        const { error } = await supabaseClient.from('transacoes')
+          .insert(destinoId ? AportesModule.montarPar(linha, destinoId, categoriasDoCliente) : linha);
+        if (error) throw error;
       }
-      if (error) throw error;
       showToast(emEdicao ? 'Lançamento atualizado!' : 'Lançamento registrado!');
       fechar();
       await aposAlterar();
@@ -219,7 +269,7 @@ const GestaoLancamentosAdmin = (() => {
 
   async function excluir(transacao) {
     const resumo = `${transacao.descricao || '(sem descrição)'} — ${moeda(Math.abs(transacao.valor))} em ${(transacao.data_competencia || '').slice(0, 10).split('-').reverse().join('/')}`;
-    if (!confirm(`Excluir este lançamento do cliente?\n\n${resumo}\n\nEsta ação não pode ser desfeita.`)) return;
+    if (!confirm(`Excluir este lançamento do cliente?\n\n${resumo}${transacao.transferencia_id ? '\n\nÉ uma troca entre carteiras: a saída e a entrada são excluídas juntas.' : ''}\n\nEsta ação não pode ser desfeita.`)) return;
     const { error } = await supabaseClient.from('transacoes').delete().eq('id', transacao.id);
     if (error) { showToast('Erro ao excluir: ' + error.message, 'error'); return; }
     showToast('Lançamento excluído.');
@@ -235,7 +285,7 @@ const GestaoLancamentosAdmin = (() => {
   let filtroTexto = '';
   let filtroTipo = '';
 
-  const ehAporte = (t) => t.tipo === 'despesa' && t.categorias?.grupo === 'investimento';
+  const { ehAporte } = AportesModule;
 
   function renderAba() {
     const lista = document.getElementById('lanc-gestao-lista');
@@ -253,7 +303,7 @@ const GestaoLancamentosAdmin = (() => {
 
     const info = document.getElementById('lanc-gestao-info');
     if (info) {
-      const tot = (tipo) => visiveis.filter(t => (ehAporte(t) ? 'investimento' : t.tipo) === tipo).reduce((s, t) => s + Math.abs(parseFloat(t.valor) || 0), 0);
+      const tot = (tipo) => visiveis.filter(t => t.categorias?.grupo !== 'transferencia' && (ehAporte(t) ? 'investimento' : t.tipo) === tipo).reduce((s, t) => s + Math.abs(parseFloat(t.valor) || 0), 0);
       info.textContent = `${visiveis.length} de ${todas.length} lançamento(s) · ${ctx.periodoLabel || ''} · entradas ${moeda(tot('receita'))} · gastos ${moeda(tot('despesa'))} · investido ${moeda(tot('investimento'))}`;
     }
 

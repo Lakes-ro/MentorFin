@@ -34,6 +34,12 @@ const GuiaLancamentoModule = (() => {
             texto: 'Escolha a conta que pagou ou recebeu. Débito, PIX ou dinheiro: a conta ou a carteira física. Comprou no crédito: escolha o cartão, e não a conta do banco.'
         },
         {
+            campo: 'transDestino',
+            alternativo: 'transCarteira', // só aparece com categoria de guardar dinheiro
+            titulo: 'Guardou ou investiu?',
+            texto: 'Com uma categoria de guardar dinheiro, aparece “Para onde foi o dinheiro?”. Escolha a caixinha do banco ou a conta em outro banco. Se ainda não existe, crie ali mesmo.'
+        },
+        {
             campo: 'transValue',
             titulo: 'Quanto foi?',
             texto: 'Digite o valor sem sinal de menos. Parcelou? Digite o valor TOTAL da compra: em 4x de R$ 100, digite 400.'
@@ -56,7 +62,8 @@ const GuiaLancamentoModule = (() => {
             itens: [
                 'Passou dinheiro entre as suas contas? Não lance aqui: use 🔄 Transferir, no Dashboard.',
                 'Pagou a fatura do cartão? Use “Pagar fatura”, no cartão. As compras já contaram como gasto.',
-                'Guardou dinheiro em uma meta? Lance aqui e escolha a meta que aparece abaixo da categoria.'
+                'Guardou dinheiro em uma meta? Lance aqui e escolha a meta que aparece abaixo da categoria.',
+                'Resgatou um investimento? Não é renda: use 🔄 Transferir, da caixinha para a conta.'
             ]
         }
     ];
@@ -155,6 +162,7 @@ const GuiaLancamentoModule = (() => {
             categoria: categoriasDoFormulario.find(c => c.id === el('transCategory').value) || null,
             carteira:  carteiras.find(c => c.id === el('transCarteira').value) || null,
             temCartao: carteiras.some(c => c.ativa && ParcelasModule.ehCartao(c)),
+            destino:   destinoVisivel('transDestino') ? carteiras.find(c => c.id === el('transDestino').value) || null : undefined,
             valor:     parseFloat(el('transValue').value) || 0,
             data:      el('transDate').value,
             meta:      el('transMetaWrapper').classList.contains('hidden') ? '' : el('transMeta').value
@@ -175,6 +183,9 @@ const GuiaLancamentoModule = (() => {
         const forte = (t) => `<strong>${esc(t)}</strong>`;
         const entrada = c.categoria.tipo === 'receita';
         const cartao = ParcelasModule.ehCartao(c.carteira);
+        if (c.destino) {
+            return `📈 Guardando ${forte(UIModule.formatCurrency(c.valor))}${c.carteira ? `, de ${forte(c.carteira.nome)}` : ''} para ${forte(c.destino.nome)}, no dia ${forte(ParcelasModule.dataBR(c.data))}. Seu patrimônio continua igual.`;
+        }
         const partes = [
             `${entrada ? '🟢 Entrada' : '🔴 Saída'} de ${forte(UIModule.formatCurrency(c.valor))} em ${forte(c.categoria.nome)}`,
             c.carteira ? `${cartao ? (entrada ? 'em' : 'pago com') : entrada ? 'na carteira' : 'da carteira'} ${forte(c.carteira.nome)}` : '',
@@ -207,6 +218,7 @@ const GuiaLancamentoModule = (() => {
         };
         if (!semEscolha('transCategory', 'uma categoria') && !c.categoria) pendentes.push('a categoria');
         semEscolha('transCarteira', 'uma carteira');
+        if (c.destino !== undefined && !semEscolha('transDestino', 'uma carteira') && !c.destino) pendentes.push('para onde foi o dinheiro');
         if (c.valor <= 0) pendentes.push('o valor');
         if (!c.data) pendentes.push('a data');
 
