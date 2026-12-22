@@ -94,6 +94,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - Avisos na tela (`UIModule.showMessage`) precisam do `display: block` em `ui.js`: a classe `.message` do `style.css` nasce com `display: none`, e sem isso nenhum aviso aparece.
 
 ### Histórico
+- Ordem das listas de lançamentos: data mais recente primeiro e, no mesmo dia, o último registrado primeiro. As duas partes de uma transferência ficam juntas (saída, depois entrada). Lista nova de `transacoes` usa `ordenarLancamentos` (`config.js`), no cliente e no mentor.
 - Filtros Período, Tipo e Carteira se combinam. O de Carteira só aparece com 2 ou mais e inclui as arquivadas.
 - Transferência aparece nas duas carteiras. Lançamento sem `carteira_id` só aparece em "Todas".
 

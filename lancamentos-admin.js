@@ -384,13 +384,11 @@ async function carregarUltimosLancamentosDoCliente(clienteId) {
 
     container.innerHTML = '<p class="empty-state">Carregando...</p>';
 
-    const { data, error } = await supabaseClient
+    const { data, error } = await ordenarLancamentos(supabaseClient
         .from('transacoes')
         .select('id, valor, tipo, descricao, data_competencia, created_at, categorias(nome)')
         .eq('client_id', clienteId)
-        .lte('data_competencia', CicloModule.fimDoPeriodoAtual()) // sem parcelas futuras
-        .order('data_competencia', { ascending: false })
-        .order('created_at', { ascending: false })
+        .lte('data_competencia', CicloModule.fimDoPeriodoAtual())) // sem parcelas futuras
         .limit(8);
 
     if (error) {
