@@ -150,6 +150,7 @@ const ParcelasModule = (() => {
 
     function atualizarFormulario() {
         atualizarCampoDeParcelas();
+        atualizarCampoDeData();
         if (typeof atualizarDestinoDoAporte === 'function') atualizarDestinoDoAporte();
         if (typeof GuiaLancamentoModule !== 'undefined') GuiaLancamentoModule.aoMudarFormulario();
     }
@@ -160,14 +161,13 @@ const ParcelasModule = (() => {
         if (!wrapper) return;
 
         const cartao = cartaoEscolhido();
-        const ehReceita = typeof categoriasDoFormulario !== 'undefined'
-            && categoriasDoFormulario.find(c => c.id === el('transCategory')?.value)?.tipo === 'receita';
+        const categoria = typeof categoriasDoFormulario !== 'undefined'
+            ? categoriasDoFormulario.find(c => c.id === el('transCategory')?.value) : null;
+        const ehReceita = categoria?.tipo === 'receita';
+        const semCompra = ehReceita || ['investimento', 'transferencia'].includes(categoria?.grupo);
         const mostrar = !!cartao && !ehReceita;
         wrapper.classList.toggle('hidden', !mostrar);
-
-        const semCartao = typeof CarteirasModule !== 'undefined' && CarteirasModule.estaDisponivel()
-            && !CarteirasModule.getCarteiras().some(c => ehCartao(c) && c.ativa);
-        el('transCadastrarCartao')?.classList.toggle('hidden', !semCartao);
+        el('transParcelarAtalho').classList.toggle('hidden', !!cartao || semCompra || !CarteirasModule.estaDisponivel());
 
         const selParcelas = el('transParcelas');
         if (!mostrar) selParcelas.value = '1';
@@ -204,6 +204,23 @@ const ParcelasModule = (() => {
             ? `${n} parcelas de ${fmt(valores[0])}`
             : `${n} parcelas: as primeiras de ${fmt(valores[0])} e as outras de ${fmt(valores[n - 1])}`;
         UIModule.setText('transParcelasResumo', `${texto}, de ${nomeDaFatura(selFatura.value)} a ${nomeDaFatura(ultima)}.`);
+    }
+
+    /**
+     * Atalho "Comprou parcelado?": escolhe o cartão e mostra "Em quantas vezes?".
+     * Sem cartão, abre o cadastro. Com vários, abre a lista para a pessoa conferir qual foi.
+     */
+    function abrirParcelamento() {
+        const cartoes = CarteirasModule.getCarteiras().filter(c => ehCartao(c) && c.ativa);
+        if (!cartoes.length) { CarteirasModule.abrirNovoCartao('', 'transCarteira'); return; }
+        const select = el('transCarteira');
+        select.value = cartoes[0].id;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        CampoBuscaModule.sincronizar('transCarteira');
+        if (cartoes.length > 1) {
+            CampoBuscaModule.focar('transCarteira');
+            el('transCarteiraBusca').click();
+        } else el('transParcelas').focus();
     }
 
     /** Parcelamento escolhido no formulário, ou null se for à vista. */
@@ -284,7 +301,7 @@ const ParcelasModule = (() => {
                     <button type="button" class="modal__close-btn" data-alcance="" aria-label="Fechar">✕</button>
                 </header>
                 <div class="modal__body">
-                    <p class="cart-dica">“${esc(t.descricao || t.categorias?.nome || 'Compra')}”, parcela ${t.parcela_num} de ${t.parcela_total}. O que você quer excluir? Isso não pode ser desfeito.</p>
+                    <p class="cart-dica">“${esc(t.descricao || nomeNaTela(t.categorias) || 'Compra')}”, parcela ${t.parcela_num} de ${t.parcela_total}. O que você quer excluir? Isso não pode ser desfeito.</p>
                     <div class="parc-opcoes">
                         <button type="button" class="btn btn--logout" data-alcance="todas">A compra inteira</button>
                         ${resto > 0 && t.parcela_num > 1 ? '<button type="button" class="btn btn--secondary" data-alcance="proximas">Esta parcela e as próximas</button>' : ''}
@@ -331,7 +348,7 @@ const ParcelasModule = (() => {
                     <span class="parc-fatura__valor">${f.restante > 0 ? fmt(f.restante) : '✓ Paga'}${f.pago > 0 && f.restante > 0 ? `<small>de ${fmt(f.total)}</small>` : ''}</span>
                 </summary>
                 <ul>${f.itens.map(i => `
-                    <li><span>${i.inicial ? 'Fatura que já estava aberta' : esc(i.transacao.descricao || i.transacao.categorias?.nome || 'Compra')}
+                    <li><span>${i.inicial ? 'Fatura que já estava aberta' : esc(i.transacao.descricao || nomeNaTela(i.transacao.categorias) || 'Compra')}
                         ${ehParcela(i.transacao) ? `<em>${i.transacao.parcela_num}/${i.transacao.parcela_total}</em>` : ''}</span>
                         <span>${fmt(i.valor)}</span></li>`).join('')}</ul>
             </details>`;
@@ -354,7 +371,7 @@ const ParcelasModule = (() => {
     return {
         dividirValor, somarMeses, vencimento, faturaDaCompra, calcularFaturas, resumoDoCartao, nomeDaFatura, montarParcelas,
         ehCartao, ehParcela, rotulo, dataBR,
-        atualizarFormulario, lerFormulario, confirmarGastoComFatura,
+        atualizarFormulario, abrirParcelamento, lerFormulario, confirmarGastoComFatura,
         avisoNaEdicao, atualizarCompra, abrirExclusao, faturasHtml
     };
 })();

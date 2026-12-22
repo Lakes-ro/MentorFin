@@ -92,6 +92,13 @@ function toggleHistoricoCard() {
     if (icone) icone.textContent = estaEscondido ? '▸' : '▾';
 }
 
+/** Abre/fecha o bloco indicado em aria-controls (importação e filtros do Histórico). */
+function alternarBloco(botao) {
+    const fechado = document.getElementById(botao.getAttribute('aria-controls')).classList.toggle('hidden');
+    botao.setAttribute('aria-expanded', String(!fechado));
+    botao.querySelector('.collapse-icon').textContent = fechado ? '▸' : '▾';
+}
+
 /**
  * Ativa uma secção do painel do cliente e executa os efeitos colaterais
  * associados a ela (ex: carregar categorias ao abrir Transações).
@@ -110,6 +117,7 @@ function ativarSecaoCliente(sectionId) {
         if (typeof initForm === 'function') {
             initForm(false);
         }
+        atualizarCampoDeData();
         GuiaLancamentoModule.aoAbrirTela();
     }
 
@@ -822,8 +830,17 @@ function formatarDataLocal(d) {
     return `${ano}-${mes}-${dia}`;
 }
 
+/** Com os filtros fechados, o botão diz o que está filtrado. */
+function atualizarResumoDoFiltro() {
+    const ativos = [['histPeriodoRapido', 'todos'], ['histFiltroTipo', ''], ['histFiltroCarteira', '']]
+        .map(([id, padrao]) => { const s = document.getElementById(id); return s && s.value !== padrao ? s.selectedOptions[0]?.textContent : ''; })
+        .filter(Boolean);
+    UIModule.setText('histFiltroResumo', ativos.length ? `🔍 Filtro: ${ativos.join(' · ')}` : '🔍 Filtrar');
+}
+
 function renderClientTransactionHistory() {
     const filtro = getFiltroHistoricoAtual();
+    atualizarResumoDoFiltro();
     TransactionsModule.renderTransactions('transactionHistoryList', filtro, clienteTransacoesCache);
 }
 
@@ -1110,6 +1127,31 @@ function avisarSemDescricao(campoId) {
     return true;
 }
 
+// ── DATA DO LANÇAMENTO ──
+// Hoje: só uma linha "📅 Hoje". Outro dia, data vazia ou toque em "Trocar data": o campo aparece.
+let campoDeDataAberto = false;
+
+function atualizarCampoDeData() {
+    const campo = document.getElementById('transDate');
+    if (!campo) return;
+    // Vazio também aparece: o navegador precisa poder apontar o erro
+    const mostrar = campoDeDataAberto || campo.value !== getDataDeHojeFormatoInput();
+    document.getElementById('transDateWrapper').classList.toggle('hidden', !mostrar);
+    document.getElementById('transDataAtalho').classList.toggle('hidden', mostrar);
+}
+
+function abrirCampoDeData() {
+    campoDeDataAberto = true;
+    atualizarCampoDeData();
+    document.getElementById('transDate').focus();
+}
+
+/** Lançamento registrado: a data volta para hoje, e o campo se recolhe. */
+function recolherCampoDeData() {
+    campoDeDataAberto = false;
+    atualizarCampoDeData();
+}
+
 // ── ADICIONAR TRANSAÇÃO (CLIENTE) ──
 
 async function handleAddTransaction(event) {
@@ -1146,6 +1188,7 @@ async function handleAddTransaction(event) {
     const guardando = destinoVisivel('transDestino');
     const destinoId = guardando ? document.getElementById('transDestino').value : '';
     if (guardando && !destinoId && avisarSemDestino('transDestino')) return;
+    if (avisarMetaNaoCriada()) return;
 
     try {
         const categorias = await DatabaseModule.getCategorias();
@@ -1207,6 +1250,7 @@ async function handleAddTransaction(event) {
         if (typeof initForm === 'function') {
             initForm(true);
         }
+        recolherCampoDeData();
 
         atualizarSeletorDeMeta('transCategory', 'transMetaWrapper', 'transMeta');
 
@@ -1232,12 +1276,14 @@ async function atualizarSeletorDeMeta(idCategoriaHidden, idWrapper, idSelect, me
     const select          = document.getElementById(idSelect);
     const categoriaAtual  = document.getElementById(idCategoriaHidden)?.value;
     if (!wrapper || !select) return;
-
-    if (!categoriaAtual) {
+    const podeCriar = idSelect === 'transMeta';
+    const esconder  = () => {
         wrapper.classList.add('hidden');
         select.value = '';
-        return;
-    }
+        if (podeCriar) mostrarNovaMeta();
+    };
+
+    if (!categoriaAtual) { esconder(); return; }
 
     try {
         const categorias = typeof getCategoriasParaClassificacao === 'function'
@@ -1246,31 +1292,25 @@ async function atualizarSeletorDeMeta(idCategoriaHidden, idWrapper, idSelect, me
 
         const categoria = categorias.find(c => c.id === categoriaAtual);
 
-        if (!categoria || categoria.grupo !== 'investimento') {
-            wrapper.classList.add('hidden');
-            select.value = '';
-            return;
-        }
+        if (!categoria || categoria.grupo !== 'investimento') { esconder(); return; }
 
         const clientId = ClientModule.getClientId();
         const metas    = await DatabaseModule.getMetasByClient(clientId);
 
-        if (!metas.length) {
-            wrapper.classList.add('hidden');
-            select.value = '';
-            return;
-        }
+        if (!metas.length && !podeCriar) { esconder(); return; }
 
         const valorSelecionadoAntes = metaInicial !== undefined ? metaInicial : select.value;
 
         select.innerHTML = '<option value="">Nenhuma meta</option>' +
-            metas.map(m => `<option value="${m.id}">${escaparHtml(m.nome)}</option>`).join('');
+            metas.map(m => `<option value="${m.id}">${escaparHtml(m.nome)}</option>`).join('') +
+            (podeCriar ? `<option value="${CRIAR_META}">➕ Criar meta</option>` : '');
 
-        if (valorSelecionadoAntes && metas.some(m => m.id === valorSelecionadoAntes)) {
+        if (valorSelecionadoAntes && [...select.options].some(o => o.value === valorSelecionadoAntes)) {
             select.value = valorSelecionadoAntes;
         }
 
         wrapper.classList.remove('hidden');
+        if (podeCriar) mostrarNovaMeta();
     } catch (err) {
         console.error('❌ atualizarSeletorDeMeta:', err.message);
         wrapper.classList.add('hidden');
@@ -1279,6 +1319,49 @@ async function atualizarSeletorDeMeta(idCategoriaHidden, idWrapper, idSelect, me
             select.innerHTML = '<option value="">Nenhuma meta</option>';
             if (metaInicial) select.add(new Option('Meta atual', metaInicial, true, true));
         }
+    }
+}
+
+// ── Criar meta sem sair do lançamento (última opção de #transMeta) ──
+const CRIAR_META = 'criar';
+
+function mostrarNovaMeta(focar = false) {
+    const criando = document.getElementById('transMeta').value === CRIAR_META;
+    document.getElementById('novaMetaCampos').classList.toggle('hidden', !criando);
+    if (criando && focar) document.getElementById('novaMetaNome').focus();
+}
+
+/** true (e avisa) se a pessoa pediu "Criar meta" e ainda não criou: não registra sem a meta em silêncio. */
+function avisarMetaNaoCriada() {
+    if (document.getElementById('transMeta').value !== CRIAR_META) return false;
+    UIModule.showError('Toque em “Criar meta” para terminar, ou escolha “Nenhuma meta”.');
+    document.getElementById('novaMetaNome').focus();
+    return true;
+}
+
+async function criarMetaNoLancamento() {
+    const campoNome  = document.getElementById('novaMetaNome');
+    const campoValor = document.getElementById('novaMetaValor');
+    const nome  = campoNome.value.trim();
+    const valor = parseFloat(campoValor.value);
+    if (!nome)        { UIModule.showError('Dê um nome para a meta.'); campoNome.focus(); return; }
+    if (!(valor > 0)) { UIModule.showError('Diga quanto quer juntar.'); campoValor.focus(); return; }
+
+    const btn = document.getElementById('btnNovaMeta');
+    if (btn.disabled) return; // Enter repetido não cria duas
+    btn.disabled = true;
+    try {
+        const clientId = ClientModule.getClientId();
+        const meta = await ClientModule.addGoal({ client_id: clientId, nome, valor_necessario: valor, valor_economizado: 0 });
+        campoNome.value = campoValor.value = '';
+        await atualizarSeletorDeMeta('transCategory', 'transMetaWrapper', 'transMeta', meta.id);
+        UIModule.showSuccess(`Meta “${nome}” criada e escolhida!`);
+        GoalsModule.renderGoals('clientMetasList', await GoalsModule.loadClientGoals(clientId));
+    } catch (error) {
+        console.error('❌ criarMetaNoLancamento:', error);
+        UIModule.showError('Erro ao criar meta');
+    } finally {
+        btn.disabled = false;
     }
 }
 
@@ -1387,6 +1470,25 @@ const GRUPO_LABEL_SELECT = {
     renda:          '📈 Dinheiro que entrou'
 };
 
+/** Nome no banco → palavras que o cliente entende. O nome original continua valendo na busca. */
+const NOMES_SIMPLES = {
+    'Aporte em Investimentos':   'Guardar dinheiro',
+    'Fundo para Troca de Carro': 'Guardar para trocar de carro',
+    'Fundo para Viagens':        'Guardar para viagens',
+    'Rendimentos de Renda Fixa': 'Rendimento (poupança, CDB)',
+    'Dividendos':                'Dividendos (lucro de ações)'
+};
+
+/** Nome curto dos grupos nas listas do cliente (Histórico e importação). */
+const GRUPO_LABEL_CLIENTE = {
+    essencial:      '🏠 Contas obrigatórias',
+    estilo_de_vida: '🎯 Lazer e compras',
+    investimento:   '💰 Dinheiro guardado',
+    divida:         '💳 Parcelas e dívidas',
+    transferencia:  '🔄 Entre suas contas',
+    renda:          '📈 Dinheiro que entrou'
+};
+
 const PLACEHOLDER_CATEGORIA = '🔎 Digite a categoria (ex.: mercado)';
 
 // Grupos de despesa primeiro (fluxo do dia a dia), renda por último. A
@@ -1416,14 +1518,14 @@ function setCategorySelectState(state, categorias = []) {
 function itensDeCategoria() {
     const pos = (g) => { const i = ORDEM_GRUPOS.indexOf(g); return i === -1 ? 99 : i; };
     return [...categoriasDoFormulario]
-        .sort((a, b) => (pos(a.grupo) - pos(b.grupo)) || a.nome.localeCompare(b.nome, 'pt-BR'))
+        .sort((a, b) => (pos(a.grupo) - pos(b.grupo)) || nomeNaTela(a).localeCompare(nomeNaTela(b), 'pt-BR'))
         .map(c => ({
             id:     c.id,
-            nome:   c.nome,
+            nome:   nomeNaTela(c),
             grupo:  GRUPO_LABEL_SELECT[c.grupo] || c.grupo || 'Outras',
             rotulo: c.tipo === 'receita' ? 'entrada' : 'saída',
-            // também encontra por sinônimo, código contábil e nome do grupo
-            busca:  [...(c.palavras_chave || []), c.codigo_contabil, GRUPO_LABEL_SELECT[c.grupo]].filter(Boolean).join(' ')
+            // também encontra pelo nome original, sinônimo, código contábil e nome do grupo
+            busca:  [c.nome, ...(c.palavras_chave || []), c.codigo_contabil, GRUPO_LABEL_SELECT[c.grupo]].filter(Boolean).join(' ')
         }));
 }
 
@@ -1480,7 +1582,10 @@ function initCamposDeCategoria() {
                 if (idCategoria === 'transCategory') ParcelasModule.atualizarFormulario();
                 else atualizarDestinoNaEdicao();
             },
-            opcoesDeCriar: (texto) => (typeof opcoesDeCriarCategoria === 'function' ? opcoesDeCriarCategoria(texto, categoriasDoFormulario) : [])
+            criarSemTexto: idCategoria === 'transCategory',
+            opcoesDeCriar: (texto) => texto
+                ? opcoesDeCriarCategoria(texto, categoriasDoFormulario)
+                : [{ rotulo: 'Criar categoria personalizada', criar: () => { abrirModalNovaCategoria(); return null; } }]
         });
     });
 

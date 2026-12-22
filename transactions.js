@@ -32,17 +32,6 @@
 const TransactionsModule = (() => {
     let allTransactions = [];
 
-    // Rótulos legíveis para o campo `categorias.grupo` (essencial |
-    // estilo_de_vida | investimento | divida | transferencia | renda).
-    const GRUPO_LABEL = {
-        essencial:      'Essencial',
-        estilo_de_vida: 'Estilo de Vida',
-        investimento:   'Investimento',
-        divida:         'Dívida/Financiamento',
-        transferencia:  'Transferência Interna',
-        renda:          'Renda'
-    };
-
     const esc = (texto) => (typeof escaparHtml === 'function' ? escaparHtml(texto) : String(texto ?? ''));
 
     const ehAporte = (t) => t.tipo === 'despesa' && t.categorias?.grupo === 'investimento';
@@ -53,8 +42,8 @@ const TransactionsModule = (() => {
             : '—';
 
         const clienteNome   = t.clientes?.nome     || '';
-        const categoriaNome = t.categorias?.nome   || 'Sem categoria';
-        const grupoLabel    = GRUPO_LABEL[t.categorias?.grupo] || '';
+        const categoriaNome = nomeNaTela(t.categorias) || 'Sem categoria';
+        const grupoLabel    = GRUPO_LABEL_CLIENTE[t.categorias?.grupo] || '';
         // Nome da carteira (só aparece quando o cliente tem 2+ carteiras)
         const carteiraNome  = (typeof CarteirasModule !== 'undefined') ? CarteirasModule.nomeDaCarteira(t.carteira_id) : '';
         const linhaCategoria = [grupoLabel, carteiraNome ? '🏦 ' + carteiraNome : ''].filter(Boolean).join(' · ');

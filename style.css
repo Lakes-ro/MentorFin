@@ -1132,7 +1132,9 @@ input::placeholder {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  white-space: nowrap;
+  max-width: 100%;
+  line-height: 1.35;
+  white-space: normal;
 }
 
 .import-review__origem-badge--aprendida  { background: rgba(0, 245, 160, 0.14); color: #4ade80; }
@@ -2395,16 +2397,31 @@ input::placeholder {
 
 @media (max-width: 640px) {
   .import-review__table tbody tr {
-    grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: 24px minmax(145px, 1.2fr) minmax(0, 1fr);
     grid-template-areas:
       "check desc  desc"
       ".     data  valor"
-      ".     tipo  origem"
-      ".     cat   cat";
+      ".     tipo  tipo"
+      ".     cat   cat"
+      ".     origem origem";
   }
   .imp-c-origem { text-align: left; }
   /* 16px evita o zoom automático do iPhone ao tocar no campo */
   .import-review__table .imp-c input, .import-review__table .imp-c select { font-size: 16px; }
+  /* em tela estreita, a data não cabia inteira */
+  .import-review__table .imp-c-data input, .import-review__table .imp-c-valor input { padding-left: 8px; padding-right: 8px; }
+}
+@media (max-width: 374px) {
+  .import-review__table tbody tr {
+    grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "check desc  desc"
+      ".     data  data"
+      ".     valor tipo"
+      ".     cat   cat"
+      ".     origem origem";
+  }
+  .import-review__table .imp-c-tipo select { padding-left: 8px; }
 }
 
 /* ══════════════════════════════════════════════════════════════

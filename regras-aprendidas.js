@@ -258,13 +258,13 @@ function preencherCategoriaNoFormulario(categoria, prefixoMensagem) {
     if (categoriaTravadaPeloUsuario()) { setSmartInputEstadoVisual('limpar'); return; }
 
     definirCategoriaNoCampo('transCategory', categoria.id);
-    setSmartInputEstadoVisual('sugestao', categoria.nome);
+    setSmartInputEstadoVisual('sugestao', nomeNaTela(categoria));
 
     TransactionFormState.tipo          = categoria.tipo;
     TransactionFormState.categoriaId   = categoria.id;
     TransactionFormState.categoriaNome = categoria.nome;
 
-    UIModule.showMessage(`${prefixoMensagem}: ${categoria.nome}`, 'success', 2500);
+    UIModule.showMessage(`${prefixoMensagem}: ${nomeNaTela(categoria)}`, 'success', 2500);
 
     // Vínculo com Meta/Caixinha (app.js): reavalia se a categoria
     // aprendida é do grupo 'investimento' e, se for, mostra o seletor

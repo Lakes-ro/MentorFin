@@ -339,7 +339,7 @@ const REGRAS_CLASSIFICACAO_LOCAL = [
     // ── Investimento ──
     [/previd[eê]ncia/i,                                             'despesa', 'Previdência Privada'],
     [/reserva|poupan[çc]a|emerg[eê]ncia|tesouro selic|cdb/i,        'despesa', 'Reserva de Emergência'],
-    [/investimento|aporte|a[çc][oõ]es|fii\b/i,                      'despesa', 'Aporte em Investimentos'],
+    [/investimento|aporte|guard(?:ar|ei|ando) (?:o |um |meu )?dinheiro|a[çc][oõ]es|fii\b/i,                 'despesa', 'Aporte em Investimentos'],
 
     // ── Essencial ──
     [/luz\b|energia el[eé]trica/i,                                    'despesa', 'Energia Elétrica'],
@@ -456,6 +456,7 @@ function setSmartDate(forcar = false) {
     }
 
     TransactionFormState.data = campoData.value;
+    if (typeof atualizarCampoDeData === 'function') atualizarCampoDeData();
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -526,29 +527,20 @@ async function preencherFormularioComClassificacao(resultado) {
     if (match) {
         definirCategoriaNoCampo('transCategory', match.id);
 
-        const nomeExibido = resultado.confiancaAlta === false ? `${match.nome} (confira)` : match.nome;
+        const nomeExibido = resultado.confiancaAlta === false ? `${nomeNaTela(match)} (confira)` : nomeNaTela(match);
         setSmartInputEstadoVisual('sugestao', nomeExibido);
 
         TransactionFormState.tipo          = match.tipo;
         TransactionFormState.categoriaId   = match.id;
         TransactionFormState.categoriaNome = match.nome;
 
-        if (resultado.palavraChave) {
-            if (resultado.confiancaAlta === false) {
-                UIModule.showMessage(`🔎 Sugestão por semelhança: ${match.nome} — confira antes de salvar`, 'info', 4500);
-            } else {
-                UIModule.showMessage(`🔑 Categoria reconhecida por sinônimo: ${match.nome}`, 'success', 2500);
-            }
-        } else if (resultado.local) {
-            UIModule.showMessage(`🤖 Categoria sugerida: ${match.nome}`, 'success', 2500);
-        } else if (resultado.fallback) {
+        // A linha de dica já diz o que foi sugerido. O aviso flutuante fica só para o caso incerto.
+        if (resultado.fallback) {
             UIModule.showMessage(
                 'Não consegui identificar a categoria com certeza. Confira antes de salvar.',
                 'info',
                 4000
             );
-        } else {
-            UIModule.showMessage(`🤖 Categoria sugerida: ${match.nome}`, 'success', 2500);
         }
 
         if (typeof atualizarSeletorDeMeta === 'function') {
@@ -561,8 +553,6 @@ async function preencherFormularioComClassificacao(resultado) {
         TransactionFormState.tipo          = null;
         TransactionFormState.categoriaId   = null;
         TransactionFormState.categoriaNome = null;
-
-        UIModule.showError('Não consegui sugerir uma categoria para essa descrição. Selecione manualmente.');
     }
 }
 

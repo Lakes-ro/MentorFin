@@ -88,10 +88,19 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - Editar uma parcela: descrição, categoria e carteira mudam em todas; valor e data, só nela. Excluir pergunta: compra inteira, esta e as próximas, ou só esta. No painel do mentor, editar e excluir valem só para a parcela.
 - `calcularFaturas` usa o mesmo recorte da view `v_carteiras_saldo`: a soma do que falta pagar tem de bater com o saldo do cartão.
 
+### Tela de lançamento simples
+- **A tela mostra só o básico, e o resto aparece quando precisa** (preocupação do Gama com poluição visual). À vista: descrição, valor, categoria e conta. A linha "💳 Cartão · Comprou parcelado?", abaixo da conta, fica sempre à vista em gastos (pedido do Gama), e some em renda, transferência e dinheiro guardado: escolhe o cartão e mostra as parcelas, ou abre o cadastro se não houver cartão (`abrirParcelamento`). Os campos de parcela só aparecem com cartão escolhido; destino e meta só ao guardar dinheiro. Campo ou texto novo segue a mesma regra.
+- Ao guardar dinheiro, a lista de metas termina em "➕ Criar meta" (pedido do Gama): nome e valor ali mesmo, e a meta criada já fica escolhida. Aparece mesmo para quem não tem meta. Pedir e não terminar bloqueia o registro (`avisarMetaNaoCriada`). Na edição, a lista só escolhe.
+- **Palavras do dia a dia** (Gama: quase ninguém sabe o que é "aporte"). O cliente vê o nome simples da categoria (`NOMES_SIMPLES`, em `app.js`) por `nomeNaTela(categoria)` (`config.js`): "Aporte em Investimentos" aparece como "Guardar dinheiro". O nome no banco não muda, e regras, comparações e gravação usam `categoria.nome`. Quem digita "aporte" continua achando. O mentor vê o nome do banco. Texto novo para o cliente não usa jargão.
+- A data é uma linha "📅 Hoje · Trocar data". O campo aparece para outro dia ou data vazia (`atualizarCampoDeData`, em `app.js`) e se recolhe depois de registrar.
+- "Criar categoria personalizada" e "Cadastrar cartão de crédito" (para quem não tem cartão) ficam no pé da lista de cada campo, não como links soltos.
+- Importar extrato e os filtros do Histórico nascem fechados (`alternarBloco`). Com filtro ativo, o botão diz qual é.
+- A sugestão de categoria aparece só na linha abaixo do campo, sem aviso flutuante repetido.
+
 ### Ajuda ao lançar
 - **A descrição é obrigatória** para registrar e para salvar a edição no app do cliente (pedido do Gama); só espaços não vale. Exceção: editar uma transferência entre carteiras. No painel do mentor ela continua opcional.
-- O tutorial abre sozinho na 1ª vez em Transações (por aparelho) e volta em "❓ Como preencher". A caixa fica abaixo do campo, sem cobrir a tela. Mudou um campo do formulário? Atualize `PASSOS`.
-- A conferência antes de Registrar mostra o que vai ser lançado, o que falta e um aviso de engano comum. Ela só orienta; quem bloqueia é `handleAddTransaction`.
+- O tutorial abre sozinho na 1ª vez em Transações (por aparelho) e volta em "❓ Ajuda". Passo com `soSeVisivel` só entra se o campo estiver na tela. A caixa fica abaixo do campo, sem cobrir a tela. Mudou um campo do formulário? Atualize `PASSOS`.
+- A conferência antes de Registrar mostra o que vai ser lançado e avisa de engano comum. O que falta só é listado depois de tocar em Registrar, com a ajuda aberta ou se o texto digitado não existe na lista. Ela só orienta; quem bloqueia é `handleAddTransaction`.
 - Avisos na tela (`UIModule.showMessage`) precisam do `display: block` em `ui.js`: a classe `.message` do `style.css` nasce com `display: none`, e sem isso nenhum aviso aparece.
 
 ### Histórico
@@ -145,6 +154,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - Com o app na Tela de Início, o conteúdo ocupa a área do relógio. Elemento novo com `position: fixed` no topo ou no rodapé precisa de `env(safe-area-inset-top/bottom)`.
 - Use `100dvh`, não `100vh`. O teclado cobre a página sem encolhê-la: para posicionar algo junto de um campo, use `areaVisivel()` (`campo-busca.js`).
 - Fonte: `-apple-system` vem primeiro, senão o iPhone usa Verdana, que é bem mais larga.
+- Revisão da importação: a data precisa de 145px para caber inteira a 16px. Até 640px o selo de origem tem linha própria, e até 374px a data também. A regra existe em `style.css` e em `admin.css`: mude as duas.
 - Valor em dinheiro usa `inputmode="decimal"`. No menu, o ícone fica em `.sidebar__nav-icone`. No painel do mentor, a barra de baixo rola de lado.
 
 ## 5. Supabase (projeto "Gestão-financeira")
@@ -164,7 +174,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - **`carteiras-admin.js`:** citado em resumo antigo, nunca chegou ao repositório.
 - **Aportes e aplicações antigos sem destino:** decisão do Gama (22/12/2026): não alterar os lançamentos. Cada cliente cadastra a caixinha como carteira "Investimentos" com o saldo de hoje, e o patrimônio fica certo.
 - **Banco, a conferir:** `trg_fn_definir_carteira` e `trg_fn_transferencia_espelho` são executáveis por `anon`; proteção contra senha vazada desligada; um grupo de categorias duplicadas.
-- **Ainda não testado:** banco real, extratos PDF reais, som e push em aparelhos. O ajuste do iPhone foi testado em Chromium com tamanho de iPhone, não em aparelho nem no Safari.
+- **Ainda não testado:** banco real, extratos PDF reais, som e push em aparelhos. As telas foram testadas em Chromium (iPhone, Android, tablet, PC e Mac, por tamanho de tela) e o lançamento também em WebKitGTK, motor da família do Safari, não em aparelho nem no Safari de verdade.
 
 ## 7. Histórico de mesclas
 
