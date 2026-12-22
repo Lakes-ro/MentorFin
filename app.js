@@ -952,11 +952,14 @@ async function handleEnviarSolicitacaoPlanejamento() {
 let transacaoEmEdicaoId = null;
 
 async function abrirModalEditarTransacao(transactionId) {
-    const transacao = clienteTransacoesCache.find(t => t.id === transactionId);
-    if (!transacao) {
+    const clicada = clienteTransacoesCache.find(t => t.id === transactionId);
+    if (!clicada) {
         UIModule.showError('Transação não encontrada — tente recarregar a página.');
         return;
     }
+    // Tocou na entrada de um aporte: quem tem categoria, meta e destino é a saída
+    const transacao = AportesModule.aporteDoEspelho(clicada, clienteTransacoesCache) || clicada;
+    transactionId = transacao.id;
 
     transacaoEmEdicaoId = transactionId;
 
@@ -975,6 +978,7 @@ async function abrirModalEditarTransacao(transactionId) {
         CarteirasModule.preencherSelect('editTransCarteira', 'editTransCarteiraWrapper', transacao.carteira_id);
     }
 
+    atualizarDestinoNaEdicao(AportesModule.espelhoDe(transacao, clienteTransacoesCache)?.carteira_id || '');
     ParcelasModule.avisoNaEdicao(transacao);
     UIModule.openModal('editTransactionModal');
 }
@@ -1008,12 +1012,19 @@ async function handleSalvarEdicaoTransacao() {
 
     if (avisarTextoSemEscolha('editTransCategory', 'categoria')) return;
     if (avisarTextoSemEscolha('editTransCarteira', 'carteira'))  return;
+    if (destinoVisivel('editTransDestino') && avisarTextoSemEscolha('editTransDestino', 'carteira')) return;
     // Transferência entre carteiras nasce sem descrição obrigatória e continua assim
     const original    = clienteTransacoesCache.find(t => t.id === id);
     if (!descricao && !original?.transferencia_id && avisarSemDescricao('editTransDescription')) return;
     if (!categoriaId)          { UIModule.showError('Selecione uma categoria'); return; }
     if (!data)                 { UIModule.showError('A data é obrigatória'); return; }
     if (!valor || valor <= 0)  { UIModule.showError('Informe um valor válido'); return; }
+
+    const aporte    = destinoVisivel('editTransDestino');
+    const destinoId = aporte ? document.getElementById('editTransDestino').value : '';
+    const espelho   = AportesModule.espelhoDe(original, clienteTransacoesCache);
+    // Aporte antigo, de antes do destino existir, pode ser salvo sem ele
+    if (aporte && !destinoId && (espelho || !AportesModule.ehAporte(original)) && avisarSemDestino('editTransDestino')) return;
 
     const btn = document.getElementById('btnSalvarEdicaoTransacao');
     if (btn) { btn.disabled = true; btn.textContent = 'Salvando...'; }
@@ -1034,7 +1045,14 @@ async function handleSalvarEdicaoTransacao() {
             if (cat.tipo !== 'despesa') throw new Error('Uma compra parcelada precisa de uma categoria de gasto.');
             await ParcelasModule.atualizarCompra(original.parcelamento_id, camposDaCompra);
         }
-        await ClientModule.updateTransaction(id, { ...camposDaCompra, valor, data_competencia: data });
+        const linha = { ...camposDaCompra, valor, data_competencia: data };
+        const plano = AportesModule.planejarEdicao({
+            original, espelho, aporte, destinoId, categorias,
+            linha: { ...linha, client_id: original.client_id, origem: original.origem }
+        });
+        if (destinoId) await AportesModule.garantirInicio(CarteirasModule.getCarteiras().find(c => c.id === destinoId), data);
+        await ClientModule.updateTransaction(id, { ...linha, ...plano.campos });
+        await plano.depois();
 
         fecharModalEdicaoTransacao();
         UIModule.showSuccess('Transação atualizada!');
@@ -1065,7 +1083,10 @@ async function excluirTransacaoComConfirmacao(transactionId, aoConcluir) {
     const alvo = clienteTransacoesCache.find(t => t.id === transactionId);
     if (ParcelasModule.ehParcela(alvo)) { ParcelasModule.abrirExclusao(alvo, aoConcluir); return; }
     const ehTransferencia = !!alvo?.transferencia_id;
-    const pergunta = ehTransferencia
+    const ehAporte = AportesModule.ehAporte(alvo) || !!AportesModule.aporteDoEspelho(alvo, clienteTransacoesCache);
+    const pergunta = ehTransferencia && ehAporte
+        ? 'Este dinheiro foi guardado em uma carteira sua. Excluir desfaz as duas partes: ele volta para a conta de origem e sai do investimento. Continuar?'
+        : ehTransferencia
         ? 'Esta transação é uma transferência entre carteiras. Excluir também remove a outra ponta (saída e entrada saem juntas). Continuar?'
         : 'Tem certeza que deseja excluir esta transação? Esta ação não pode ser desfeita.';
     if (!confirm(pergunta)) return;
@@ -1103,6 +1124,7 @@ async function handleAddTransaction(event) {
     // Texto digitado que não virou escolha: avisa, em vez de gravar outra coisa
     if (avisarTextoSemEscolha('transCategory', 'categoria')) return;
     if (avisarTextoSemEscolha('transCarteira', 'carteira'))  return;
+    if (destinoVisivel('transDestino') && avisarTextoSemEscolha('transDestino', 'carteira')) return;
 
     if (!document.getElementById('transCategory').value &&
         typeof autoClassify === 'function') {
@@ -1119,6 +1141,11 @@ async function handleAddTransaction(event) {
 
     if (!categoriaId) { UIModule.showError('Selecione uma categoria'); return; }
     if (!data)         { UIModule.showError('A data é obrigatória'); return; }
+
+    // Lido antes de qualquer espera: o formulário pode ser redesenhado no meio
+    const guardando = destinoVisivel('transDestino');
+    const destinoId = guardando ? document.getElementById('transDestino').value : '';
+    if (guardando && !destinoId && avisarSemDestino('transDestino')) return;
 
     try {
         const categorias = await DatabaseModule.getCategorias();
@@ -1144,6 +1171,16 @@ async function handleAddTransaction(event) {
             if (linhas.some(l => l.valor <= 0)) throw new Error('O valor é pequeno demais para essa quantidade de parcelas.');
             await DatabaseModule.addTransactionsBulk(linhas);
             aviso = `Compra parcelada em ${linhas.length}x! A 1ª parcela vence em ${ParcelasModule.dataBR(linhas[0].data_competencia)}.`;
+        } else if (destinoId) {
+            const carteiras = CarteirasModule.getCarteiras();
+            const destino   = carteiras.find(c => c.id === destinoId);
+            const linha     = {
+                ...base, valor, data_competencia: data,
+                carteira_id: carteiraId || await AportesModule.garantirOrigem(clientId, carteiras, data)
+            };
+            await AportesModule.garantirInicio(destino, data);
+            await DatabaseModule.addTransactionsBulk(AportesModule.montarPar(linha, destinoId, categorias));
+            aviso = `${UIModule.formatCurrency(valor)} guardado em “${destino.nome}”.`;
         } else {
             await ClientModule.addTransaction({ ...base, valor, data_competencia: data });
         }
@@ -1243,6 +1280,51 @@ async function atualizarSeletorDeMeta(idCategoriaHidden, idWrapper, idSelect, me
             if (metaInicial) select.add(new Option('Meta atual', metaInicial, true, true));
         }
     }
+}
+
+// ================================================
+// PARA ONDE FOI O DINHEIRO (aporte = transferência; regras em aportes.js)
+// ================================================
+
+const destinoVisivel = (selectId) => !document.getElementById(`${selectId}Wrapper`)?.classList.contains('hidden');
+
+function initCamposDeDestino() {
+    [['transDestino', 'transCarteira', 'transDate'], ['editTransDestino', 'editTransCarteira', 'editTransDate']].forEach(([id, idOrigem, idData]) => {
+        AportesModule.ligarCampo(id, () => ({
+            clienteId: ClientModule.getClientId(),
+            carteiras: CarteirasModule.getCarteiras(),
+            origemId:  document.getElementById(idOrigem).value,
+            data:      document.getElementById(idData).value || getDataDeHojeFormatoInput(),
+            aoCriar:   CarteirasModule.aoCriarDestino
+        }));
+    });
+    document.getElementById('editTransCarteira')?.addEventListener('change', () => atualizarDestinoNaEdicao());
+}
+
+/** Formulário de registro. Chamado por ParcelasModule a cada mudança. Compra parcelada fica de fora. */
+function atualizarDestinoDoAporte() {
+    const categoria = categoriasDoFormulario.find(c => c.id === document.getElementById('transCategory')?.value);
+    const mostrar = categoria?.grupo === 'investimento' && CarteirasModule.estaDisponivel() && !ParcelasModule.lerFormulario();
+    document.getElementById('transDestinoWrapper')?.classList.toggle('hidden', !mostrar);
+    // Não refaz a lista com a pessoa digitando nela
+    if (mostrar && !CampoBuscaModule.textoPendente('transDestino')) AportesModule.preencher('transDestino');
+}
+
+/** Edição. Sem `destinoId`, mantém o que está escolhido (mudou a categoria ou a carteira). */
+function atualizarDestinoNaEdicao(destinoId = document.getElementById('editTransDestino').value) {
+    const categoria = categoriasDoFormulario.find(c => c.id === document.getElementById('editTransCategory').value);
+    const original  = clienteTransacoesCache.find(t => t.id === transacaoEmEdicaoId);
+    const mostrar = categoria?.grupo === 'investimento' && CarteirasModule.estaDisponivel() && !ParcelasModule.ehParcela(original);
+    document.getElementById('editTransDestinoWrapper').classList.toggle('hidden', !mostrar);
+    AportesModule.preencher('editTransDestino', { selecionado: destinoId });
+    document.getElementById('editTransDestinoAviso').classList
+        .toggle('hidden', !AportesModule.ehAporte(original) || !!AportesModule.espelhoDe(original, clienteTransacoesCache));
+}
+
+function avisarSemDestino(selectId) {
+    UIModule.showError('Diga para onde foi o dinheiro: uma caixinha do mesmo banco ou outra conta. Se ela ainda não existe, toque no campo e em “➕ Criar”.');
+    CampoBuscaModule.focar(selectId);
+    return true;
 }
 
 // ── ADICIONAR META (CLIENTE) ──
@@ -1371,6 +1453,7 @@ function avisarTextoSemEscolha(chave, oQue) {
 }
 
 function initCamposDeCategoria() {
+    initCamposDeDestino();
     [
         ['transCategory',     'transMetaWrapper',     'transMeta'],
         ['editTransCategory', 'editTransMetaWrapper', 'editTransMeta']
@@ -1395,6 +1478,7 @@ function initCamposDeCategoria() {
                 }
                 atualizarSeletorDeMeta(idCategoria, idMetaWrapper, idMeta);
                 if (idCategoria === 'transCategory') ParcelasModule.atualizarFormulario();
+                else atualizarDestinoNaEdicao();
             },
             opcoesDeCriar: (texto) => (typeof opcoesDeCriarCategoria === 'function' ? opcoesDeCriarCategoria(texto, categoriasDoFormulario) : [])
         });

@@ -745,6 +745,10 @@
                 <label>Categoria</label>
                 <select id="lancamento-manual-categoria"></select>
               </div>
+              <div class="form-group hidden" id="lancamento-manual-destino-wrapper">
+                <label for="lancamento-manual-destino">📈 Para onde foi o dinheiro?</label>
+                <select id="lancamento-manual-destino"></select>
+              </div>
               <div class="form-row-admin">
                 <div class="form-group">
                   <label>Valor (R$)</label>
@@ -800,6 +804,11 @@
                   <input type="checkbox" id="importSelecionarTodas" checked>
                   Selecionar todas
                 </label>
+              </div>
+              <!-- Só aparece quando há aplicação, resgate ou aporte no extrato (aportes.js) -->
+              <div class="form-group hidden" id="importDestinoWrapper">
+                <label for="importDestino">📈 Aplicações e resgates deste extrato: em qual caixinha ou investimento?</label>
+                <select id="importDestino"></select>
               </div>
               <div class="import-review__table-wrapper">
                 <table class="import-review__table" id="importReviewTable">
@@ -1219,6 +1228,7 @@
   <script src="seguranca.js"></script>
   <script src="admin.js"></script>
   <script src="campo-busca.js"></script>
+  <script src="aportes.js"></script>
   <script src="som.js"></script>
   <script src="push.js"></script>
   <script src="notificacoes-admin.js"></script>

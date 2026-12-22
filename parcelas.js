@@ -150,6 +150,7 @@ const ParcelasModule = (() => {
 
     function atualizarFormulario() {
         atualizarCampoDeParcelas();
+        if (typeof atualizarDestinoDoAporte === 'function') atualizarDestinoDoAporte();
         if (typeof GuiaLancamentoModule !== 'undefined') GuiaLancamentoModule.aoMudarFormulario();
     }
 

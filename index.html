@@ -341,6 +341,11 @@
                             <select id="transCarteira"></select>
                             <button type="button" class="btn-link-nova-categoria hidden" id="transCadastrarCartao" onclick="CarteirasModule.abrirNovoCartao('', 'transCarteira')">💳 Comprou no cartão? Cadastre para poder parcelar</button>
                         </div>
+                        <!-- Só aparece com categoria de guardar dinheiro (aportes.js) -->
+                        <div class="form-group hidden" id="transDestinoWrapper">
+                            <label for="transDestino">📈 Para onde foi o dinheiro?</label>
+                            <select id="transDestino"></select>
+                        </div>
                         <div class="form-row">
                             <div class="form-group">
                                 <label for="transValue" id="transValueLabel">Valor (R$)</label>
@@ -406,6 +411,11 @@
                                 <input type="checkbox" id="importSelecionarTodas" checked>
                                 Selecionar todas
                             </label>
+                        </div>
+                        <!-- Só aparece quando há aplicação, resgate ou aporte no extrato (aportes.js) -->
+                        <div class="form-group hidden" id="importDestinoWrapper">
+                            <label for="importDestino">📈 Aplicações e resgates deste extrato: em qual caixinha ou investimento?</label>
+                            <select id="importDestino"></select>
                         </div>
                         <div class="import-review__table-wrapper">
                             <table class="import-review__table" id="importReviewTable">
@@ -739,6 +749,11 @@
                 <label for="editTransCarteira">🏦 Carteira</label>
                 <select id="editTransCarteira"></select>
             </div>
+            <div class="form-group hidden" id="editTransDestinoWrapper">
+                <label for="editTransDestino">📈 Para onde foi o dinheiro?</label>
+                <select id="editTransDestino"></select>
+                <p class="cart-dica cart-dica--curta hidden" id="editTransDestinoAviso">⚠️ Falta dizer para onde o dinheiro foi.</p>
+            </div>
             <div class="form-row">
                 <div class="form-group">
                     <label>Valor (R$)</label>
@@ -782,6 +797,7 @@
 <script src="gamificacao.js"></script>
 <script src="notifications.js"></script>
 <script src="tour.js"></script>
+<script src="aportes.js"></script>
 <script src="parcelas.js"></script>
 <script src="guia-lancamento.js"></script>
 <script src="carteiras.js"></script>
