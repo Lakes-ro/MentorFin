@@ -202,7 +202,7 @@ const DashboardModule = (() => {
         const top5 = categories.slice(0, 5);
 
         if (!top5.length) {
-            container.innerHTML = '<p class="empty-state">Nenhuma despesa registrada neste período ainda.</p>';
+            container.innerHTML = '<p class="empty-state">Nenhum gasto lançado neste período ainda.</p>';
             return;
         }
 
@@ -214,7 +214,7 @@ const DashboardModule = (() => {
                     <div class="gasto-icon-card__corpo">
                         <span class="gasto-icon-card__nome">${escaparHtml(cat.name)}</span>
                         <span class="gasto-icon-card__valor">${UIModule.formatCurrency(cat.value)}</span>
-                        ${percentual !== null ? `<span class="gasto-icon-card__percentual">${percentual.toFixed(1)}% da renda</span>` : ''}
+                        ${percentual !== null ? `<span class="gasto-icon-card__percentual">${percentual.toFixed(1)}% do que entrou</span>` : ''}
                     </div>
                 </div>
             `;

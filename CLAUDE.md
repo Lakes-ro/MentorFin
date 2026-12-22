@@ -83,7 +83,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - Compra parcelada = um lançamento por parcela em `transacoes`, com o mesmo `parcelamento_id`, mais `parcela_num`, `parcela_total` e `data_compra`. A data da parcela é o **vencimento** da fatura. Os centavos que sobram vão nas primeiras parcelas.
 - A 1ª parcela é sugerida na fatura em que a compra cai (compra no dia do fechamento já vai para a próxima) e a pessoa pode trocar. Compra à vista no cartão conta como gasto no dia da compra.
 - **O gasto conta na compra, nunca no pagamento.** Pagar a fatura é transferência da conta para o cartão. Registrar ou importar o pagamento como gasto, tendo cartão cadastrado, pede confirmação.
-- A dívida do cartão fica fora de "Patrimônio total em mãos" e aparece à parte.
+- A dívida do cartão fica fora de "Tudo o que você tem" e aparece à parte.
 - **Parcela futura não entra em total de hoje.** "Todos" vai até `CicloModule.fimDoPeriodoAtual()`, no cliente, no mentor e no risco (`calcular_risco_cliente`). Consulta nova sem data final precisa do mesmo corte.
 - Editar uma parcela: descrição, categoria e carteira mudam em todas; valor e data, só nela. Excluir pergunta: compra inteira, esta e as próximas, ou só esta. No painel do mentor, editar e excluir valem só para a parcela.
 - `calcularFaturas` usa o mesmo recorte da view `v_carteiras_saldo`: a soma do que falta pagar tem de bater com o saldo do cartão.
@@ -96,6 +96,11 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - "Criar categoria personalizada" e "Cadastrar cartão de crédito" (para quem não tem cartão) ficam no pé da lista de cada campo, não como links soltos.
 - Importar extrato e os filtros do Histórico nascem fechados (`alternarBloco`). Com filtro ativo, o botão diz qual é.
 - A sugestão de categoria aparece só na linha abaixo do campo, sem aviso flutuante repetido.
+
+### Início simples (antigo "Dashboard")
+- Mesma regra da tela de lançamento. Ordem: quanto você tem (carteiras), seu mês, sua jornada. À vista: total, carteiras, entrou/saiu/sobrou, para onde foi, nota, semanas, nível, missões e cofrinhos.
+- Nascem fechados: troca de período (`#dashFiltros`; o botão diz o período em uso), maiores gastos (`#dashMaioresGastos`), últimos 6 meses, conquistas e "Entenda a nota". Os três últimos são `<details class="gami-abre">` em `gamificacao.js`, que guarda o que está aberto (`abertos`) porque o painel é redesenhado a cada lançamento. O gráfico só é desenhado aberto: fechado, não tem largura.
+- Palavras: o cliente lê "Tudo o que você tem", "Entrou", "Saiu" e "Sobrou", não "patrimônio", "receitas", "despesas" e "saldo disponível". No menu, a tela se chama "Início"; o id continua `cli-dashboard`. O mentor não muda.
 
 ### Ajuda ao lançar
 - **A descrição é obrigatória** para registrar e para salvar a edição no app do cliente (pedido do Gama); só espaços não vale. Exceção: editar uma transferência entre carteiras. No painel do mentor ela continua opcional.

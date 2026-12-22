@@ -158,7 +158,7 @@
             </div>
             <nav class="sidebar__nav">
                 <button class="sidebar__nav-item active"
-                    onclick="switchClientView('cli-dashboard', event)"><span class="sidebar__nav-icone" aria-hidden="true">📈</span> Dashboard</button>
+                    onclick="switchClientView('cli-dashboard', event)"><span class="sidebar__nav-icone" aria-hidden="true">🏠</span> Início</button>
                 <button class="sidebar__nav-item"
                     onclick="switchClientView('cli-transactions', event)"><span class="sidebar__nav-icone" aria-hidden="true">💳</span> Transações</button>
                 <button class="sidebar__nav-item"
@@ -188,28 +188,27 @@
                      Fica vazio/oculto se a migração de carteiras ainda não rodou. -->
                 <div id="carteirasPainel" class="carteiras-painel"></div>
 
-                <!-- GAMIFICAÇÃO — nível/XP, sequência e saúde do mês.
-                     Preenchido por GamificacaoModule (gamificacao.js). -->
-                <div id="gamiHero" class="gami-hero" aria-live="polite"></div>
-
-                <!-- ORDEM DO PAINEL (organizada por pergunta):
-                     1) "Como estou?"  → nível, sequência e saúde (acima)
-                     2) "Meu dinheiro" → resumo, para onde foi, maiores
-                        gastos (seguem o filtro de período) e evolução
-                     3) "Minha jornada" → missões, cofrinhos, conquistas -->
-                <div class="painel-grupo"><span>💰 Seu dinheiro</span></div>
+                <!-- ORDEM DO PAINEL: a tela mostra só o básico, o resto abre ao tocar.
+                     1) "Quanto tenho" → carteiras (acima)
+                     2) "Seu mês"      → entrou, saiu, sobrou e para onde foi
+                        (maiores gastos e últimos 6 meses nascem fechados)
+                     3) "Sua jornada"  → nota, semanas, nível, missões e
+                        cofrinhos (conquistas nascem fechadas) -->
+                <div class="painel-grupo"><span>💰 Seu mês</span></div>
 
                 <div class="card">
                     <div class="card__header-row">
-                        <h3>📊 Resumo do Período</h3>
-                        <span class="card__hint" id="dashPeriodoInfo"></span>
+                        <h3>📊 Entrou, saiu e sobrou</h3>
+                        <button type="button" class="gami-link dash-periodo" aria-expanded="false" aria-controls="dashFiltros" onclick="alternarBloco(this)">
+                            📅 <span id="dashPeriodoInfo">Este mês</span> <span class="collapse-icon">▸</span>
+                        </button>
                     </div>
 
                     <!-- Filtro de período do Dashboard — mesma lógica do
                          Histórico (Todos/Hoje/7 dias/Este mês/Mês
                          passado/Personalizado). Ver app.js:
                          initDashboardFilters()/getFiltroDashboardAtual(). -->
-                    <div class="history-filters dashboard-filters">
+                    <div class="history-filters dashboard-filters hidden" id="dashFiltros">
                         <div class="form-group">
                             <label>Período</label>
                             <select id="dashPeriodoRapido">
@@ -236,15 +235,15 @@
 
                     <div class="resume-grid">
                         <div class="resume-item receita">
-                            <span class="label">Receitas</span>
+                            <span class="label">Entrou</span>
                             <span class="value" id="totalReceitas">R$ 0,00</span>
                         </div>
                         <div class="resume-item despesa">
-                            <span class="label">Despesas</span>
+                            <span class="label">Saiu</span>
                             <span class="value" id="totalDespesas">R$ 0,00</span>
                         </div>
                         <div class="resume-item saldo">
-                            <span class="label">Saldo Disponível</span>
+                            <span class="label">Sobrou</span>
                             <span class="value" id="saldo">R$ 0,00</span>
                             <span class="bi-detail" id="saldoAlocadoDetalhe"></span>
                         </div>
@@ -254,7 +253,6 @@
                 <div class="card">
                     <div class="card__header-row">
                         <h3>🧭 Para onde foi o dinheiro</h3>
-                        <span class="card__hint">no período escolhido acima</span>
                     </div>
                     <div class="bi-grid">
                         <div class="bi-item">
@@ -283,14 +281,14 @@
                             <span class="bi-detail" id="biSavingsRateDetail"></span>
                         </div>
                     </div>
-                </div>
 
-                <!-- Maiores Gastos do Período — cartões com ícone por
-                     categoria, ver DashboardModule (dashboard.js). -->
-                <div class="card">
-                    <h3>🔎 Maiores Gastos do Período</h3>
-                    <div id="dashTopGastosGrid" class="gasto-icon-grid">
-                        <p class="empty-state">Carregando...</p>
+                    <!-- Maiores gastos — cartões com ícone por categoria,
+                         ver DashboardModule (dashboard.js). -->
+                    <button type="button" class="gami-link dash-mais" aria-expanded="false" aria-controls="dashMaioresGastos" onclick="alternarBloco(this)">🔎 Ver os maiores gastos <span class="collapse-icon">▸</span></button>
+                    <div id="dashMaioresGastos" class="hidden">
+                        <div id="dashTopGastosGrid" class="gasto-icon-grid">
+                            <p class="empty-state">Carregando...</p>
+                        </div>
                     </div>
                 </div>
 
@@ -298,6 +296,10 @@
                 <div class="card" id="gamiEvolucao"></div>
 
                 <div class="painel-grupo"><span>🎮 Sua jornada</span></div>
+
+                <!-- GAMIFICAÇÃO — nível/XP, sequência e saúde do mês.
+                     Preenchido por GamificacaoModule (gamificacao.js). -->
+                <div id="gamiHero" class="gami-hero" aria-live="polite"></div>
 
                 <!-- Missões da semana + cofrinhos (metas) lado a lado -->
                 <div class="gami-duplo">

@@ -596,12 +596,14 @@ const GamificacaoModule = (() => {
                     <p class="gami-rotulo">${rotuloSaude}</p>
                     ${s
                         ? `<p class="gami-titulo gami-saude__label gami-saude__label--${s.classe}">${s.label}</p>${delta}
-                           <p class="gami-sub">${esc(s.dica)}</p>${linhaPrevia}${linhaMedia}`
+                           <p class="gami-sub">${esc(s.dica)}</p>${linhaPrevia || linhaMedia ? `
+                           <details class="gami-abre gami-abre--texto" ${abertos.placar ? 'open' : ''}><summary>Entenda a nota</summary>${linhaPrevia}${linhaMedia}</details>` : ''}`
                         : `<p class="gami-titulo">Sem nota ainda</p>
                            <p class="gami-sub">Lance o que você recebe (salário, vendas...) para ver sua nota de 0 a 100.</p>`}
                 </div>
             </div>
         `;
+        if (el.querySelector('.gami-abre')) ligarAbertura(el, 'placar');
     }
 
     function renderMissoes(e) {
@@ -692,6 +694,18 @@ const GamificacaoModule = (() => {
         `;
     }
 
+    // Blocos que nascem fechados. O painel é redesenhado a cada lançamento:
+    // guarda o que a pessoa abriu para não fechar sozinho.
+    const abertos = { evolucao: false, conquistas: false, placar: false };
+
+    function ligarAbertura(el, chave, aoAbrir) {
+        const bloco = el.querySelector('.gami-abre');
+        bloco.addEventListener('toggle', () => {
+            abertos[chave] = bloco.open;
+            if (bloco.open) aoAbrir?.();
+        });
+    }
+
     let ultimoEstadoEvolucao = null;
     let redimensionamentoLigado = false;
 
@@ -704,21 +718,24 @@ const GamificacaoModule = (() => {
         const temDados = dados.some(d => d.rec > 0 || d.desp > 0);
 
         el.innerHTML = `
-            <div class="gami-secao-topo">
-                <h3>📈 Evolução dos últimos 6 meses</h3>
-                <div class="gami-legenda">
-                    <span><i style="background:${COR_RECEITA}"></i>Entrou</span>
-                    <span><i style="background:${COR_DESPESA}"></i>Saiu</span>
-                </div>
-            </div>
+            <details class="gami-abre" ${abertos.evolucao ? 'open' : ''}>
+            <summary><h3>📈 Últimos 6 meses</h3></summary>
             ${temDados
-                ? `<div class="gami-grafico"></div>
+                ? `<div class="gami-legenda">
+                       <span><i style="background:${COR_RECEITA}"></i>Entrou</span>
+                       <span><i style="background:${COR_DESPESA}"></i>Saiu</span>
+                   </div>
+                   <div class="gami-grafico"></div>
                    <p class="gami-sub gami-sub--discreto">O número embaixo de cada mês é quanto sobrou (o que entrou menos o que saiu). Dinheiro guardado em metas e investimentos conta como sobra. Toque numa coluna para ver os valores.</p>`
-                : `<div class="gami-vazio"><p>Assim que você lançar o que entra e o que sai, a evolução de cada mês aparece aqui.</p></div>`}
+                : `<div class="gami-vazio"><p>Assim que você lançar o que entra e o que sai, cada mês aparece aqui.</p></div>`}
+            </details>
         `;
 
+        // Fechado, o gráfico não tem largura: só dá para desenhar ao abrir.
+        ligarAbertura(el, 'evolucao', () => { if (temDados) desenharGraficoEvolucao(el, dados); });
+
         if (!temDados) return;
-        desenharGraficoEvolucao(el, dados);
+        if (abertos.evolucao) desenharGraficoEvolucao(el, dados);
 
         // Redesenha na largura nova quando a tela muda (girar o celular etc.)
         if (!redimensionamentoLigado) {
@@ -729,7 +746,7 @@ const GamificacaoModule = (() => {
                 timer = setTimeout(() => {
                     const alvo = document.getElementById('gamiEvolucao');
                     const grafico = alvo?.querySelector('.gami-grafico');
-                    if (grafico && ultimoEstadoEvolucao) desenharGraficoEvolucao(alvo, ultimoEstadoEvolucao.evolucao);
+                    if (grafico && ultimoEstadoEvolucao && abertos.evolucao) desenharGraficoEvolucao(alvo, ultimoEstadoEvolucao.evolucao);
                 }, 150);
             });
         }
@@ -836,10 +853,8 @@ const GamificacaoModule = (() => {
         const ganhas = e.conquistas.filter(c => c.ok).length;
 
         el.innerHTML = `
-            <div class="gami-secao-topo">
-                <h3>🏅 Conquistas</h3>
-                <span class="gami-contador">${ganhas} de ${e.conquistas.length}</span>
-            </div>
+            <details class="gami-abre" ${abertos.conquistas ? 'open' : ''}>
+            <summary><h3>🏅 Conquistas</h3><span class="gami-contador">${ganhas} de ${e.conquistas.length}</span></summary>
             <div class="gami-conquistas">
                 ${[...e.conquistas].sort((a, b) => b.ok - a.ok).map(c => `
                     <div class="gami-conquista ${c.ok ? 'gami-conquista--ok' : ''}" title="${esc(c.desc)}">
@@ -848,7 +863,9 @@ const GamificacaoModule = (() => {
                         <p class="gami-conquista__desc">${c.ok ? esc(c.desc) : (c.prog ? `${esc(c.desc)} · ${c.prog}` : esc(c.desc))}</p>
                     </div>`).join('')}
             </div>
+            </details>
         `;
+        ligarAbertura(el, 'conquistas');
     }
 
 

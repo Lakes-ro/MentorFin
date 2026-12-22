@@ -259,16 +259,20 @@ function filtroDeCiclo(periodo) {
     return { dataInicio: c.inicio, dataFim: c.fim };
 }
 
-/** Mostra, ao lado de "Resumo do Período", as datas exatas que estão sendo somadas. */
+/** Botão do período: diz qual é e as datas exatas que estão sendo somadas. */
 function atualizarInfoPeriodoDashboard() {
     const el = document.getElementById('dashPeriodoInfo');
     if (!el) return;
     const f = getFiltroDashboardAtual();
-    const fmt = (iso) => iso ? iso.split('-').reverse().join('/') : '';
+    const anoAtual = String(new Date().getFullYear());
+    const mesmoAno = [f.dataInicio, f.dataFim].every(d => !d || d.startsWith(anoAtual));
+    const fmt = (iso) => iso ? iso.split('-').reverse().slice(0, mesmoAno ? 2 : 3).join('/') : '';
     if (f.dataInicio && f.dataFim)  el.textContent = `${fmt(f.dataInicio)} a ${fmt(f.dataFim)}`;
     else if (f.dataInicio)          el.textContent = `desde ${fmt(f.dataInicio)}`;
     else if (f.dataFim)             el.textContent = `até ${fmt(f.dataFim)}`;
     else                            el.textContent = 'desde o primeiro lançamento';
+    const opcao = document.getElementById('dashPeriodoRapido')?.selectedOptions[0];
+    if (opcao && opcao.value !== 'personalizado') el.textContent = `${opcao.textContent.trim()} · ${el.textContent}`;
 }
 
 function preencherCamposDeCicloNoPerfil() {
@@ -581,7 +585,7 @@ function preencherAnaliseCliente() {
     const m = DashboardModule.getData()?.metrics;
     if (!m) return;
     const renda = m.totalReceitas || 0;
-    const pct = (v) => renda > 0 ? `${((v / renda) * 100).toFixed(0)}% da renda` : (v > 0 ? 'sem receitas no período' : '');
+    const pct = (v) => renda > 0 ? `${((v / renda) * 100).toFixed(0)}% do que entrou` : (v > 0 ? 'nada entrou neste período' : '');
     UIModule.setText('biSurvivalPct',    pct(m.custoDeSobrevivencia));
     UIModule.setText('biLifestylePct',   pct(m.custoDeVida));
     UIModule.setText('biInvestmentsPct', pct(m.aportesInvestimento));
