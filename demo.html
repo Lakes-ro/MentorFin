@@ -199,15 +199,15 @@
 
                     <div class="resume-grid">
                         <div class="resume-item receita">
-                            <span class="label">Receitas</span>
+                            <span class="label">Entrou</span>
                             <span class="value" id="totalReceitas">R$ 0,00</span>
                         </div>
                         <div class="resume-item despesa">
-                            <span class="label">Despesas</span>
+                            <span class="label">Saiu</span>
                             <span class="value" id="totalDespesas">R$ 0,00</span>
                         </div>
                         <div class="resume-item saldo">
-                            <span class="label">Saldo Disponível</span>
+                            <span class="label">Sobrou</span>
                             <span class="value" id="saldo">R$ 0,00</span>
                             <span class="bi-detail" id="saldoAlocadoDetalhe"></span>
                         </div>
@@ -339,7 +339,7 @@
                     </ul>
                     <h4>🔧 O que ajustar</h4>
                     <ul>
-                        <li>Delivery e restaurantes somaram ~12% da renda: teto sugerido de R$ 450/mês.</li>
+                        <li>Delivery e restaurantes somaram ~12% do que entrou: teto sugerido de R$ 450/mês.</li>
                         <li>Revisar assinaturas: há 3 serviços de streaming ativos.</li>
                         <li>Renegociar o plano de celular (economia estimada de R$ 40/mês).</li>
                     </ul>
@@ -511,7 +511,7 @@ function navegarParaSecaoCliente(id) { mostrarSecao(id); }
         UIModule.setText('biLifestyleCost', R(m.estilo));
         UIModule.setText('biInvestments', R(m.inv));
         UIModule.setText('biDebt', R(m.div));
-        const pct = (v) => m.rec > 0 ? `${((v / m.rec) * 100).toFixed(0)}% da renda` : (v > 0 ? 'sem receitas no período' : '');
+        const pct = (v) => m.rec > 0 ? `${((v / m.rec) * 100).toFixed(0)}% do que entrou` : (v > 0 ? 'sem receitas no período' : '');
         UIModule.setText('biSurvivalPct', pct(m.ess));
         UIModule.setText('biLifestylePct', pct(m.estilo));
         UIModule.setText('biInvestmentsPct', pct(m.inv));
@@ -538,7 +538,7 @@ function navegarParaSecaoCliente(id) { mostrarSecao(id); }
                 <div class="gasto-icon-card__corpo">
                     <span class="gasto-icon-card__nome">${escaparHtml(nome)}</span>
                     <span class="gasto-icon-card__valor">${R(v)}</span>
-                    ${m.rec > 0 ? `<span class="gasto-icon-card__percentual">${((v / m.rec) * 100).toFixed(1)}% da renda</span>` : ''}
+                    ${m.rec > 0 ? `<span class="gasto-icon-card__percentual">${((v / m.rec) * 100).toFixed(1)}% do que entrou</span>` : ''}
                 </div>
             </div>`).join('') : '<p class="empty-state">Nenhuma despesa neste período.</p>';
     }

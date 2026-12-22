@@ -2269,6 +2269,41 @@ input::placeholder {
 
 /* Impressão / PDF: mantém o tema escuro para que textos brancos
    (anel de saúde, conquistas, títulos) não sumam no papel. */
+/* Dashboard simples: o que nasce fechado */
+#cli-dashboard .gami-sequencia__valor { font-size: 24px; white-space: nowrap; }
+.dash-periodo { text-align: right; }
+.dash-mais { margin-top: 14px; padding: 6px 0; }
+#dashMaioresGastos { margin-top: 10px; }
+.dashboard-filters.hidden { display: none; }
+.gami-abre > summary {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 32px; cursor: pointer; list-style: none;
+}
+.gami-abre > summary::-webkit-details-marker { display: none; }
+.gami-abre > summary h3 { margin: 0; }
+.gami-abre > summary::after { content: '▸'; margin-left: auto; color: var(--accent); font-size: 14px; }
+.gami-abre[open] > summary::after { content: '▾'; }
+.gami-abre[open] > summary { margin-bottom: 14px; }
+.gami-abre--texto > summary { min-height: 28px; margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--accent); }
+.gami-abre--texto > summary::after { margin-left: 0; font-size: 12px; }
+.gami-abre--texto[open] > summary { margin-bottom: 0; }
+@media (max-width: 768px) {
+  /* entrou, saiu e sobrou: uma linha cada, em vez de três caixas altas */
+  #cli-dashboard .resume-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  #cli-dashboard .resume-item { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; padding: 12px 14px; }
+  #cli-dashboard .resume-item .label { margin: 0; }
+  #cli-dashboard .resume-item .value { font-size: 19px; }
+  #cli-dashboard .resume-item .bi-detail { flex-basis: 100%; }
+  #cli-dashboard .gami-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  #cli-dashboard .gami-saude { grid-column: 1 / -1; order: -1; }
+  #cli-dashboard .gami-card { padding: 14px; }
+  #cli-dashboard .gami-nivel__topo { flex-wrap: wrap; gap: 10px; }
+  #cli-dashboard .gami-nivel__selo { width: 38px; height: 38px; font-size: 17px; }
+  #cli-dashboard .gami-xp-total { margin-left: 0; }
+  #cli-dashboard .gami-sequencia__valor { font-size: 19px; }
+  .dash-periodo, .dash-mais { min-height: 40px; }
+}
+
 @media print {
   html, body, .card, .gami-card, .gami-hero, .bi-item, .resume-item, .gami-conquista {
     -webkit-print-color-adjust: exact; print-color-adjust: exact;

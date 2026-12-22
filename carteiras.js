@@ -299,7 +299,7 @@ const CarteirasModule = (() => {
         return `
             <div class="cart-banner" role="note">
                 <span class="cart-banner__icone" aria-hidden="true">💡</span>
-                <p>Falta um passo: informe <strong>quanto você tem hoje</strong> (conta, carteira, caixinhas e investimentos) para o seu patrimônio refletir o dinheiro real.</p>
+                <p>Falta um passo: informe <strong>quanto você tem hoje</strong> (conta, carteira, caixinhas e investimentos) para o total bater com o seu dinheiro de verdade.</p>
                 <button type="button" class="btn btn--secondary" data-acao="guia">Me ajude a preencher</button>
             </div>`;
     }
@@ -312,32 +312,30 @@ const CarteirasModule = (() => {
             <div class="cart-total">
                 <span class="cart-total__icone" aria-hidden="true">👛</span>
                 <div class="cart-total__corpo">
-                    <p class="cart-total__rotulo">Patrimônio total em mãos</p>
+                    <p class="cart-total__rotulo">Tudo o que você tem</p>
                     <p class="cart-total__valor ${t.atual < 0 ? 'cart-total__valor--negativo' : ''}">
                         ${fmt(t.atual)}
-                        ${temVariacao
-                            ? `<span class="cart-total__variacao ${variacao >= 0 ? 'cart-total__variacao--sobe' : 'cart-total__variacao--desce'}"
-                                     title="Diferença entre o patrimônio de hoje e o saldo inicial informado">${variacao >= 0 ? '▲' : '▼'} ${fmt(Math.abs(variacao))}</span>`
-                            : ''}
                     </p>
                     ${t.cartao > 0 ? `<p class="cart-total__cartao">💳 ${fmt(t.cartao)} a pagar no cartão, somando as próximas parcelas</p>` : ''}
                 </div>
                 <button type="button" class="cart-total__seta ${detalheAberto ? 'cart-total__seta--aberta' : ''}"
-                        data-acao="detalhe" aria-expanded="${detalheAberto}" aria-label="Ver detalhes do patrimônio">›</button>
+                        data-acao="detalhe" aria-expanded="${detalheAberto}" aria-label="Ver de onde vem esse total">›</button>
             </div>
             ${detalheAberto ? `
             <dl class="cart-detalhe">
-                <div><dt>Disponível em contas</dt><dd>${fmt(t.emContas)}</dd></div>
-                <div><dt>Guardado em investimentos</dt><dd>${fmt(t.investido)}</dd></div>
-                <div><dt>Patrimônio atual</dt><dd>${fmt(t.atual)}</dd></div>
-                <div><dt>Saldo inicial informado</dt><dd>${fmt(t.inicial)}</dd></div>
-                <div><dt>Entradas desde então</dt><dd class="cart-pos">+ ${fmt(t.entradas)}</dd></div>
-                <div><dt>Saídas desde então</dt><dd class="cart-neg">− ${fmt(t.saidas)}</dd></div>
+                <div><dt>Nas contas</dt><dd>${fmt(t.emContas)}</dd></div>
+                <div><dt>Guardado e investido</dt><dd>${fmt(t.investido)}</dd></div>
+                <div><dt>Total hoje</dt><dd>${fmt(t.atual)}</dd></div>
+                <div><dt>Quanto você tinha no começo</dt><dd>${fmt(t.inicial)}</dd></div>
+                <div><dt>Entrou desde então</dt><dd class="cart-pos">+ ${fmt(t.entradas)}</dd></div>
+                <div><dt>Saiu desde então</dt><dd class="cart-neg">− ${fmt(t.saidas)}</dd></div>
+                ${temVariacao ? `
+                <div><dt>${variacao >= 0 ? 'Cresceu' : 'Diminuiu'} desde o começo</dt><dd class="${variacao >= 0 ? 'cart-pos' : 'cart-neg'}">${variacao >= 0 ? '▲' : '▼'} ${fmt(Math.abs(variacao))}</dd></div>` : ''}
                 ${t.cartao > 0 ? `
                 <div><dt>A pagar no cartão</dt><dd class="cart-neg">${fmt(t.cartao)}</dd></div>
-                <div><dt>Patrimônio menos o cartão</dt><dd>${fmt(t.atual - t.cartao)}</dd></div>` : ''}
+                <div><dt>Total menos o cartão</dt><dd>${fmt(t.atual - t.cartao)}</dd></div>` : ''}
             </dl>
-            <p class="cart-detalhe__nota">Guardar, resgatar e transferir entre suas contas não altera o patrimônio total.${t.cartao > 0 ? ' Pagar a fatura diminui, porque o dinheiro sai de verdade.' : ''}</p>` : ''}`;
+            <p class="cart-detalhe__nota">Guardar, resgatar e transferir entre suas contas não muda o total.${t.cartao > 0 ? ' Pagar a fatura diminui, porque o dinheiro sai de verdade.' : ''}</p>` : ''}`;
     }
 
     function desenharPainel() {
@@ -360,7 +358,7 @@ const CarteirasModule = (() => {
                 <div class="cart-vazio">
                     <p class="cart-vazio__titulo">Quanto dinheiro você tem hoje?</p>
                     <p class="cart-vazio__texto">Cadastre suas contas (Nubank, Itaú, carteira física...) com o saldo de cada uma, incluindo o que está em caixinhas e investimentos.
-                        Assim o MentorFin mostra o seu patrimônio real, e não só o que entrou e saiu depois que você começou.</p>
+                        Assim o MentorFin mostra quanto você tem de verdade, e não só o que entrou e saiu depois que você começou.</p>
                     <button type="button" class="btn btn--primary" data-acao="guia">+ Cadastrar minhas carteiras</button>
                 </div>`;
         } else {
@@ -391,7 +389,7 @@ const CarteirasModule = (() => {
         }
 
         painel.innerHTML = `
-            <div class="painel-grupo"><span>🏦 Seu patrimônio consolidado</span></div>
+            <div class="painel-grupo"><span>🏦 Quanto você tem hoje</span></div>
             ${corpo}`;
         ligarEventosPainel(painel);
 
@@ -1504,7 +1502,7 @@ const CarteirasModule = (() => {
                 <div class="guia__linhas" id="guiaLinhas">
                     ${guiaLinhas.length ? guiaLinhas.map(linhaGuiaHtml).join('') : '<p class="guia__vazio">👆 Toque em um banco acima para começar.</p>'}
                 </div>
-                <div class="guia__total">Seu patrimônio: <strong id="guiaTotal">${fmt(guiaTotal())}</strong></div>
+                <div class="guia__total">Você tem: <strong id="guiaTotal">${fmt(guiaTotal())}</strong></div>
                 <p class="guia__erro hidden" id="guiaErro" role="alert"></p>
                 <div class="tour__pontos" aria-hidden="true">${pontosDoGuia()}</div>
                 <div class="tour__acoes">
@@ -1518,7 +1516,7 @@ const CarteirasModule = (() => {
         corpo.innerHTML = `
             <div class="tour__icone" aria-hidden="true">✅</div>
             <h2 class="tour__titulo" id="guiaTitulo">Tudo pronto!</h2>
-            <p class="tour__texto">Seu patrimônio hoje: <strong>${fmt(t.atual)}</strong>${t.investido ? ` <small class="guia__sub">(${fmt(t.emContas)} em contas + ${fmt(t.investido)} investidos)</small>` : ''}</p>
+            <p class="tour__texto">Você tem hoje: <strong>${fmt(t.atual)}</strong>${t.investido ? ` <small class="guia__sub">(${fmt(t.emContas)} em contas + ${fmt(t.investido)} investidos)</small>` : ''}</p>
             <ul class="guia__dicas">
                 <li>🧾 Ao lançar um gasto, escolha de qual carteira ele saiu (a pergunta aparece quando você tem 2 ou mais).</li>
                 <li>🔄 Moveu dinheiro entre contas ou para a caixinha? Use <strong>Transferir</strong> — não conta como gasto nem ganho.</li>
