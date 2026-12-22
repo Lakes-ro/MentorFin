@@ -64,7 +64,7 @@ let categoriasCacheImportacao = null; // cache local das categorias (evita refet
 let hashesJaImportadosCache  = new Set(); // import_hash já existentes no banco para este cliente (dedup)
 let regrasClienteCacheImportacao = null; // Map termo → regra aprendida do cliente (1 consulta por arquivo)
 
-const GRUPO_LABEL_IMPORTACAO = {
+const GRUPO_LABEL_IMPORTACAO = typeof GRUPO_LABEL_CLIENTE !== 'undefined' ? GRUPO_LABEL_CLIENTE : {
     essencial:      '🟠 Essencial',
     estilo_de_vida: '🎯 Estilo de Vida',
     investimento:   '💰 Investimento',
@@ -752,8 +752,8 @@ let catComboAtivo = null; // { input, linha, itens: [categorias exibidas], indic
 function indiceBuscaCategoria(c) {
     if (!c._idx) {
         c._idx = {
-            nome:  normalizarTexto(c.nome),
-            chaves: normalizarTexto(Array.isArray(c.palavras_chave) ? c.palavras_chave.join(' ') : ''),
+            nome:  normalizarTexto(nomeNaTela(c)),
+            chaves: normalizarTexto([c.nome, ...(Array.isArray(c.palavras_chave) ? c.palavras_chave : [])].join(' ')),
             extra: normalizarTexto(`${c.codigo_contabil || ''} ${(c.grupo || '').replace(/_/g, ' ')}`)
         };
     }
@@ -783,7 +783,7 @@ function ordenarCategoriasPorGrupo(cats) {
 }
 
 function nomeDaCategoria(id) {
-    return (categoriasCacheImportacao || []).find(c => c.id === id)?.nome || '';
+    return nomeNaTela((categoriasCacheImportacao || []).find(c => c.id === id));
 }
 
 function textoSimples(t) {
@@ -826,7 +826,7 @@ function renderizarPainelCategoria(termo) {
         itens = doTipo
             .map(c => ({ c, s: pontuarCategoria(c, palavras) }))
             .filter(x => x.s > 0)
-            .sort((a, b) => (b.s - a.s) || a.c.nome.localeCompare(b.c.nome, 'pt-BR'))
+            .sort((a, b) => (b.s - a.s) || nomeNaTela(a.c).localeCompare(nomeNaTela(b.c), 'pt-BR'))
             .map(x => x.c)
             .slice(0, 60);
     }
@@ -863,7 +863,7 @@ function renderizarPainelCategoria(termo) {
         if (c.id === linha.categoriaId)  classes.push('selecionada');
         html += `<div class="${classes.join(' ')}" role="option" data-id="${c.id}" data-i="${i}">
             ${c.codigo_contabil ? `<span class="cat-panel__cod">${textoSimples(c.codigo_contabil)}</span>` : ''}
-            <span class="cat-panel__nome">${textoSimples(c.nome)}</span>
+            <span class="cat-panel__nome">${textoSimples(nomeNaTela(c))}</span>
             ${palavras.length ? `<span class="cat-panel__tag">${textoSimples(GRUPO_LABEL_IMPORTACAO[c.grupo] || '')}</span>` : ''}
         </div>`;
     });
@@ -939,7 +939,7 @@ function selecionarCategoriaPorId(categoriaId) {
     }
 
     fecharPainelCategoria();      // sincroniza o texto do campo com a escolha
-    input.value = cat.nome;
+    input.value = nomeNaTela(cat);
     atualizarEstadoLinhaDom(input.closest('tr'), linha);
 }
 
@@ -1047,12 +1047,12 @@ function initPainelCategoria() {
 
 const ORIGEM_BADGE_LABEL = {
     aprendida:                { texto: '🧠 Aprendida',           classe: 'aprendida' },
-    palavra_chave:             { texto: '🔑 Sinônimo',            classe: 'local'     },
+    palavra_chave:             { texto: '🔑 Palavra conhecida',            classe: 'local'     },
     palavra_chave_aproximada: { texto: '🔎 Sugestão aproximada', classe: 'manual'    },
-    global:                    { texto: '🌐 Regra global',        classe: 'aprendida' },
+    global:                    { texto: '🌐 Regra do consultor',        classe: 'aprendida' },
     pessoa:                    { texto: '👤 Escolha a categoria', classe: 'manual'    },
     local:                     { texto: '🤖 Sugerida',            classe: 'local'     },
-    pre_classificado:         { texto: '🏦 Pré-classificado',    classe: 'aprendida' },
+    pre_classificado:         { texto: '🏦 Reconhecida no extrato',    classe: 'aprendida' },
     usuario:                   { texto: '✅ Escolhida por você',  classe: 'aprendida' },
     manual:                    { texto: '✋ Manual',              classe: 'manual'    },
     duplicada:                 { texto: '⚠️ Já importada',        classe: 'duplicada' }
@@ -1177,7 +1177,7 @@ function ligarEventosLinhasImportacao() {
             if (cat && cat.tipo !== linha.tipo) {
                 limparCategoriaDaLinha(linha, tr);
                 if (typeof UIModule !== 'undefined' && UIModule.showMessage) {
-                    UIModule.showMessage(`Categoria "${cat.nome}" removida: ela é de ${cat.tipo}. Escolha uma categoria de ${linha.tipo}.`, 'info', 4000);
+                    UIModule.showMessage(`Categoria "${nomeNaTela(cat)}" removida: ela é de ${cat.tipo}. Escolha uma categoria de ${linha.tipo}.`, 'info', 4000);
                 }
             }
         });
@@ -1304,7 +1304,7 @@ async function confirmarImportacao() {
         }
         if (cat.tipo !== linha.tipo) {
             destacarImpedimentoImportacao(linha,
-                `A categoria "${cat.nome}" é de ${cat.tipo}, mas a linha "${linha.descricao}" está marcada como ${linha.tipo}. ` +
+                `A categoria "${nomeNaTela(cat)}" é de ${cat.tipo}, mas a linha "${linha.descricao}" está marcada como ${linha.tipo}. ` +
                 `Corrija o tipo ou troque a categoria.`);
             return;
         }

@@ -339,7 +339,7 @@ const REGRAS_CLASSIFICACAO_LOCAL = [
     // ── Investimento ──
     [/previd[eê]ncia/i,                                             'despesa', 'Previdência Privada'],
     [/reserva|poupan[çc]a|emerg[eê]ncia|tesouro selic|cdb/i,        'despesa', 'Reserva de Emergência'],
-    [/investimento|aporte|a[çc][oõ]es|fii\b/i,                      'despesa', 'Aporte em Investimentos'],
+    [/investimento|aporte|guard(?:ar|ei|ando) (?:o |um |meu )?dinheiro|a[çc][oõ]es|fii\b/i,                 'despesa', 'Aporte em Investimentos'],
 
     // ── Essencial ──
     [/luz\b|energia el[eé]trica/i,                                    'despesa', 'Energia Elétrica'],
@@ -527,7 +527,7 @@ async function preencherFormularioComClassificacao(resultado) {
     if (match) {
         definirCategoriaNoCampo('transCategory', match.id);
 
-        const nomeExibido = resultado.confiancaAlta === false ? `${match.nome} (confira)` : match.nome;
+        const nomeExibido = resultado.confiancaAlta === false ? `${nomeNaTela(match)} (confira)` : nomeNaTela(match);
         setSmartInputEstadoVisual('sugestao', nomeExibido);
 
         TransactionFormState.tipo          = match.tipo;

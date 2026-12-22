@@ -198,10 +198,10 @@ const GuiaLancamentoModule = (() => {
         const entrada = c.categoria.tipo === 'receita';
         const cartao = ParcelasModule.ehCartao(c.carteira);
         if (c.destino) {
-            return `📈 Guardando ${forte(UIModule.formatCurrency(c.valor))}${c.carteira ? `, de ${forte(c.carteira.nome)}` : ''} para ${forte(c.destino.nome)}, no dia ${forte(ParcelasModule.dataBR(c.data))}. Seu patrimônio continua igual.`;
+            return `📈 Guardando ${forte(UIModule.formatCurrency(c.valor))}${c.carteira ? `, de ${forte(c.carteira.nome)}` : ''} para ${forte(c.destino.nome)}, no dia ${forte(ParcelasModule.dataBR(c.data))}. O dinheiro continua seu, só mudou de lugar.`;
         }
         const partes = [
-            `${entrada ? '🟢 Entrada' : '🔴 Saída'} de ${forte(UIModule.formatCurrency(c.valor))} em ${forte(c.categoria.nome)}`,
+            `${entrada ? '🟢 Entrada' : '🔴 Saída'} de ${forte(UIModule.formatCurrency(c.valor))} em ${forte(nomeNaTela(c.categoria))}`,
             c.carteira ? `${cartao ? (entrada ? 'em' : 'pago com') : entrada ? 'na carteira' : 'da carteira'} ${forte(c.carteira.nome)}` : '',
             `no dia ${forte(ParcelasModule.dataBR(c.data))}`
         ].filter(Boolean);

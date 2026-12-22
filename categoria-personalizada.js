@@ -142,7 +142,7 @@ async function handleClassificarNovaCategoria() {
             if (!categoriaExistente) {
                 const nomeNormalizado = typeof normalizarTexto === 'function' ? normalizarTexto(nome) : nome.toLowerCase();
                 categoriaExistente = categoriasExistentes.find(c =>
-                    (typeof normalizarTexto === 'function' ? normalizarTexto(c.nome) : c.nome.toLowerCase()) === nomeNormalizado
+                    [c.nome, nomeNaTela(c)].some(n => (typeof normalizarTexto === 'function' ? normalizarTexto(n) : n.toLowerCase()) === nomeNormalizado)
                 ) || null;
             }
         } catch (_) {
@@ -153,7 +153,7 @@ async function handleClassificarNovaCategoria() {
         let texto = '🤖 ' + sugestaoIACategoria.motivo;
 
         if (categoriaExistente) {
-            texto += `\n\n⚠️ Já existe uma categoria parecida: "${categoriaExistente.nome}". Considere usar essa em vez de criar uma nova, para não duplicar o plano de contas. Se preferir mesmo assim, pode confirmar e criar a sua própria categoria normalmente.`;
+            texto += `\n\n⚠️ Já existe uma categoria parecida: "${nomeNaTela(categoriaExistente)}". Considere usar essa em vez de criar uma nova, para não ficar com duas iguais. Se preferir mesmo assim, pode confirmar e criar a sua própria categoria normalmente.`;
         }
 
         sugestaoEl.textContent = texto;
@@ -213,14 +213,14 @@ function opcoesDeCriarCategoria(texto, categorias, tipoFixo = null) {
     const igual = (a, b) => normalizarTexto(a) === normalizarTexto(b);
 
     return (tipoFixo ? [tipoFixo] : ['despesa', 'receita'])
-        .filter(tipo => !(categorias || []).some(c => c.tipo === tipo && igual(c.nome, nome)))
+        .filter(tipo => !(categorias || []).some(c => c.tipo === tipo && (igual(c.nome, nome) || igual(nomeNaTela(c), nome))))
         .map(tipo => ({
             rotulo: `Criar “${nome}” como ${tipo === 'receita' ? 'entrada (receita)' : 'saída (despesa)'}`,
             criar: async () => {
                 try {
                     const sugestao = await classificarCategoriaComIA(nome, tipo);
                     const id = await gravarCategoriaPersonalizada(nome, tipo, grupoParaCategoria(tipo, sugestao));
-                    UIModule.showSuccess(`Categoria “${nome}” criada! O consultor vai revisar a classificação dela.`);
+                    UIModule.showSuccess(`Categoria “${nome}” criada! O consultor vai conferir.`);
                     return id;
                 } catch (err) {
                     console.error('❌ opcoesDeCriarCategoria:', err.message);
@@ -244,7 +244,7 @@ async function handleConfirmarNovaCategoria() {
     try {
         await gravarCategoriaPersonalizada(nome, tipoFinal, grupoParaCategoria(tipoFinal, sugestaoIACategoria));
 
-        UIModule.showSuccess('Categoria criada! O administrador vai revisar a classificação dela em breve.');
+        UIModule.showSuccess('Categoria criada! O consultor vai conferir.');
         UIModule.closeModal('modalNovaCategoria');
     } catch (err) {
         console.error('❌ handleConfirmarNovaCategoria:', err.message);

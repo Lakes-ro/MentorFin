@@ -101,6 +101,16 @@ function initSupabase() {
 }
 
 /**
+ * Nome da categoria como aparece para quem está usando. O cliente vê palavras do
+ * dia a dia (NOMES_SIMPLES, em app.js); o mentor vê o nome do banco. Só para mostrar:
+ * regras, comparações e gravação continuam com `categoria.nome`.
+ */
+function nomeNaTela(categoria) {
+    const nome = categoria?.nome || '';
+    return (typeof NOMES_SIMPLES !== 'undefined' && NOMES_SIMPLES[nome]) || nome;
+}
+
+/**
  * Ordem única das listas de lançamentos: data mais recente primeiro e, no
  * mesmo dia, o último registrado primeiro. As duas partes de uma
  * transferência têm o mesmo created_at: transferencia_id as mantém juntas e

@@ -334,7 +334,7 @@
                     <p style="color:var(--text-mid); margin-top:8px;">Ana, você fechou 4 dos últimos 5 meses no azul — ótimo sinal. O próximo passo é proteger esse resultado e acelerar a reserva de emergência.</p>
                     <h4>✅ O que manter</h4>
                     <ul>
-                        <li>Aporte fixo de R$ 600 na reserva logo que o salário cair.</li>
+                        <li>Guardar R$ 600 todo mês na reserva, logo que o salário cair.</li>
                         <li>Manter as semanas em dia — sua sequência está ótima.</li>
                     </ul>
                     <h4>🔧 O que ajustar</h4>
@@ -413,7 +413,7 @@ function navegarParaSecaoCliente(id) { mostrarSecao(id); }
         { nome: 'Roupas', grupo: 'estilo_de_vida', tipo: 'despesa' },
         { nome: 'Cinema e shows', grupo: 'estilo_de_vida', tipo: 'despesa' },
         { nome: 'Reserva de Emergência', grupo: 'investimento', tipo: 'despesa' },
-        { nome: 'Aporte em Investimentos', grupo: 'investimento', tipo: 'despesa' },
+        { nome: 'Guardar dinheiro', grupo: 'investimento', tipo: 'despesa' },
         { nome: 'Parcela do celular', grupo: 'divida', tipo: 'despesa' },
     ];
     const cat = (nome) => CATEGORIAS.find(c => c.nome === nome);
@@ -450,8 +450,8 @@ function navegarParaSecaoCliente(id) { mostrarSecao(id); }
         add(dia(10), 'Energia', vari(i, 185, 30));
         add(dia(10), 'Internet', 119.9);
         add(dia(6), 'Reserva de Emergência', 600, 'Guardado do mês', { meta_id: 'm1' });
-        if (m <= 3) add(dia(20), 'Aporte em Investimentos', 350, 'Viagem', { meta_id: 'm2' });
-        if (m >= 3) add(dia(22), 'Aporte em Investimentos', 1500, 'Notebook', { meta_id: 'm3' });
+        if (m <= 3) add(dia(20), 'Guardar dinheiro', 350, 'Viagem', { meta_id: 'm2' });
+        if (m >= 3) add(dia(22), 'Guardar dinheiro', 1500, 'Notebook', { meta_id: 'm3' });
         add(dia(15), 'Parcela do celular', 189.9, '8/12');
         add(dia(7), 'Streaming', 55.9, 'Netflix + Spotify');
         add(dia(8), 'Academia', 99.9);
@@ -497,7 +497,7 @@ function navegarParaSecaoCliente(id) { mostrarSecao(id); }
     }
     const ICONES = { 'Mercado': '🛒', 'Aluguel': '🏠', 'Energia': '💡', 'Internet': '📶', 'Transporte': '🚗', 'Farmácia': '💊',
         'Restaurante': '🍔', 'Delivery': '🍔', 'Streaming': '🎬', 'Academia': '💪', 'Roupas': '👕', 'Cinema e shows': '🎉',
-        'Reserva de Emergência': '💰', 'Aporte em Investimentos': '💰', 'Parcela do celular': '💳' };
+        'Reserva de Emergência': '💰', 'Guardar dinheiro': '💰', 'Parcela do celular': '💳' };
 
     function renderResumo() {
         const f = filtroPeriodo(document.getElementById('dashPeriodoRapido').value);

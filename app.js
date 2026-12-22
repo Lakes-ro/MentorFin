@@ -1470,6 +1470,25 @@ const GRUPO_LABEL_SELECT = {
     renda:          '📈 Dinheiro que entrou'
 };
 
+/** Nome no banco → palavras que o cliente entende. O nome original continua valendo na busca. */
+const NOMES_SIMPLES = {
+    'Aporte em Investimentos':   'Guardar dinheiro',
+    'Fundo para Troca de Carro': 'Guardar para trocar de carro',
+    'Fundo para Viagens':        'Guardar para viagens',
+    'Rendimentos de Renda Fixa': 'Rendimento (poupança, CDB)',
+    'Dividendos':                'Dividendos (lucro de ações)'
+};
+
+/** Nome curto dos grupos nas listas do cliente (Histórico e importação). */
+const GRUPO_LABEL_CLIENTE = {
+    essencial:      '🏠 Contas obrigatórias',
+    estilo_de_vida: '🎯 Lazer e compras',
+    investimento:   '💰 Dinheiro guardado',
+    divida:         '💳 Parcelas e dívidas',
+    transferencia:  '🔄 Entre suas contas',
+    renda:          '📈 Dinheiro que entrou'
+};
+
 const PLACEHOLDER_CATEGORIA = '🔎 Digite a categoria (ex.: mercado)';
 
 // Grupos de despesa primeiro (fluxo do dia a dia), renda por último. A
@@ -1499,14 +1518,14 @@ function setCategorySelectState(state, categorias = []) {
 function itensDeCategoria() {
     const pos = (g) => { const i = ORDEM_GRUPOS.indexOf(g); return i === -1 ? 99 : i; };
     return [...categoriasDoFormulario]
-        .sort((a, b) => (pos(a.grupo) - pos(b.grupo)) || a.nome.localeCompare(b.nome, 'pt-BR'))
+        .sort((a, b) => (pos(a.grupo) - pos(b.grupo)) || nomeNaTela(a).localeCompare(nomeNaTela(b), 'pt-BR'))
         .map(c => ({
             id:     c.id,
-            nome:   c.nome,
+            nome:   nomeNaTela(c),
             grupo:  GRUPO_LABEL_SELECT[c.grupo] || c.grupo || 'Outras',
             rotulo: c.tipo === 'receita' ? 'entrada' : 'saída',
-            // também encontra por sinônimo, código contábil e nome do grupo
-            busca:  [...(c.palavras_chave || []), c.codigo_contabil, GRUPO_LABEL_SELECT[c.grupo]].filter(Boolean).join(' ')
+            // também encontra pelo nome original, sinônimo, código contábil e nome do grupo
+            busca:  [c.nome, ...(c.palavras_chave || []), c.codigo_contabil, GRUPO_LABEL_SELECT[c.grupo]].filter(Boolean).join(' ')
         }));
 }
 

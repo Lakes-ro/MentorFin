@@ -301,7 +301,7 @@ const ParcelasModule = (() => {
                     <button type="button" class="modal__close-btn" data-alcance="" aria-label="Fechar">✕</button>
                 </header>
                 <div class="modal__body">
-                    <p class="cart-dica">“${esc(t.descricao || t.categorias?.nome || 'Compra')}”, parcela ${t.parcela_num} de ${t.parcela_total}. O que você quer excluir? Isso não pode ser desfeito.</p>
+                    <p class="cart-dica">“${esc(t.descricao || nomeNaTela(t.categorias) || 'Compra')}”, parcela ${t.parcela_num} de ${t.parcela_total}. O que você quer excluir? Isso não pode ser desfeito.</p>
                     <div class="parc-opcoes">
                         <button type="button" class="btn btn--logout" data-alcance="todas">A compra inteira</button>
                         ${resto > 0 && t.parcela_num > 1 ? '<button type="button" class="btn btn--secondary" data-alcance="proximas">Esta parcela e as próximas</button>' : ''}
@@ -348,7 +348,7 @@ const ParcelasModule = (() => {
                     <span class="parc-fatura__valor">${f.restante > 0 ? fmt(f.restante) : '✓ Paga'}${f.pago > 0 && f.restante > 0 ? `<small>de ${fmt(f.total)}</small>` : ''}</span>
                 </summary>
                 <ul>${f.itens.map(i => `
-                    <li><span>${i.inicial ? 'Fatura que já estava aberta' : esc(i.transacao.descricao || i.transacao.categorias?.nome || 'Compra')}
+                    <li><span>${i.inicial ? 'Fatura que já estava aberta' : esc(i.transacao.descricao || nomeNaTela(i.transacao.categorias) || 'Compra')}
                         ${ehParcela(i.transacao) ? `<em>${i.transacao.parcela_num}/${i.transacao.parcela_total}</em>` : ''}</span>
                         <span>${fmt(i.valor)}</span></li>`).join('')}</ul>
             </details>`;
