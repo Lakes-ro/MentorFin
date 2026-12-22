@@ -16,7 +16,7 @@
  * ORDEM DE CARREGAMENTO NO HTML (crítica):
  *   ... database.js, client.js, app.js, smart-input.js, regras-aprendidas.js, categoria-personalizada.js
  * Este ficheiro depende de funções/variáveis GLOBAIS definidas em
- * smart-input.js (normalizarTexto, getCategoriasParaClassificacao,
+ * smart-input.js (normalizarTexto, getCategoriasParaClassificacao, descricaoAindaVale,
  * setSmartInputEstadoVisual, categoriaTravadaPeloUsuario,
  * TransactionFormState, autoClassify) — por isso deve vir DEPOIS dele.
  *
@@ -183,7 +183,7 @@ const RegrasGlobaisModule = (() => {
 // ══════════════════════════════════════════════════════════════
 // REGISTERTRANSACTION — o "motor" do fluxo de aprendizado
 // ══════════════════════════════════════════════════════════════
-// Chamado ao sair do campo Descrição (ver wiring mais abaixo, que
+// Chamado na pausa da digitação ou ao sair do campo Descrição (ver wiring mais abaixo, que
 // substitui a chamada direta a autoClassify feita em smart-input.js).
 //
 // Fluxo:
@@ -216,6 +216,7 @@ async function registerTransaction(inputData) {
 
     // a) Consulta a regra aprendida para este termo + cliente
     const regra = await buscarRegraComFeedbackVisual(clienteId, descricao);
+    if (!descricaoAindaVale(descricao)) return null; // continuou escrevendo
 
     if (regra) {
         // b) Regra encontrada — precisa confirmar que a categoria que ela
