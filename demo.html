@@ -109,15 +109,15 @@
                 <h2>📊 Menu</h2>
             </div>
             <nav class="sidebar__nav">
-                <button class="sidebar__nav-item active" data-secao="cli-dashboard">📈 Dashboard</button>
-                <button class="sidebar__nav-item" data-secao="cli-transactions">💳 Transações</button>
-                <button class="sidebar__nav-item" data-secao="cli-goals">🎯 Metas</button>
-                <button class="sidebar__nav-item" data-secao="cli-planning">📋 Planejamento</button>
+                <button class="sidebar__nav-item active" data-secao="cli-dashboard"><span class="sidebar__nav-icone" aria-hidden="true">📈</span> Dashboard</button>
+                <button class="sidebar__nav-item" data-secao="cli-transactions"><span class="sidebar__nav-icone" aria-hidden="true">💳</span> Transações</button>
+                <button class="sidebar__nav-item" data-secao="cli-goals"><span class="sidebar__nav-icone" aria-hidden="true">🎯</span> Metas</button>
+                <button class="sidebar__nav-item" data-secao="cli-planning"><span class="sidebar__nav-icone" aria-hidden="true">📋</span> Planejamento</button>
                 <button class="sidebar__nav-item sidebar__nav-item--mensagens" data-secao="cli-mensagens">
-                    💬 Mensagens
+                    <span class="sidebar__nav-icone" aria-hidden="true">💬</span> Mensagens
                     <span id="mensagensBadge" class="mensagens-badge">1</span>
                 </button>
-                <a class="sidebar__nav-item sidebar__nav-item--profile" href="index.html" style="text-decoration:none;">🔐 Entrar</a>
+                <a class="sidebar__nav-item sidebar__nav-item--profile" href="index.html" style="text-decoration:none;"><span class="sidebar__nav-icone" aria-hidden="true">🔐</span> Entrar</a>
             </nav>
         </aside>
 
@@ -289,7 +289,7 @@
                         </div>
                         <div class="form-group">
                             <label>Valor (R$)</label>
-                            <input type="number" id="demoValor" min="0.01" step="0.01" placeholder="35,00" required>
+                            <input type="number" inputmode="decimal" id="demoValor" min="0.01" step="0.01" placeholder="35,00" required>
                         </div>
                         <div class="form-group">
                             <label>Tipo</label>
@@ -627,7 +627,7 @@ function navegarParaSecaoCliente(id) { mostrarSecao(id); }
         const d = document.createElement('div');
         d.className = 'message message--info';
         d.textContent = msg;
-        d.style.cssText = 'position:fixed;top:20px;right:20px;max-width:min(420px,calc(100vw - 40px));padding:14px 18px;border-radius:8px;z-index:2147483000;background:rgba(26,26,46,0.97);border:1px solid rgba(100,150,255,0.35);color:#e0e0e0;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.5);';
+        d.style.cssText = 'position:fixed;top:calc(20px + env(safe-area-inset-top));right:20px;max-width:min(420px,calc(100vw - 40px));padding:14px 18px;border-radius:8px;z-index:2147483000;background:rgba(26,26,46,0.97);border:1px solid rgba(100,150,255,0.35);color:#e0e0e0;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.5);';
         document.body.appendChild(d);
         setTimeout(() => d.remove(), 4200);
     };

@@ -116,6 +116,14 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - `SomModule.tocar()` é assíncrona.
 - iPhone só recebe push com o app na Tela de Início (iOS 16.4+), o que depende das meta tags e do `manifest.json` no `<head>`.
 
+### iPhone
+- As regras ficam no fim de `style.css`, `carteiras.css` e `admin.css`. Mantenha-as por último, porque dependem da ordem.
+- Campo com letra menor que 16px faz o Safari dar zoom ao tocar. Em tela de toque, todos vão a 16px. Campo novo não precisa de nada.
+- Com o app na Tela de Início, o conteúdo ocupa a área do relógio. Elemento novo com `position: fixed` no topo ou no rodapé precisa de `env(safe-area-inset-top/bottom)`.
+- Use `100dvh`, não `100vh`. O teclado cobre a página sem encolhê-la: para posicionar algo junto de um campo, use `areaVisivel()` (`campo-busca.js`).
+- Fonte: `-apple-system` vem primeiro, senão o iPhone usa Verdana, que é bem mais larga.
+- Valor em dinheiro usa `inputmode="decimal"`. No menu, o ícone fica em `.sidebar__nav-icone`. No painel do mentor, a barra de baixo rola de lado.
+
 ## 5. Supabase (projeto "Gestão-financeira")
 
 - Migração `cartao_de_credito_e_parcelas` aplicada em 22/12/2026 (arquivos de aplicar, conferir e desfazer em `cartao-de-credito/`, nos arquivos do projeto).
@@ -133,7 +141,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - **`carteiras-admin.js`:** citado em resumo antigo, nunca chegou ao repositório.
 - **Contrapartida de investimento na importação (RDB):** `carteiraDeDestino` e `irmaInvestimento` existem em `carteiras.js`, mas ninguém chama.
 - **Banco, a conferir:** `trg_fn_definir_carteira` e `trg_fn_transferencia_espelho` são executáveis por `anon`; proteção contra senha vazada desligada; um grupo de categorias duplicadas.
-- **Ainda não testado:** banco real, extratos PDF reais, som e push em aparelhos.
+- **Ainda não testado:** banco real, extratos PDF reais, som e push em aparelhos. O ajuste do iPhone foi testado em Chromium com tamanho de iPhone, não em aparelho nem no Safari.
 
 ## 7. Histórico de mesclas
 

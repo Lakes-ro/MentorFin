@@ -1063,7 +1063,7 @@ function renderizarTabelaRevisao() {
                 <td class="imp-c imp-c-check"><input type="checkbox" class="import-check-incluir" ${linha.incluir ? 'checked' : ''} ${linha.duplicada ? 'disabled' : ''}></td>
                 <td class="imp-c imp-c-data"><input type="date" class="import-input-data" value="${linha.data}"></td>
                 <td class="imp-c imp-c-desc"><input type="text" class="import-input-descricao import-descricao-input" value="${escaparHtmlAtributo(linha.descricao)}" title="${escaparHtmlAtributo(linha.descricao)}"></td>
-                <td class="imp-c imp-c-valor"><input type="number" class="import-input-valor" value="${linha.valor.toFixed(2)}" step="0.01" min="0"></td>
+                <td class="imp-c imp-c-valor"><input type="number" inputmode="decimal" class="import-input-valor" value="${linha.valor.toFixed(2)}" step="0.01" min="0"></td>
                 <td class="imp-c imp-c-tipo">
                     <select class="import-select-tipo">
                         <option value="receita" ${linha.tipo === 'receita' ? 'selected' : ''}>Receita</option>

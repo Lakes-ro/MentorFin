@@ -155,18 +155,31 @@ const CampoBuscaModule = (() => {
     function posicionar() {
         const painel = painelEl();
         const r = aberto.campo.input.getBoundingClientRect();
-        const alturaJanela  = window.visualViewport?.height ?? window.innerHeight; // teclado virtual aberto
+        const { topo, base } = areaVisivel();
         const larguraJanela = window.innerWidth;
-        const abaixo = alturaJanela - r.bottom - 10;
-        const acima  = r.top - 10;
+        const abaixo = base - r.bottom - 10;
+        const acima  = r.top - topo - 10;
         const subir  = abaixo < 180 && acima > abaixo;
         const largura = Math.min(Math.max(r.width, 260), larguraJanela - 16);
 
         painel.style.width     = `${largura}px`;
         painel.style.left      = `${Math.max(8, Math.min(r.left, larguraJanela - largura - 8))}px`;
         painel.style.maxHeight = `${Math.max(120, Math.min(300, subir ? acima : abaixo))}px`;
-        painel.style.top       = subir ? 'auto' : `${r.bottom + 4}px`;
-        painel.style.bottom    = subir ? `${window.innerHeight - r.top + 4}px` : 'auto';
+        // Para cima: ancora no topo do campo. Não usar `bottom`, porque com o
+        // teclado aberto no iPhone window.innerHeight não bate com a página.
+        painel.style.top       = `${subir ? r.top - 4 : r.bottom + 4}px`;
+        painel.style.transform = subir ? 'translateY(-100%)' : 'none';
+    }
+
+    /**
+     * Faixa da tela que a pessoa realmente vê. No iPhone o teclado não encolhe
+     * a página: ele cobre a parte de baixo e o Safari desloca a visão
+     * (offsetTop). As medidas usam a mesma origem de getBoundingClientRect.
+     */
+    function areaVisivel() {
+        const vv = window.visualViewport;
+        if (!vv) return { topo: 0, base: window.innerHeight };
+        return { topo: vv.offsetTop, base: vv.offsetTop + vv.height };
     }
 
     function abrir(campo, filtrando) {
@@ -272,12 +285,14 @@ const CampoBuscaModule = (() => {
         document.addEventListener('scroll', (e) => {
             if (!aberto || painelEl().contains(e.target)) return;
             const r = aberto.campo.input.getBoundingClientRect();
-            if (r.bottom < 0 || r.top > window.innerHeight) fechar();
+            const { topo, base } = areaVisivel();
+            if (r.bottom < topo || r.top > base) fechar();
             else posicionar();
         }, true);
         const reposicionar = () => { if (aberto) posicionar(); };
         window.addEventListener('resize', reposicionar);
         window.visualViewport?.addEventListener('resize', reposicionar);
+        window.visualViewport?.addEventListener('scroll', reposicionar);
     }
 
     // ── Registro ────────────────────────────────────────────────

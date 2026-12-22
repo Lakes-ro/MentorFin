@@ -62,7 +62,7 @@ const UIModule = (() => {
             msgDiv.textContent = message;
             msgDiv.style.cssText = `
                 position: fixed;
-                top: max(20px, env(safe-area-inset-top, 20px));
+                top: calc(20px + env(safe-area-inset-top, 0px));
                 right: 20px;
                 left: auto;
                 max-width: min(420px, calc(100vw - 40px));

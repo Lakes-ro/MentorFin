@@ -348,3 +348,14 @@
 .trans-conf--ok { background: rgba(52, 211, 153, 0.08); border-color: rgba(52, 211, 153, 0.4); }
 .trans-conf p { margin: 0; }
 .trans-conf .trans-conf__aviso { margin-top: 6px; color: #fbbf24; }
+
+/* ── iPhone e telas de toque (ver o fim de style.css) ───────── */
+@media (max-width: 768px) {
+  .cart-card__menu { width: 40px; height: 40px; margin: -6px -8px -6px 0; font-size: 20px; }
+  .cart-menu__item { min-height: 44px; font-size: 15px; }
+  .cart-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .trans-topo { align-items: center; gap: 4px 12px; margin-bottom: 10px; }
+  .trans-topo h3 { margin-bottom: 0; }
+  .guia-lanc__fechar, .guia__remover { width: 40px; height: 40px; }
+}
+@media (hover: none) { .cart-card:hover { transform: none; } }

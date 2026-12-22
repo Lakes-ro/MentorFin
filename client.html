@@ -35,12 +35,12 @@
             <form onsubmit="handleLogin(event)">
                 <div class="form-group">
                     <label>E-mail</label>
-                    <input type="email" id="loginEmail" placeholder="seu@email.com" required>
+                    <input type="email" autocomplete="username" autocapitalize="none" id="loginEmail" placeholder="seu@email.com" required>
                 </div>
                 <div class="form-group">
                     <label>Senha</label>
                     <div class="input-senha">
-                        <input type="password" id="loginPassword" placeholder="Digite sua senha" required>
+                        <input type="password" autocomplete="current-password" id="loginPassword" placeholder="Digite sua senha" required>
                         <button type="button" class="btn-ver-senha" data-alvo="loginPassword"
                             aria-label="Mostrar senha" title="Mostrar senha">👁️</button>
                     </div>
@@ -85,12 +85,12 @@
                 </div>
                 <div class="form-group">
                     <label>E-mail</label>
-                    <input type="email" id="registerEmail" placeholder="seu@email.com" required>
+                    <input type="email" autocomplete="username" autocapitalize="none" id="registerEmail" placeholder="seu@email.com" required>
                 </div>
                 <div class="form-group">
                     <label>Senha</label>
                     <div class="input-senha">
-                        <input type="password" id="registerPassword" placeholder="Mínimo 6 caracteres" required>
+                        <input type="password" autocomplete="new-password" id="registerPassword" placeholder="Mínimo 6 caracteres" required>
                         <button type="button" class="btn-ver-senha" data-alvo="registerPassword"
                             aria-label="Mostrar senha" title="Mostrar senha">👁️</button>
                     </div>
@@ -98,7 +98,7 @@
                 <div class="form-group">
                     <label>Confirmar senha</label>
                     <div class="input-senha">
-                        <input type="password" id="registerPasswordConfirm" placeholder="Repita a senha" required>
+                        <input type="password" autocomplete="new-password" id="registerPasswordConfirm" placeholder="Repita a senha" required>
                         <button type="button" class="btn-ver-senha" data-alvo="registerPasswordConfirm"
                             aria-label="Mostrar senha" title="Mostrar senha">👁️</button>
                     </div>
@@ -145,20 +145,20 @@
             </div>
             <nav class="sidebar__nav">
                 <button class="sidebar__nav-item active"
-                    onclick="switchClientView('cli-dashboard', event)">📈 Dashboard</button>
+                    onclick="switchClientView('cli-dashboard', event)"><span class="sidebar__nav-icone" aria-hidden="true">📈</span> Dashboard</button>
                 <button class="sidebar__nav-item"
-                    onclick="switchClientView('cli-transactions', event)">💳 Transações</button>
+                    onclick="switchClientView('cli-transactions', event)"><span class="sidebar__nav-icone" aria-hidden="true">💳</span> Transações</button>
                 <button class="sidebar__nav-item"
-                    onclick="switchClientView('cli-goals', event)">🎯 Metas</button>
+                    onclick="switchClientView('cli-goals', event)"><span class="sidebar__nav-icone" aria-hidden="true">🎯</span> Metas</button>
                 <button class="sidebar__nav-item"
-                    onclick="switchClientView('cli-planning', event)">📋 Planejamento</button>
+                    onclick="switchClientView('cli-planning', event)"><span class="sidebar__nav-icone" aria-hidden="true">📋</span> Planejamento</button>
                 <button class="sidebar__nav-item sidebar__nav-item--mensagens" id="navMensagensCliente"
                     onclick="switchClientView('cli-mensagens', event)">
-                    💬 Mensagens
+                    <span class="sidebar__nav-icone" aria-hidden="true">💬</span> Mensagens
                     <span id="mensagensBadge" class="mensagens-badge hidden">0</span>
                 </button>
                 <button class="sidebar__nav-item sidebar__nav-item--profile"
-                    onclick="showClientProfile()">👤 Perfil</button>
+                    onclick="showClientProfile()"><span class="sidebar__nav-icone" aria-hidden="true">👤</span> Perfil</button>
             </nav>
         </aside>
 
@@ -331,7 +331,7 @@
                         <div class="form-row">
                             <div class="form-group">
                                 <label for="transValue" id="transValueLabel">Valor (R$)</label>
-                                <input type="number" id="transValue" placeholder="0,00" step="0.01" min="0.01" required>
+                                <input type="number" inputmode="decimal" id="transValue" placeholder="0,00" step="0.01" min="0.01" required>
                             </div>
                             <div class="form-group">
                                 <label>Data</label>
@@ -496,7 +496,7 @@
                                 </div>
                                 <div class="form-group">
                                     <label>Valor Necessário (R$)</label>
-                                    <input type="number" id="metaValue" placeholder="0,00" step="0.01" min="0" required>
+                                    <input type="number" inputmode="decimal" id="metaValue" placeholder="0,00" step="0.01" min="0" required>
                                 </div>
                             </div>
                             <button type="submit" class="btn btn--primary">Criar Meta</button>
@@ -602,11 +602,11 @@
             <div class="form-row">
                 <div class="form-group">
                     <label>Valor Necessário (R$)</label>
-                    <input type="number" id="editMetaNecessario" step="0.01" min="0">
+                    <input type="number" inputmode="decimal" id="editMetaNecessario" step="0.01" min="0">
                 </div>
                 <div class="form-group">
                     <label>Valor Economizado (R$)</label>
-                    <input type="number" id="editMetaEconomizado" step="0.01" min="0">
+                    <input type="number" inputmode="decimal" id="editMetaEconomizado" step="0.01" min="0">
                 </div>
             </div>
             <p style="color:var(--text-muted); font-size:12px; line-height:1.5;">
@@ -729,7 +729,7 @@
             <div class="form-row">
                 <div class="form-group">
                     <label>Valor (R$)</label>
-                    <input type="number" id="editTransValue" step="0.01" min="0.01">
+                    <input type="number" inputmode="decimal" id="editTransValue" step="0.01" min="0.01">
                 </div>
                 <div class="form-group">
                     <label>Data</label>
