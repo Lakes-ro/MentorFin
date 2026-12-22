@@ -15,20 +15,33 @@
     <meta name="apple-mobile-web-app-title" content="MentorFin">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="apple-touch-icon" href="logo.png">
-    <!-- Anti-flicker: o body começa com visibility:hidden (via CSS).
-         Se o JS demorar mais de 2s, o ui.js revela automaticamente.
-         Garantia extra: nunca mostra sidebar antes do login. -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="https://cdn.jsdelivr.net/npm/papaparse@5/papaparse.min.js"></script>
+    <!-- defer: a tela de carregamento aparece sem esperar estes downloads -->
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/papaparse@5/papaparse.min.js"></script>
 </head>
 <body>
 
 <div class="app-container">
 
     <!-- ============================================================
+         TELA: CARREGAMENTO
+         É a única que nasce ativa. O login só aparece depois que o
+         app.js confirma que não há sessão salva.
+    ============================================================ -->
+    <div id="carregandoScreen" class="screen screen--centered active">
+        <div class="carregando" role="status">
+            <p class="login-box__title carregando__titulo">💰 Gestor Financeiro</p>
+            <div class="carregando__giro" aria-hidden="true"></div>
+            <p id="carregandoTexto">Carregando...</p>
+            <button type="button" id="btnTentarAbrir" class="btn btn--primary hidden"
+                onclick="window.location.reload()">Tentar de novo</button>
+        </div>
+    </div>
+
+    <!-- ============================================================
          TELA: LOGIN ÚNICO
     ============================================================ -->
-    <div id="loginScreen" class="screen screen--centered active">
+    <div id="loginScreen" class="screen screen--centered">
         <div class="login-box">
             <h1 class="login-box__title">💰 Gestor Financeiro</h1>
             <p class="login-box__subtitle">Plataforma de Inteligência Financeira</p>

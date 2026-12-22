@@ -312,13 +312,15 @@ async function routeByRole(user, role) {
         return;
     }
 
-    await garantirClienteProvisionado(user);
-    await prepararCicloDoCliente(user.id);
-
     UIModule.setText('clientNameDisplay', nomeParaSaudacao(perfilUsuarioCache));
-
     ClientModule.setClientId(user.id);
-    await populateCategorySelect();
+
+    // Juntas, porque nenhuma depende da outra: o painel abre mais rápido.
+    await Promise.all([
+        garantirClienteProvisionado(user),
+        prepararCicloDoCliente(user.id),
+        populateCategorySelect()
+    ]);
     UIModule.showScreen('clientScreen');
     await loadClientDashboard();
 
@@ -1539,8 +1541,8 @@ async function initializeApp() {
         console.log('✅ App (cliente) inicializado');
     } catch (error) {
         console.error('❌ Erro ao inicializar:', error);
-        UIModule.showError('Erro ao inicializar a aplicação');
-        UIModule.showScreen('loginScreen');
+        UIModule.showScreen('carregandoScreen');
+        UIModule.avisarNoCarregamento('Não foi possível abrir o app. Confira sua internet.', { parado: true });
     }
 }
 
