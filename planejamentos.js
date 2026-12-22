@@ -58,16 +58,13 @@ function initPlanejamentos() {
       renderPlanejamentos();
     }
   });
-
-  renderSolicitacoesPendentes();
-  renderPlanejamentos();
 }
 
 // ── Solicitações Pendentes ──────────────────────────────────────
 async function renderSolicitacoesPendentes() {
   const grid = document.getElementById('solicitacoes-planejamento-grid');
   if (!grid) return;
-  grid.innerHTML = '<p class="empty-state">Carregando...</p>';
+  mostrarCarregando(grid);
 
   if (!allClientes.length) await loadAllClientes();
 
@@ -141,7 +138,7 @@ async function descartarSolicitacao(id) {
 async function renderPlanejamentos() {
   const lista = document.getElementById('planejamentos-list');
   if (!lista) return;
-  lista.innerHTML = '<p class="empty-state">Carregando...</p>';
+  mostrarCarregando(lista);
 
   if (!allClientes.length) await loadAllClientes();
 

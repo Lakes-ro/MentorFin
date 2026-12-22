@@ -112,14 +112,12 @@ function initCategorias() {
   window.addEventListener('section:change', ({ detail }) => {
     if (detail.section === 'categorias') renderCategorias();
   });
-
-  renderCategorias();
 }
 
 async function renderCategorias() {
   const grid = document.getElementById('categorias-grid');
   if (!grid) return;
-  grid.innerHTML = '<p class="empty-state">Carregando...</p>';
+  mostrarCarregando(grid);
 
   if (!allClientes.length) await loadAllClientes();
 

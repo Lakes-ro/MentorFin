@@ -41,8 +41,6 @@ function initMetas() {
   window.addEventListener('section:change', ({ detail }) => {
     if (detail.section === 'metas') renderMetas();
   });
-
-  renderMetas();
 }
 
 function popularFiltroClientesMetas() {
@@ -66,7 +64,7 @@ function calcularProgressoMeta(meta) {
 async function renderMetas() {
   const grid = document.getElementById('metas-grid');
   if (!grid) return;
-  grid.innerHTML = '<p class="empty-state">Carregando...</p>';
+  mostrarCarregando(grid);
 
   if (!allClientes.length) await loadAllClientes();
   popularFiltroClientesMetas();

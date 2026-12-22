@@ -59,15 +59,15 @@ function initClientes() {
 
   ligarBuscaClientes('clientes-busca', 'clientes-grid', 'clientes-busca-contador');
 
-  renderClientes();
+  renderClientes({ clientesProntos: true }); // admin.js acabou de carregá-los
 }
 
-async function renderClientes() {
+async function renderClientes({ clientesProntos = false } = {}) {
   const grid = document.getElementById('clientes-grid');
   if (!grid) return;
-  grid.innerHTML = '<p class="empty-state">Carregando...</p>';
+  mostrarCarregando(grid);
 
-  await loadAllClientes();
+  if (!clientesProntos || !allClientes.length) await loadAllClientes();
 
   if (!allClientes.length) {
     grid.innerHTML = '<p class="empty-state">Nenhum cliente cadastrado. Clique em + Adicionar Cliente.</p>';

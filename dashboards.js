@@ -73,13 +73,12 @@ function initDashboards() {
   initModalDashboardTabs();
   initFiltroPeriodoDashboard();
   ligarBuscaClientes('dashboards-busca', 'dashboards-grid', 'dashboards-busca-contador');
-  renderDashboards();
 }
 
 async function renderDashboards() {
   const grid = document.getElementById('dashboards-grid');
   if (!grid) return;
-  grid.innerHTML = '<p class="empty-state">Carregando...</p>';
+  mostrarCarregando(grid);
 
   if (!allClientes.length) await loadAllClientes();
 
@@ -136,11 +135,12 @@ async function calcularRiscosPorCliente(clienteIds) {
 
   if (!clienteIds.length) return riscos;
 
-  const { data, error } = await supabaseClient
+  const { data, error } = await buscarTodasAsLinhas(() => supabaseClient
     .from('transacoes')
     .select('valor, tipo, client_id, categorias(grupo)')
     .in('client_id', clienteIds)
-    .lte('data_competencia', CicloModule.fimDoPeriodoAtual()); // sem parcelas futuras
+    .lte('data_competencia', CicloModule.fimDoPeriodoAtual()) // sem parcelas futuras
+    .order('id'));
 
   if (error) {
     console.error('❌ calcularRiscosPorCliente:', error.message);
@@ -248,11 +248,12 @@ async function carregarDadosDashboard(clienteId, nome) {
   // marcadas e XP guardado do cliente (gamificação v2), em paralelo.
   // As duas últimas falham em silêncio se a migração ainda não rodou.
   const [{ data: transacoes, error }, { data: metas }, { data: semanasMarcadas }, { data: estadoGami }] = await Promise.all([
-    supabaseClient
+    buscarTodasAsLinhas(() => supabaseClient
       .from('transacoes')
       .select('*, categorias(nome, grupo)') // '*' traz também os campos de parcela
       .eq('client_id', clienteId)
-      .order('data_competencia', { ascending: false }),
+      .order('data_competencia', { ascending: false })
+      .order('id')),
     supabaseClient
       .from('metas')
       .select('id, nome, valor_necessario, valor_economizado')
