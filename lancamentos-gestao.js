@@ -86,7 +86,7 @@ const GestaoLancamentosAdmin = (() => {
           <div class="form-row-admin">
             <div class="form-group">
               <label>Valor (R$)</label>
-              <input type="number" id="lanc-ed-valor" step="0.01" min="0.01" placeholder="0,00">
+              <input type="number" inputmode="decimal" id="lanc-ed-valor" step="0.01" min="0.01" placeholder="0,00">
             </div>
             <div class="form-group">
               <label>Data</label>

@@ -76,7 +76,8 @@ html {
 }
 
 body {
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  /* -apple-system primeiro: sem ela o iPhone caía na Verdana, bem mais larga */
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
   background: linear-gradient(135deg, var(--bg-root) 0%, var(--bg-surface) 100%);
   color: var(--text-primary);
   min-height: 100vh;
@@ -2458,4 +2459,111 @@ input::placeholder {
   .vr-alvo__valor { font-size: 23px; }
   .vr-passo { flex-wrap: wrap; }
   .vr-passo__valor { margin-left: 40px; }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   IPHONE E TELAS DE TOQUE (fica no fim do arquivo de propósito)
+   - Campo com letra menor que 16px faz o Safari dar zoom ao tocar e a
+     tela fica torta depois. Por isso o !important.
+   - Instalado na Tela de Início, o app ocupa também a área do relógio:
+     env(safe-area-inset-top) empurra o conteúdo, e a faixa do body::before
+     evita que o texto passe por trás da hora ao rolar.
+   - 100vh no Safari é maior que a tela visível; 100dvh é a altura real.
+   ══════════════════════════════════════════════════════════════ */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+@media (hover: none) and (pointer: coarse) {
+  :root { color-scheme: dark; } /* calendário e listas do sistema no tema escuro */
+
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea { font-size: 16px !important; }
+
+  button, a, select, summary, label, [role="option"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* O iPhone dá largura própria e centraliza o texto do campo de data */
+  input[type="date"] {
+    -webkit-appearance: none; appearance: none;
+    min-width: 0; max-width: 100%; min-height: 46px;
+  }
+  input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
+}
+
+body::before {
+  content: ''; position: fixed; top: 0; left: 0; right: 0; z-index: 9000;
+  height: env(safe-area-inset-top); background: var(--bg-root); pointer-events: none;
+}
+
+/* overflow-x: hidden no <html> impedia o body:has(...) do topo do arquivo de
+   travar a página atrás do pop-up. */
+html:has(.modal:not(.hidden)) { overflow: hidden; }
+
+@supports (height: 100dvh) {
+  body, .app-container, .screen, .layout-wrapper, .main-content { min-height: 100dvh; }
+  .modal__content { max-height: 90dvh; }
+}
+@supports (overflow: clip) {
+  body { overflow-x: clip; } /* não vira uma segunda área de rolagem */
+}
+
+.screen--centered {
+  padding-top: calc(20px + env(safe-area-inset-top));
+  padding-bottom: calc(20px + env(safe-area-inset-bottom));
+}
+.modal {
+  padding-top: calc(16px + env(safe-area-inset-top));
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+
+/* Celular deitado: o recorte da câmera fica na lateral */
+@media (min-width: 769px) {
+  .sidebar { padding-left: calc(16px + env(safe-area-inset-left)); width: calc(var(--sidebar-w) + env(safe-area-inset-left)); }
+  .main-content { margin-left: calc(var(--sidebar-w) + env(safe-area-inset-left)); padding-top: calc(24px + env(safe-area-inset-top)); padding-right: calc(24px + env(safe-area-inset-right)); }
+}
+
+@media (max-width: 768px) {
+  .main-content {
+    padding-top: calc(16px + env(safe-area-inset-top));
+    padding-left: calc(14px + env(safe-area-inset-left));
+    padding-right: calc(14px + env(safe-area-inset-right));
+    overflow: visible;
+  }
+  .modal { padding-left: 12px; padding-right: 12px; }
+  .modal__content { max-width: 100%; max-height: 100%; }
+
+  /* Desfoque em cada card deixava a rolagem pesada; o fundo já é quase opaco */
+  .card, .sidebar { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .card { background: rgba(26, 26, 46, 0.92); }
+
+  /* Barra de baixo: ícone em cima, nome embaixo, largura conforme o nome */
+  .sidebar { padding-left: 4px; padding-right: 4px; background: #0a0a18; }
+  .sidebar__nav-item { flex: 1 1 auto; min-width: 0; padding: 6px 1px 8px; font-size: 10px; letter-spacing: 0; white-space: nowrap; }
+  .sidebar__nav-icone { font-size: 21px; line-height: 1.1; }
+  .sidebar__nav-item.active::after { bottom: 2px; }
+  .mensagens-badge { position: absolute; top: 2px; left: 50%; margin-left: 6px; }
+
+  .form-row .form-group { margin-bottom: 0; }
+  .metas-client-grid { grid-template-columns: minmax(0, 1fr); }
+  .meta-header { gap: 10px; }
+  .meta-nome { min-width: 0; overflow-wrap: anywhere; }
+
+  /* Alvos de toque */
+  .btn-transaction-edit, .btn-transaction-delete, .btn-meta-mini { width: 40px; height: 40px; font-size: 15px; }
+  .cat-combo__limpar { width: 38px; height: 38px; right: 3px; font-size: 14px; }
+  .cat-combo__input { padding-right: 44px !important; }
+  .cat-panel__item { min-height: 44px; font-size: 15px; }
+  .btn-ver-senha { min-width: 40px; min-height: 40px; right: 3px; }
+  .modal__close-btn { min-width: 42px; min-height: 42px; }
+  .gami-link, .btn-link-nova-categoria { min-height: 36px; padding-top: 8px; padding-bottom: 8px; }
+}
+@media (max-width: 374px) {
+  .sidebar__nav-item { font-size: 8.5px; letter-spacing: -0.2px; }
+}
+
+/* Sem mouse, o "levantar" do hover ficava preso no botão depois do toque */
+@media (hover: none) {
+  .btn--primary:hover, .login-demo:hover, .client-card:hover { transform: none; }
 }

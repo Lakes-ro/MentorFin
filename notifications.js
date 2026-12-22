@@ -94,7 +94,7 @@ const NotificacoesModule = (() => {
             padding:14px 16px;z-index:9998;
             box-shadow:0 8px 32px rgba(0,0,0,.55);
             display:flex;align-items:center;gap:12px;
-            font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;
+            font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;
             animation:slideUp .3s ease;
         `;
         const texto = document.createElement('p');
@@ -167,7 +167,7 @@ const NotificacoesModule = (() => {
                 padding:18px;z-index:9999;
                 box-shadow:0 8px 40px rgba(0,0,0,.6);
                 display:flex;flex-direction:column;gap:14px;
-                font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;
+                font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;
                 animation:slideUp .3s ease;
             `;
             banner.innerHTML = `
