@@ -110,6 +110,7 @@ function ativarSecaoCliente(sectionId) {
         if (typeof initForm === 'function') {
             initForm(false);
         }
+        GuiaLancamentoModule.aoAbrirTela();
     }
 
     if (sectionId === 'cli-mensagens' && typeof MensagensModule !== 'undefined') {

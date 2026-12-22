@@ -148,8 +148,13 @@ const ParcelasModule = (() => {
         return ehCartao(c) ? c : null;
     };
 
-    /** Mostra o campo de parcelas só para compra no cartão e refaz os textos. */
     function atualizarFormulario() {
+        atualizarCampoDeParcelas();
+        if (typeof GuiaLancamentoModule !== 'undefined') GuiaLancamentoModule.aoMudarFormulario();
+    }
+
+    /** Mostra o campo de parcelas só para compra no cartão e refaz os textos. */
+    function atualizarCampoDeParcelas() {
         const wrapper = el('transParcelasWrapper');
         if (!wrapper) return;
 
