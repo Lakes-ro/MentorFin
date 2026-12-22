@@ -198,7 +198,7 @@
 
                 <div class="card">
                     <div class="card__header-row">
-                        <h3>📊 Entrou, saiu e sobrou</h3>
+                        <h3>📊 Resumo</h3>
                         <button type="button" class="gami-link dash-periodo" aria-expanded="false" aria-controls="dashFiltros" onclick="alternarBloco(this)">
                             📅 <span id="dashPeriodoInfo">Este mês</span> <span class="collapse-icon">▸</span>
                         </button>
@@ -219,7 +219,7 @@
                                 <option value="mes_passado">Mês passado</option>
                                 <option value="personalizado">Personalizado</option>
                             </select>
-                        <button type="button" class="btn-link-nova-categoria" onclick="showClientProfile()">📅 Meu dinheiro não entra dia 1? Configure seu ciclo</button>
+                        <button type="button" class="btn-link-nova-categoria" id="dashLinkCiclo" onclick="showClientProfile()">📅 Meu dinheiro não entra dia 1? Configure seu ciclo</button>
                         </div>
                         <div class="history-filters__custom-range hidden" id="dashPeriodoPersonalizadoRow">
                             <div class="form-group">

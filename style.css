@@ -2271,7 +2271,7 @@ input::placeholder {
    (anel de saúde, conquistas, títulos) não sumam no papel. */
 /* Dashboard simples: o que nasce fechado */
 #cli-dashboard .gami-sequencia__valor { font-size: 24px; white-space: nowrap; }
-.dash-periodo { text-align: right; }
+.dash-periodo { text-align: right; white-space: nowrap; }
 .dash-mais { margin-top: 14px; padding: 6px 0; }
 #dashMaioresGastos { margin-top: 10px; }
 .dashboard-filters.hidden { display: none; }

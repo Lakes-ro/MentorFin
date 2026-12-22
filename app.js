@@ -245,6 +245,10 @@ function configurarOpcoesDeCiclo({ selecionarCicloAtual = false } = {}) {
 
         document.getElementById(linhaId)?.classList.toggle('hidden', sel.value !== 'personalizado');
     });
+
+    // Quem já configurou o ciclo não precisa da explicação.
+    const link = document.getElementById('dashLinkCiclo');
+    if (link) link.textContent = personalizado ? '📅 Mudar meu ciclo' : '📅 Meu dinheiro não entra dia 1? Configure seu ciclo';
 }
 
 async function prepararCicloDoCliente(userId) {
@@ -259,20 +263,25 @@ function filtroDeCiclo(periodo) {
     return { dataInicio: c.inicio, dataFim: c.fim };
 }
 
-/** Botão do período: diz qual é e as datas exatas que estão sendo somadas. */
+// Períodos que o nome já explica. Os outros mostram as datas.
+const NOME_DO_PERIODO = { todos: 'Tudo', hoje: 'Hoje', '7dias': 'Últimos 7 dias', mes: 'Este mês', mes_passado: 'Mês passado' };
+
+/** Botão do período: o nome OU as datas, nunca os dois. */
 function atualizarInfoPeriodoDashboard() {
     const el = document.getElementById('dashPeriodoInfo');
     if (!el) return;
+    const periodo = document.getElementById('dashPeriodoRapido')?.value;
     const f = getFiltroDashboardAtual();
+    // O ano só entra em datas escolhidas à mão fora do ano atual.
     const anoAtual = String(new Date().getFullYear());
-    const mesmoAno = [f.dataInicio, f.dataFim].every(d => !d || d.startsWith(anoAtual));
-    const fmt = (iso) => iso ? iso.split('-').reverse().slice(0, mesmoAno ? 2 : 3).join('/') : '';
-    if (f.dataInicio && f.dataFim)  el.textContent = `${fmt(f.dataInicio)} a ${fmt(f.dataFim)}`;
-    else if (f.dataInicio)          el.textContent = `desde ${fmt(f.dataInicio)}`;
-    else if (f.dataFim)             el.textContent = `até ${fmt(f.dataFim)}`;
-    else                            el.textContent = 'desde o primeiro lançamento';
-    const opcao = document.getElementById('dashPeriodoRapido')?.selectedOptions[0];
-    if (opcao && opcao.value !== 'personalizado') el.textContent = `${opcao.textContent.trim()} · ${el.textContent}`;
+    const comAno = periodo === 'personalizado' && [f.dataInicio, f.dataFim].some(d => d && !d.startsWith(anoAtual));
+    const fmt = (iso) => iso.split('-').reverse().slice(0, comAno ? 3 : 2).join('/');
+
+    if (NOME_DO_PERIODO[periodo])       el.textContent = NOME_DO_PERIODO[periodo];
+    else if (f.dataInicio && f.dataFim) el.textContent = `${fmt(f.dataInicio)} a ${fmt(f.dataFim)}`;
+    else if (f.dataInicio)              el.textContent = `desde ${fmt(f.dataInicio)}`;
+    else if (f.dataFim)                 el.textContent = `até ${fmt(f.dataFim)}`;
+    else                                el.textContent = 'Escolha as datas';
 }
 
 function preencherCamposDeCicloNoPerfil() {
