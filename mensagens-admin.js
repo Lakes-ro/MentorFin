@@ -122,8 +122,7 @@ async function marcarMensagensClienteComoLidas(clienteId) {
             .eq('lida', false);
 
         // Zera o selo no card assim que a conversa é aberta/lida.
-        const badge = document.querySelector(`.mensagens-nao-lidas[data-client-id="${clienteId}"]`);
-        if (badge) { badge.textContent = '0'; badge.classList.add('hidden'); }
+        definirMensagensNaoLidas(clienteId, () => 0);
     } catch (err) {
         console.warn('⚠️ marcarMensagensClienteComoLidas:', err.message);
     }
@@ -183,11 +182,7 @@ function ligarRealtimeMensagensAdmin() {
                 return;
             }
 
-            const badge = document.querySelector(`.mensagens-nao-lidas[data-client-id="${nova.client_id}"]`);
-            if (badge) {
-                badge.textContent = String((parseInt(badge.textContent, 10) || 0) + 1);
-                badge.classList.remove('hidden');
-            }
+            definirMensagensNaoLidas(nova.client_id, n => n + 1);
         })
         .subscribe();
 }

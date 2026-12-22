@@ -247,9 +247,6 @@
         <button class="nav-item active" data-section="clientes">
           <span class="nav-icon">📋</span> Clientes
         </button>
-        <button class="nav-item" data-section="dashboards">
-          <span class="nav-icon">📊</span> Dashboards
-        </button>
         <button class="nav-item" data-section="categorias">
           <span class="nav-icon">🗂️</span> Categorias
         </button>
@@ -329,7 +326,7 @@
         <button class="btn-action" id="btn-add-cliente">+ Adicionar Cliente</button>
       </div>
 
-      <!-- Busca de clientes — filtra os cards já carregados por apelido,
+      <!-- Busca de clientes — filtra a lista já carregada por apelido,
            nome, e-mail, telefone ou CPF. Ver ligarBuscaClientes()/
            aplicarBuscaClientes() em admin.js. -->
       <div class="busca-clientes" style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap; margin-bottom:1.25rem;">
@@ -340,28 +337,12 @@
         <span id="clientes-busca-contador" class="panel-subtitle" style="font-size:0.8rem;"></span>
       </div>
 
-      <div id="clientes-grid" class="cards-grid">
+      <!-- Filtros "Esperando você", "No vermelho" e "Parados" — ver
+           renderFiltrosClientes() em clientes.js. -->
+      <div id="clientes-filtros" class="clientes-filtros" role="group" aria-label="Filtrar clientes"></div>
+
+      <div id="clientes-grid" class="clientes-lista">
         <p class="empty-state">Carregando clientes...</p>
-      </div>
-    </section>
-
-    <!-- ── DASHBOARDS ───────────────────────────────────────── -->
-    <section id="section-dashboards" class="section">
-      <div class="section-toolbar">
-        <h2 class="section-title">📊 Dashboards dos Clientes</h2>
-      </div>
-
-      <!-- Busca de clientes — mesma lógica da seção Clientes. -->
-      <div class="busca-clientes" style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap; margin-bottom:1.25rem;">
-        <input type="search" id="dashboards-busca" autocomplete="off"
-          placeholder="🔍 Buscar por apelido, nome, e-mail, telefone ou CPF..."
-          aria-label="Buscar cliente"
-          style="flex:1 1 320px; max-width:520px; background:var(--bg-input); border:1px solid var(--border-default); border-radius:var(--radius-sm); padding:0.6rem 0.9rem; color:var(--text-primary); font-family:var(--font-body); font-size:0.875rem; outline:none;">
-        <span id="dashboards-busca-contador" class="panel-subtitle" style="font-size:0.8rem;"></span>
-      </div>
-
-      <div id="dashboards-grid" class="cards-grid">
-        <p class="empty-state">Carregando...</p>
       </div>
     </section>
 

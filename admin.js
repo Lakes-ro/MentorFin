@@ -156,7 +156,7 @@ function mostrarCarregando(area) {
 }
 
 // ══════════════════════════════════════════════════════════════
-// BUSCA DE CLIENTES (seções Clientes e Dashboards)
+// BUSCA DE CLIENTES (seção Clientes)
 // ══════════════════════════════════════════════════════════════
 // Cada card de cliente leva um atributo `data-busca` com apelido,
 // nome, e-mail, telefone e CPF já normalizados (sem acento, minúsculo,
@@ -198,8 +198,9 @@ function aplicarBuscaClientes(inputId, gridId, contadorId) {
     const bate = !palavras.length
       || palavras.every(p => alvo.includes(p))
       || (termoDigitos.length >= 3 && alvo.includes(termoDigitos));
-    card.classList.toggle('hidden', !bate);
-    if (bate) visiveis++;
+    const noFiltro = !grid.dataset.filtro || (card.dataset.grupos || '').split(' ').includes(grid.dataset.filtro);
+    card.classList.toggle('hidden', !(bate && noFiltro));
+    if (bate && noFiltro) visiveis++;
   });
 
   let aviso = grid.querySelector('.busca-sem-resultado');

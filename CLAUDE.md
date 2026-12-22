@@ -97,6 +97,17 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - Importar extrato e os filtros do Histórico nascem fechados (`alternarBloco`). Com filtro ativo, o botão diz qual é.
 - A sugestão de categoria aparece só na linha abaixo do campo, sem aviso flutuante repetido.
 
+### Clientes, a tela gerencial do mentor
+- Clientes e Dashboards viraram uma tela só: uma linha por cliente, com risco, último lançamento, "Ver Dashboard" e "Mensagens". Lançamentos, comentários, editar, deletar e o olhinho ficam no "⋯". Nada novo à vista sem necessidade: vale a mesma regra das telas do cliente.
+- Ordem: esperando você (mensagem não lida ou pedido de planejamento), no vermelho, parado, atenção; empate por nome. Filtro sem ninguém não aparece.
+- "Parado" = 15 dias ou mais sem lançar, ou nunca lançou (`clienteParado`, em `dashboards.js`, a mesma regra do engajamento). O que o mentor lança não conta como atividade do cliente.
+- `situacaoClientes` (`clientes.js`) guarda o que foi carregado. Mudou mensagem ou lançamento? Use `definirMensagensNaoLidas`, `atualizarSituacaoDoCliente` ou `atualizarClientesEmBreve`, que redesenham a lista.
+
+### Velocidade do painel do mentor
+- Na abertura, só Clientes busca dados. As outras seções buscam ao serem abertas (`section:change`); não chame `render...` no `init...`.
+- **O Supabase devolve no máximo 1.000 linhas por consulta e corta o resto sem avisar.** Consulta de `transacoes` que soma ou classifica no painel usa `buscarTodasAsLinhas` (`admin.js`), com `.order('id')` no fim.
+- O painel usa `logo-180.png` como ícone; `logo.png` tem 1 MB.
+
 ### Início simples (antigo "Dashboard")
 - Mesma regra da tela de lançamento. Ordem: quanto você tem (carteiras), seu mês, sua jornada. À vista: total, carteiras, entrou/saiu/sobrou, para onde foi, nota, semanas, nível, missões e cofrinhos.
 - Nascem fechados: troca de período (`#dashFiltros`; o botão diz o período em uso uma vez só, pelo nome, como "Este mês", ou pelas datas, como "03/12 a 04/01", nunca os dois: pedido do Gama), maiores gastos (`#dashMaioresGastos`), últimos 6 meses, conquistas e "Entenda a nota". Os três últimos são `<details class="gami-abre">` em `gamificacao.js`, que guarda o que está aberto (`abertos`) porque o painel é redesenhado a cada lançamento. O gráfico só é desenhado aberto: fechado, não tem largura.
@@ -178,6 +189,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 
 - **`compras_parceladas`:** `categorias.js` ainda consulta essa tabela, que não existe no banco (o erro é ignorado). As parcelas ficam em `transacoes`; remover a consulta quando o Gama confirmar que não há outra versão.
 - **Pagamento de fatura vindo do extrato:** entra como transferência só na conta; não abate a fatura do cartão. Usar "Pagar fatura".
+- **Limite de 1.000 linhas no app do cliente:** as consultas de `transacoes` do cliente ainda não buscam em páginas. Resolver antes que alguém chegue a 1.000 lançamentos.
 - **`carteiras-admin.js`:** citado em resumo antigo, nunca chegou ao repositório.
 - **Aportes e aplicações antigos sem destino:** decisão do Gama (22/12/2026): não alterar os lançamentos. Cada cliente cadastra a caixinha como carteira "Investimentos" com o saldo de hoje, e o patrimônio fica certo.
 - **Banco, a conferir:** `trg_fn_definir_carteira` e `trg_fn_transferencia_espelho` são executáveis por `anon`; proteção contra senha vazada desligada; um grupo de categorias duplicadas.

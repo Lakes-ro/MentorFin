@@ -28,7 +28,7 @@
  *     com a tela aberta, com toast + badge atualizando sozinho, sem
  *     precisar dar F5.
  *   - Clicar numa notificação marca ela como lida e navega pra seção
- *     relevante (Clientes / Categorias / Dashboards — já abrindo o
+ *     relevante (Clientes / Categorias / Planejamentos — já abrindo o
  *     dashboard do cliente certo quando for notificação de risco).
  *   - "Marcar todas como lidas" zera o badge de uma vez.
  *
@@ -277,8 +277,7 @@ async function handleClickNotificacao(id, clientId, tipo) {
   const secaoAlvo = tipo === 'novo_cliente'   ? 'clientes'
                    : tipo === 'nova_categoria' ? 'categorias'
                    : tipo === 'solicitacao_planejamento' ? 'planejamentos'
-                   : tipo === 'cliente_inativo' ? 'clientes'
-                   : 'dashboards'; // risco_amarelo / risco_vermelho
+                   : 'clientes'; // cliente_inativo / risco_amarelo / risco_vermelho
 
   document.querySelector(`.nav-item[data-section="${secaoAlvo}"]`)?.click();
 
