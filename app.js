@@ -1188,6 +1188,7 @@ async function handleAddTransaction(event) {
     const guardando = destinoVisivel('transDestino');
     const destinoId = guardando ? document.getElementById('transDestino').value : '';
     if (guardando && !destinoId && avisarSemDestino('transDestino')) return;
+    if (avisarMetaNaoCriada()) return;
 
     try {
         const categorias = await DatabaseModule.getCategorias();
@@ -1275,12 +1276,14 @@ async function atualizarSeletorDeMeta(idCategoriaHidden, idWrapper, idSelect, me
     const select          = document.getElementById(idSelect);
     const categoriaAtual  = document.getElementById(idCategoriaHidden)?.value;
     if (!wrapper || !select) return;
-
-    if (!categoriaAtual) {
+    const podeCriar = idSelect === 'transMeta';
+    const esconder  = () => {
         wrapper.classList.add('hidden');
         select.value = '';
-        return;
-    }
+        if (podeCriar) mostrarNovaMeta();
+    };
+
+    if (!categoriaAtual) { esconder(); return; }
 
     try {
         const categorias = typeof getCategoriasParaClassificacao === 'function'
@@ -1289,31 +1292,25 @@ async function atualizarSeletorDeMeta(idCategoriaHidden, idWrapper, idSelect, me
 
         const categoria = categorias.find(c => c.id === categoriaAtual);
 
-        if (!categoria || categoria.grupo !== 'investimento') {
-            wrapper.classList.add('hidden');
-            select.value = '';
-            return;
-        }
+        if (!categoria || categoria.grupo !== 'investimento') { esconder(); return; }
 
         const clientId = ClientModule.getClientId();
         const metas    = await DatabaseModule.getMetasByClient(clientId);
 
-        if (!metas.length) {
-            wrapper.classList.add('hidden');
-            select.value = '';
-            return;
-        }
+        if (!metas.length && !podeCriar) { esconder(); return; }
 
         const valorSelecionadoAntes = metaInicial !== undefined ? metaInicial : select.value;
 
         select.innerHTML = '<option value="">Nenhuma meta</option>' +
-            metas.map(m => `<option value="${m.id}">${escaparHtml(m.nome)}</option>`).join('');
+            metas.map(m => `<option value="${m.id}">${escaparHtml(m.nome)}</option>`).join('') +
+            (podeCriar ? `<option value="${CRIAR_META}">➕ Criar meta</option>` : '');
 
-        if (valorSelecionadoAntes && metas.some(m => m.id === valorSelecionadoAntes)) {
+        if (valorSelecionadoAntes && [...select.options].some(o => o.value === valorSelecionadoAntes)) {
             select.value = valorSelecionadoAntes;
         }
 
         wrapper.classList.remove('hidden');
+        if (podeCriar) mostrarNovaMeta();
     } catch (err) {
         console.error('❌ atualizarSeletorDeMeta:', err.message);
         wrapper.classList.add('hidden');
@@ -1322,6 +1319,49 @@ async function atualizarSeletorDeMeta(idCategoriaHidden, idWrapper, idSelect, me
             select.innerHTML = '<option value="">Nenhuma meta</option>';
             if (metaInicial) select.add(new Option('Meta atual', metaInicial, true, true));
         }
+    }
+}
+
+// ── Criar meta sem sair do lançamento (última opção de #transMeta) ──
+const CRIAR_META = 'criar';
+
+function mostrarNovaMeta(focar = false) {
+    const criando = document.getElementById('transMeta').value === CRIAR_META;
+    document.getElementById('novaMetaCampos').classList.toggle('hidden', !criando);
+    if (criando && focar) document.getElementById('novaMetaNome').focus();
+}
+
+/** true (e avisa) se a pessoa pediu "Criar meta" e ainda não criou: não registra sem a meta em silêncio. */
+function avisarMetaNaoCriada() {
+    if (document.getElementById('transMeta').value !== CRIAR_META) return false;
+    UIModule.showError('Toque em “Criar meta” para terminar, ou escolha “Nenhuma meta”.');
+    document.getElementById('novaMetaNome').focus();
+    return true;
+}
+
+async function criarMetaNoLancamento() {
+    const campoNome  = document.getElementById('novaMetaNome');
+    const campoValor = document.getElementById('novaMetaValor');
+    const nome  = campoNome.value.trim();
+    const valor = parseFloat(campoValor.value);
+    if (!nome)        { UIModule.showError('Dê um nome para a meta.'); campoNome.focus(); return; }
+    if (!(valor > 0)) { UIModule.showError('Diga quanto quer juntar.'); campoValor.focus(); return; }
+
+    const btn = document.getElementById('btnNovaMeta');
+    if (btn.disabled) return; // Enter repetido não cria duas
+    btn.disabled = true;
+    try {
+        const clientId = ClientModule.getClientId();
+        const meta = await ClientModule.addGoal({ client_id: clientId, nome, valor_necessario: valor, valor_economizado: 0 });
+        campoNome.value = campoValor.value = '';
+        await atualizarSeletorDeMeta('transCategory', 'transMetaWrapper', 'transMeta', meta.id);
+        UIModule.showSuccess(`Meta “${nome}” criada e escolhida!`);
+        GoalsModule.renderGoals('clientMetasList', await GoalsModule.loadClientGoals(clientId));
+    } catch (error) {
+        console.error('❌ criarMetaNoLancamento:', error);
+        UIModule.showError('Erro ao criar meta');
+    } finally {
+        btn.disabled = false;
     }
 }
 

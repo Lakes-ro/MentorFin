@@ -161,11 +161,13 @@ const ParcelasModule = (() => {
         if (!wrapper) return;
 
         const cartao = cartaoEscolhido();
-        const ehReceita = typeof categoriasDoFormulario !== 'undefined'
-            && categoriasDoFormulario.find(c => c.id === el('transCategory')?.value)?.tipo === 'receita';
+        const categoria = typeof categoriasDoFormulario !== 'undefined'
+            ? categoriasDoFormulario.find(c => c.id === el('transCategory')?.value) : null;
+        const ehReceita = categoria?.tipo === 'receita';
+        const semCompra = ehReceita || ['investimento', 'transferencia'].includes(categoria?.grupo);
         const mostrar = !!cartao && !ehReceita;
         wrapper.classList.toggle('hidden', !mostrar);
-        el('transParcelarAtalho').classList.toggle('hidden', !!cartao || ehReceita || !CarteirasModule.estaDisponivel());
+        el('transParcelarAtalho').classList.toggle('hidden', !!cartao || semCompra || !CarteirasModule.estaDisponivel());
 
         const selParcelas = el('transParcelas');
         if (!mostrar) selParcelas.value = '1';

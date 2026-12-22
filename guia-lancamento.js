@@ -64,7 +64,7 @@ const GuiaLancamentoModule = (() => {
             itens: [
                 'Passou dinheiro entre as suas contas? Não lance aqui: use 🔄 Transferir, no Dashboard.',
                 'Pagou a fatura do cartão? Use “Pagar fatura”, no cartão. As compras já contaram como gasto.',
-                'Guardou dinheiro em uma meta? Lance aqui e escolha a meta que aparece no formulário.',
+                'Guardou dinheiro em uma meta? Lance aqui e escolha a meta no formulário, ou crie uma ali mesmo.',
                 'Resgatou um investimento? Não é renda: use ⋮ na caixinha, no Dashboard.'
             ]
         }

@@ -335,6 +335,8 @@
 .trans-parcelar { margin: -8px 0 4px; }
 .trans-data:hover span { text-decoration: underline; }
 #cli-transactions .form-row .form-group { margin-bottom: 0; }
+.nova-meta { margin-top: 10px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: rgba(100, 150, 255, 0.07); }
+.nova-meta input { margin-bottom: 12px; }
 .hist-filtrar { margin: 14px 0; padding: 0; text-align: left; }
 /* "➕ Criar" fica sempre à vista no pé da lista, mesmo com muitas opções */
 .cat-panel__item--criar:last-child { position: sticky; bottom: -4px; background: #14152a; }

@@ -365,10 +365,18 @@
                             <select id="transDestino"></select>
                         </div>
                         <div class="form-group hidden" id="transMetaWrapper">
-                            <label>🐷 Esse dinheiro vai para qual meta? (opcional)</label>
-                            <select id="transMeta">
+                            <label for="transMeta">🐷 Esse dinheiro vai para qual meta? (opcional)</label>
+                            <select id="transMeta" onchange="mostrarNovaMeta(true)">
                                 <option value="">Nenhuma meta</option>
                             </select>
+                            <!-- Aberto pela opção "➕ Criar meta" (app.js) -->
+                            <div class="nova-meta hidden" id="novaMetaCampos" onkeydown="if (event.key === 'Enter') { event.preventDefault(); criarMetaNoLancamento(); }">
+                                <label for="novaMetaNome">Nome da meta</label>
+                                <input type="text" id="novaMetaNome" placeholder="Ex: Viagem" maxlength="60">
+                                <label for="novaMetaValor">Quanto quer juntar? (R$)</label>
+                                <input type="number" inputmode="decimal" id="novaMetaValor" placeholder="0,00" step="any">
+                                <button type="button" class="btn btn--secondary" id="btnNovaMeta" onclick="criarMetaNoLancamento()">Criar meta</button>
+                            </div>
                         </div>
                         <!-- Hoje é o normal: o campo de data só abre para outro dia (atualizarCampoDeData, app.js) -->
                         <div class="form-group" id="transDataBloco">
