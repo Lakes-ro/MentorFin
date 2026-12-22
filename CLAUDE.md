@@ -99,7 +99,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 
 ### Início simples (antigo "Dashboard")
 - Mesma regra da tela de lançamento. Ordem: quanto você tem (carteiras), seu mês, sua jornada. À vista: total, carteiras, entrou/saiu/sobrou, para onde foi, nota, semanas, nível, missões e cofrinhos.
-- Nascem fechados: troca de período (`#dashFiltros`; o botão diz o período em uso), maiores gastos (`#dashMaioresGastos`), últimos 6 meses, conquistas e "Entenda a nota". Os três últimos são `<details class="gami-abre">` em `gamificacao.js`, que guarda o que está aberto (`abertos`) porque o painel é redesenhado a cada lançamento. O gráfico só é desenhado aberto: fechado, não tem largura.
+- Nascem fechados: troca de período (`#dashFiltros`; o botão diz o período em uso uma vez só, pelo nome, como "Este mês", ou pelas datas, como "03/12 a 04/01", nunca os dois: pedido do Gama), maiores gastos (`#dashMaioresGastos`), últimos 6 meses, conquistas e "Entenda a nota". Os três últimos são `<details class="gami-abre">` em `gamificacao.js`, que guarda o que está aberto (`abertos`) porque o painel é redesenhado a cada lançamento. O gráfico só é desenhado aberto: fechado, não tem largura.
 - Palavras: o cliente lê "Tudo o que você tem", "Entrou", "Saiu" e "Sobrou", não "patrimônio", "receitas", "despesas" e "saldo disponível". No menu, a tela se chama "Início"; o id continua `cli-dashboard`. O mentor não muda.
 
 ### Ajuda ao lançar
