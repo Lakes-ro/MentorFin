@@ -135,6 +135,7 @@ const AuthModule = (() => {
                     email,
                     password,
                     options: {
+                        emailRedirectTo: this.urlDeRetorno(),
                         data: {
                             nome_completo: fullName,
                             apelido:       nickname,
@@ -146,6 +147,12 @@ const AuthModule = (() => {
 
                 if (error) throw error;
                 if (!data.user) throw new Error('Nenhum usuário retornado');
+
+                // Com a confirmação ligada, o Supabase não dá erro para e-mail que
+                // já tem conta: devolve um usuário sem identidades e não envia nada.
+                if (!data.session && data.user.identities?.length === 0) {
+                    throw new Error('User already registered');
+                }
 
                 currentUser     = data.user;
                 userRole        = 'client';
@@ -159,6 +166,18 @@ const AuthModule = (() => {
                 console.error('❌ Erro no cadastro:', error);
                 throw error;
             }
+        },
+
+        /** Página para onde o link do e-mail volta (precisa estar em Redirect URLs no Supabase). */
+        urlDeRetorno: () => window.location.origin + window.location.pathname,
+
+        async reenviarConfirmacao(email) {
+            const { error } = await supabaseClient.auth.resend({
+                type: 'signup',
+                email,
+                options: { emailRedirectTo: this.urlDeRetorno() }
+            });
+            if (error) throw error;
         },
 
         async logout() {

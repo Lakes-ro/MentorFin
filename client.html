@@ -48,6 +48,12 @@
                 <button type="submit" class="btn btn--primary">Entrar</button>
             </form>
             <div id="loginError" class="login-error hidden"></div>
+            <!-- Aparece depois do cadastro, ou no login de quem ainda não confirmou -->
+            <div id="confirmarEmailAviso" class="login-aviso hidden" role="status">
+                <p id="confirmarEmailTexto"></p>
+                <button type="button" class="btn-link-nova-categoria hidden" id="btnReenviarConfirmacao"
+                    onclick="reenviarConfirmacaoEmail()">Reenviar e-mail</button>
+            </div>
 
             <p class="login-box__toggle-text">
                 Não tem conta?
