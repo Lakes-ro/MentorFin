@@ -142,6 +142,7 @@ const ContasModule = (() => {
         await Promise.race([encerrar(), new Promise(r => setTimeout(r, 5000))]);
         apagarSessao('admin');
         apagarSessao('cliente');
+        sessionStorage.clear(); // rascunhos da IA têm dados de clientes (planejamento-ia.js)
     }
 
     const perguntaDeSaida = () => temSessao('admin') && temSessao('cliente')

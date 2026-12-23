@@ -29,7 +29,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 ### Ordem dos scripts (importa)
 
 - **Cliente:** config, seguranca, ciclo, ui, campo-busca, som, push, contas, ver-senha, auth, database, dashboard, transactions, goals, planning, client, app, smart-input, regras-aprendidas, importacao-extrato, categoria-personalizada, mensagens-cliente, gamificacao, notifications, tour, aportes, parcelas, guia-lancamento, carteiras, viver-de-renda.
-- **Admin:** config, seguranca, admin, campo-busca, aportes, som, push, contas, notificacoes-admin, contabilidade, categorias, privacidade, clientes, ciclo, gamificacao, dashboards, lancamentos-gestao, metas, planejamentos, razonete, smart-input, regras-aprendidas, importacao-extrato, lancamentos-admin, mensagens-admin, regras-admin.
+- **Admin:** config, seguranca, admin, campo-busca, aportes, som, push, contas, notificacoes-admin, contabilidade, categorias, privacidade, clientes, ciclo, gamificacao, dashboards, lancamentos-gestao, metas, planejamento-ia, planejamentos, razonete, smart-input, regras-aprendidas, importacao-extrato, lancamentos-admin, mensagens-admin, regras-admin.
 - `importacao-pdf.js` **não** tem tag: `importacao-extrato.js` o carrega sob demanda.
 - `lancamentos-admin.js` cria versões de `ClientModule`, `DatabaseModule` e `UIModule` para o painel do mentor. Não carregue os originais em `admin.html`.
 
@@ -49,6 +49,8 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 | `smart-input.js`, `regras-aprendidas.js` | Sugestão automática de categoria pela descrição |
 | `importacao-extrato.js`, `importacao-pdf.js` | Importar OFX, CSV e PDF, com revisão |
 | `viver-de-renda.js` | Simulador "viver de renda" (tela Metas) |
+| `planejamento-ia.js` | `PlanejamentoIAModule`: chat do mentor com a IA, rascunho e aprovação |
+| `supabase/functions/planejamento-ia/` | Edge function que fala com a IA (Claude). Publicada à parte: mudar aqui não muda no Supabase |
 | `ciclo.js` | Ciclo financeiro (mês que não começa no dia 1) |
 | `som.js`, `push.js`, `notifications.js`, `service-worker.js` | Som, push, lembretes (`NotificacoesModule`) |
 | `gamificacao.js`, `tour.js` | Níveis e conquistas, tour guiado |
@@ -110,6 +112,11 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - **Sinônimos (`palavras_chave`):** um termo fica em uma só categoria global do mesmo tipo, e o nome da categoria também entra como sinônimo (senão um termo parecido de outra vence o nome). Nada de sobrenome ou termo solto que apareça em nome de gente ("filho", "flores", "barba"): isso classifica Pix errado. Vence o termo mais longo; no empate, a categoria pessoal do cliente.
 - **Mesclar ou excluir categoria em uso:** o destino é um campo de digitar (`CampoBuscaModule`) e nasce vazio. Nunca deixe um destino marcado sozinho: a origem é apagada e não há volta. Só aparecem categorias do mesmo tipo; se a digitada existe no outro tipo, a lista explica o motivo.
 - **Metas** e **Planejamentos:** uma linha por item. "Solicitações Pendentes" some quando não há pedido.
+- **Montar com IA (Planejamentos):** a IA só faz rascunho. Nada vai para `planejamentos` sem o mentor tocar em "Aprovar e enviar" (pedido do Gama: "que eu só aperte o botão, leia, analise e aprove"). "Escrever à mão" e "+ Criar Planejamento" continuam.
+  - As contas são do sistema: a IA recebe médias prontas (`calcularResumo`, mesmas regras do painel) e devolve porcentagens; os valores em reais saem de `linhasDaDivisao`. Divisão que não soma 100% aparece em "Confira antes de aprovar".
+  - **Dado pessoal não vai para a IA:** nem nome, e-mail, CPF, telefone, nome de carteira ou descrição de lançamento (Pix tem nome de gente). O que o cliente escreve no pedido, e os nomes de metas e categorias, vão.
+  - A chave fica só no segredo `ANTHROPIC_API_KEY` do Supabase, nunca no código. A função confere o perfil de administrador.
+  - As conversas ficam em `sessionStorage`, uma por cliente, e são apagadas ao sair.
 - **Razonete:** abre em "Este mês", de 50 em 50, com "Mostrar mais" e a contagem total. Transferência tem filtro próprio e cor neutra: não entra em Receita nem em Despesa. Só a resposta do último filtro escolhido vai para a tela (`razonetePedido`).
 - **Regras:** blocos com a contagem no título. Candidatas e suspeitas abrem sozinhas quando há alguma. Se uma das consultas falhar, a tela não é redesenhada: sem as categorias, toda regra boa apareceria como suspeita, ao lado de "Apagar todas".
 - Nome de cliente em tela nova leva `dado-sensivel`: o modo privacidade embaça em qualquer lugar, não só em cards.
@@ -199,7 +206,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 ## 5. Supabase (projeto "Gestão-financeira")
 
 - Migração `cartao_de_credito_e_parcelas` aplicada em 22/12/2026 (arquivos de aplicar, conferir e desfazer em `cartao-de-credito/`, nos arquivos do projeto).
-- RPCs usadas: `excluir_carteira`, `definir_carteira_padrao`, `transferir_entre_carteiras`, `registrar_push`, `definir_ciclo_financeiro`. Edge function: `mentorfin-avisos`.
+- RPCs usadas: `excluir_carteira`, `definir_carteira_padrao`, `transferir_entre_carteiras`, `registrar_push`, `definir_ciclo_financeiro`. Edge functions: `mentorfin-avisos` e `planejamento-ia` (ver Pendências).
 - Realtime: `planejamentos`, `mensagens_cliente`, `notificacoes_admin`.
 - RLS: o cliente só escreve nas próprias `categorias`, `carteiras` e `transacoes`.
 - Mudança em produção só com aprovação do Gama.
@@ -213,6 +220,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - **Limite de 1.000 linhas no app do cliente:** as consultas de `transacoes` do cliente ainda não buscam em páginas. Resolver antes que alguém chegue a 1.000 lançamentos.
 - **`carteiras-admin.js`:** citado em resumo antigo, nunca chegou ao repositório.
 - **Aportes e aplicações antigos sem destino:** decisão do Gama (22/12/2026): não alterar os lançamentos. Cada cliente cadastra a caixinha como carteira "Investimentos" com o saldo de hoje, e o patrimônio fica certo.
+- **Montar com IA:** falta publicar a função `planejamento-ia`, cadastrar `ANTHROPIC_API_KEY` e testar com a IA de verdade (até aqui, só com respostas simuladas). Sem isso, o chat avisa que não foi ativado.
 - **Banco, a conferir:** `trg_fn_definir_carteira` e `trg_fn_transferencia_espelho` são executáveis por `anon`; proteção contra senha vazada desligada; um grupo de categorias duplicadas.
 - **Ainda não testado:** banco real, extratos PDF reais, som e push em aparelhos. As telas foram testadas em Chromium (iPhone, Android, tablet, PC e Mac, por tamanho de tela) e o lançamento também em WebKitGTK, motor da família do Safari, não em aparelho nem no Safari de verdade.
 

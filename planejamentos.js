@@ -19,7 +19,7 @@
  * ═══════════════════════════════════════════════════════════════
  *   - renderSolicitacoesPendentes() busca em `solicitacoes_planejamento`
  *     (status = 'pendente') e mostra um card por cliente.
- *   - "📋 Criar Planejamento" abre o modal com o cliente
+ *   - "✏️ Escrever à mão" abre o modal com o cliente
  *     pré-selecionado; ao salvar, a solicitação vira 'atendida'.
  *   - "✕ Descartar" marca como 'atendida' sem criar planejamento.
  *
@@ -32,6 +32,9 @@
  * gerarInsightsDashboard(). O botão "Usar nas recomendações" copia
  * essas dicas para o campo de texto, como ponto de partida.
  * Período: últimos 3 meses (mais representativo que o histórico todo).
+ *
+ * MONTAR COM IA: o botão "✨ Montar com IA" de cada pedido e o chat da seção
+ * ficam em planejamento-ia.js. Aqui continua o caminho de escrever à mão.
  */
 
 let planejamentoSolicitacaoIdAtual = null; // solicitação sendo resolvida pelo modal aberto no momento (ou null)
@@ -40,6 +43,8 @@ let planejamentoDicasAtuais        = null; // { resumo, itens } do cliente selec
 const PLANEJAMENTO_MESES_ANALISE = 3;
 
 function initPlanejamentos() {
+  PlanejamentoIAModule.init();
+
   document.getElementById('btn-add-planejamento')
     ?.addEventListener('click', () => abrirModalPlanejamento(null));
 
@@ -56,6 +61,7 @@ function initPlanejamentos() {
     if (detail.section === 'planejamentos') {
       renderSolicitacoesPendentes();
       renderPlanejamentos();
+      PlanejamentoIAModule.abrir();
     }
   });
 }
@@ -95,7 +101,8 @@ async function renderSolicitacoesPendentes() {
           </div>
         </div>
         <div class="card-actions">
-          <button class="btn-card confirmar btn-atender-solicitacao" data-id="${s.id}" data-client-id="${s.client_id}">📋 Criar Planejamento</button>
+          <button class="btn-card confirmar btn-ia-solicitacao" data-id="${s.id}" data-client-id="${s.client_id}">✨ Montar com IA</button>
+          <button class="btn-card editar btn-atender-solicitacao" data-id="${s.id}" data-client-id="${s.client_id}">✏️ Escrever à mão</button>
           <button class="btn-card deletar btn-descartar-solicitacao" data-id="${s.id}">✕ Descartar</button>
         </div>
       </div>
@@ -103,6 +110,10 @@ async function renderSolicitacoesPendentes() {
   }).join('');
 
   if (typeof aplicarPrivacidadeNaGrade === 'function') aplicarPrivacidadeNaGrade(grid);
+
+  grid.querySelectorAll('.btn-ia-solicitacao').forEach(btn => {
+    btn.addEventListener('click', () => PlanejamentoIAModule.atenderPedido(btn.dataset.clientId));
+  });
 
   grid.querySelectorAll('.btn-atender-solicitacao').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -118,13 +129,17 @@ async function renderSolicitacoesPendentes() {
   });
 }
 
-async function descartarSolicitacao(id) {
-  if (!confirm('Descartar esta solicitação sem criar um planejamento?')) return;
-
-  const { error } = await supabaseClient
+function marcarSolicitacaoAtendida(id) {
+  return supabaseClient
     .from('solicitacoes_planejamento')
     .update({ status: 'atendida' })
     .eq('id', id);
+}
+
+async function descartarSolicitacao(id) {
+  if (!confirm('Descartar esta solicitação sem criar um planejamento?')) return;
+
+  const { error } = await marcarSolicitacaoAtendida(id);
 
   if (error) { showToast('Erro: ' + error.message, 'error'); return; }
 
@@ -397,10 +412,7 @@ async function salvarPlanejamento() {
   // Se este planejamento resolveu uma solicitação pendente do
   // cliente, marca a solicitação como atendida.
   if (planejamentoSolicitacaoIdAtual) {
-    await supabaseClient
-      .from('solicitacoes_planejamento')
-      .update({ status: 'atendida' })
-      .eq('id', planejamentoSolicitacaoIdAtual);
+    await marcarSolicitacaoAtendida(planejamentoSolicitacaoIdAtual);
     planejamentoSolicitacaoIdAtual = null;
   }
 

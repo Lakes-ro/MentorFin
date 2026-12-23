@@ -671,6 +671,105 @@
   color: var(--text-secondary);
 }
 
+/* ── Montar com IA (planejamento-ia.js) ──────────────────────── */
+.ia {
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 2.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.ia__topo { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.ia__recomecar { background: none; border: none; color: var(--text-secondary); font: 600 0.82rem var(--font-body); cursor: pointer; padding: 0.5rem 0; }
+.ia__recomecar:hover { color: var(--text-primary); }
+.ia__cliente { max-width: 420px; }
+.ia__cliente label, .ia__campo label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.35rem; }
+.ia input[type="text"], .ia textarea {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 0.85rem;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  outline: none;
+  resize: vertical;
+}
+.ia input[type="text"]:focus, .ia textarea:focus { border-color: var(--border-focus); box-shadow: 0 0 0 3px var(--accent-glow); }
+.ia__conversa { display: flex; flex-direction: column; gap: 0.6rem; }
+.ia__conversa:empty, .ia__sugestoes:empty, #ia-rascunho:empty { display: none; }
+.ia__fala {
+  max-width: 85%;
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--radius-md);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+}
+.ia__fala--mentor { align-self: flex-end; background: var(--accent-glow); }
+.ia__fala--ia     { align-self: flex-start; background: var(--bg-input); }
+.ia__fala--pensando { color: var(--text-secondary); }
+.ia__fala--erro { background: rgba(255, 77, 109, 0.1); color: #ff8099; }
+.ia__sugestoes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ia__sugestao {
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: 999px;
+  padding: 0.5rem 0.9rem;
+  color: var(--text-secondary);
+  font: 600 0.82rem var(--font-body);
+  cursor: pointer;
+}
+.ia__sugestao:hover { color: var(--text-primary); border-color: var(--border-focus); }
+.ia__form { display: flex; gap: 0.6rem; align-items: flex-end; }
+.ia__form textarea { flex: 1; min-width: 0; }
+.ia__form button { min-height: 44px; }
+.ia button:disabled { opacity: 0.5; cursor: default; }
+
+.ia__plano { border: 1px solid var(--border-focus); border-radius: var(--radius-md); padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: 0.9rem; }
+.ia__aviso { font-size: 0.82rem; color: var(--text-secondary); }
+.ia__plano h3 { font-size: 1.1rem; color: var(--text-primary); }
+.ia__plano-texto { white-space: pre-line; overflow-wrap: anywhere; font-size: 0.92rem; line-height: 1.6; color: var(--text-primary); }
+.ia__plano-texto--detalhes { color: var(--text-secondary); }
+.ia__divisao { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.ia__divisao caption { text-align: left; color: var(--text-secondary); font-size: 0.82rem; padding-bottom: 0.4rem; }
+.ia__divisao th { text-align: right; font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); padding: 0.35rem 0 0.35rem 0.75rem; }
+.ia__divisao td { text-align: right; padding: 0.5rem 0 0.5rem 0.75rem; border-top: 1px solid var(--border-default); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-secondary); }
+.ia__divisao th:first-child, .ia__divisao td:first-child { text-align: left; padding-left: 0; white-space: normal; color: var(--text-primary); }
+.ia__divisao td:last-child { color: var(--accent-primary); font-weight: 700; }
+.ia__atencao { background: rgba(255, 180, 67, 0.08); border-radius: var(--radius-sm); padding: 0.75rem 0.9rem; font-size: 0.86rem; line-height: 1.5; color: var(--text-primary); }
+.ia__atencao strong { color: var(--accent-warning); }
+.ia__atencao ul { margin: 0.35rem 0 0 1.1rem; }
+.ia__botoes { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.ia__botoes button { min-height: 44px; }
+
+@media (max-width: 768px) {
+  .ia { padding: 1rem; }
+  .ia__plano { padding: 0.9rem; }
+  .ia__botoes button { flex: 1 1 auto; }
+}
+
+/* Em tela estreita a porcentagem vai para baixo do nome, para os valores caberem. */
+.ia__pct { display: none; }
+@media (max-width: 480px) {
+  .ia__pct { display: block; color: var(--text-secondary); font-size: 0.78rem; }
+  .ia__divisao th:nth-child(2), .ia__divisao td:nth-child(2) { display: none; }
+  .ia__divisao { font-size: 0.82rem; }
+}
+@media (max-width: 374px) {
+  .ia { padding: 0.75rem; }
+  .ia__plano { padding: 0.75rem 0.6rem; }
+  .ia__divisao { font-size: 0.78rem; }
+  .ia__divisao th, .ia__divisao td { padding-left: 0.4rem; }
+}
+
 /* ── Razonete ────────────────────────────────────────────────── */
 
 .razonete-periodo-pills {
