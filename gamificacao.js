@@ -28,11 +28,30 @@
  * SEQUÊNCIA: semanas seguidas em dia. A semana atual só entra quando
  *   fica em dia; até domingo ela fica "pendente", sem quebrar nada.
  *
+ *   PROTEÇÃO: 4 semanas seguidas em dia dão um escudo (no máximo 1). Uma
+ *   semana em branco gasta o escudo em vez de zerar a sequência.
+ *
+ * MISSÕES v3 (a partir da semana de 21/12/2026, ver INICIO_V3)
+ *   Todas se ajustam ao ritmo da própria pessoa (últimas 4 semanas):
+ *   A semana em dia · B lazer dentro do limite · C guardar numa meta ·
+ *   D desafio que muda toda semana (dias sem gastar com lazer, gastar
+ *   menos na categoria que mais pesa, fim de semana econômico) ·
+ *   E próximo degrau de um cofrinho, só quando está perto.
+ *   BAÚ DA SEMANA: 3 missões cumpridas = bônus fixo. É fixo de propósito:
+ *   prêmio sorteado imita jogo de azar e não entra num app de finanças.
+ *   Semanas anteriores a INICIO_V3 seguem a regra antiga, para ninguém
+ *   subir vários níveis de uma vez sem ter feito nada.
+ *
  * XP
  *   +30  semana em dia                               (missão A)
  *   +40  estilo de vida da semana dentro do limite   (missão B — só
- *        semana encerrada e em dia; limite ≈ 7% da renda do mês)
+ *        semana encerrada e em dia; limite ≈ 7% da renda do mês. Quem
+ *        costuma gastar mais que isso recebe 90% da própria média: um
+ *        passo por vez)
  *   +40  aporte vinculado a uma meta na semana       (missão C — 1x/semana)
+ *   +30  desafio da semana                           (missão D)
+ *   +30  cofrinho passou de 10, 25, 50 ou 75%        (missão E — 1x/semana)
+ *   +30  baú da semana (3 missões)
  *   +50  primeira meta (de R$ 100 ou mais)
  *   +100 meta concluída PELOS APORTES vinculados (não pelo valor
  *        digitado à mão), meta de R$ 100 ou mais
@@ -74,11 +93,16 @@ const GamificacaoModule = (() => {
 
     const XP = {
         SEMANA_EM_DIA: 30, ESTILO_NO_LIMITE: 40, APORTE_SEMANA: 40,
-        PRIMEIRA_META: 50, META_CONCLUIDA: 100, MES_NO_AZUL: 50
+        PRIMEIRA_META: 50, META_CONCLUIDA: 100, MES_NO_AZUL: 50,
+        DESAFIO: 30, DEGRAU: 30, BAU: 30
     };
 
     const META_VALOR_MINIMO  = 100;  // R$ — metas menores não rendem XP
     const ESTILO_SEMANAL_PCT = 0.07; // ≈ 30% da renda do mês ÷ 4,3 semanas
+    const INICIO_V3          = '2026-12-21'; // segunda-feira em que as missões novas começam a valer
+    const MISSOES_DO_BAU     = 3;
+    const SEMANAS_DE_HABITO  = 4;    // semanas usadas para calcular o ritmo da pessoa
+    const DEGRAUS            = [0.10, 0.25, 0.50, 0.75, 1];
     const GRUPOS_CONHECIDOS  = ['renda', 'essencial', 'estilo_de_vida', 'investimento', 'divida', 'transferencia'];
     const ORIGENS_DO_ADMIN   = ['lancamento_admin'];
     const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -116,6 +140,7 @@ const GamificacaoModule = (() => {
 
     function somarDias(d, n) { const r = new Date(d); r.setDate(r.getDate() + n); return r; }
     const semanaAnterior = (sem) => chaveDia(somarDias(dataLocal(sem), -7));
+    const semanaSeguinte = (sem) => chaveDia(somarDias(dataLocal(sem), 7));
 
     function proximoMes(k) {
         const [a, m] = k.split('-').map(Number);
@@ -264,6 +289,17 @@ const GamificacaoModule = (() => {
         return { numero: i + 1, nome: atual.nome, xp, base: atual.xp, proximo, progresso };
     }
 
+    // ── Degraus de uma meta ─────────────────────────────────────
+    /** Próximo degrau (10, 25, 50, 75 ou 100%) e quanto falta. null = meta cheia ou sem valor. */
+    function proximoDegrau(meta) {
+        const necessario = parseFloat(meta.valor_necessario) || 0;
+        const guardado   = Math.max(0, parseFloat(meta.valor_economizado) || 0);
+        if (necessario <= 0 || guardado >= necessario) return null;
+        const pct = guardado / necessario;
+        const degrau = DEGRAUS.find(d => pct < d);
+        return { id: meta.id, nome: meta.nome, pct, degrau, falta: Math.max(0.01, necessario * degrau - guardado) };
+    }
+
     // ── Cálculo principal (puro — sem DOM, sem banco) ───────────
     /**
      * @param transacoes  todas as transações do cliente
@@ -313,16 +349,20 @@ const GamificacaoModule = (() => {
 
         // ── Sequência (semanas) ──
         const semanaAtualEmDia = emDia.has(semanaAtualKey);
-        let sequencia = 0;
-        let cursor = semanaAtualEmDia ? semanaAtualKey : semanaPassada;
-        while (emDia.has(cursor)) { sequencia++; cursor = semanaAnterior(cursor); }
-
-        let melhorSequencia = 0, corrida = 0, anterior = null;
-        [...emDia].sort().forEach(k => {
-            corrida = anterior && semanaAnterior(k) === anterior ? corrida + 1 : 1;
-            melhorSequencia = Math.max(melhorSequencia, corrida);
-            anterior = k;
-        });
+        let sequencia = 0, melhorSequencia = 0, protegida = false;
+        for (let sem = semanaInicial; sem <= semanaAtualKey; sem = semanaSeguinte(sem)) {
+            if (emDia.has(sem)) {
+                sequencia++;
+                if (sequencia % 4 === 0) protegida = true;
+                melhorSequencia = Math.max(melhorSequencia, sequencia);
+            } else if (sem === semanaAtualKey) {
+                break; // ainda dá tempo até domingo
+            } else if (protegida) {
+                protegida = false;
+            } else {
+                sequencia = 0;
+            }
+        }
 
         // ── Meses ──
         const meses = agregarMeses(transacoes);
@@ -343,27 +383,20 @@ const GamificacaoModule = (() => {
         const melhorNotaMes = mesesFechadosValidos.reduce((max, k) => Math.max(max, notaDoMes(k)?.nota ?? 0), 0);
 
         // ── Estilo de vida por semana (todas as transações: é resultado, não esforço) ──
-        const estiloPorSemana = {};
+        const estiloPorSemana = {}, estiloPorDia = {}, estiloPorCategoria = {};
+        const semanasComDados = new Set(semanasMarcadas);
         transacoes.forEach(t => {
-            if (t.tipo !== 'despesa' || !t.data_competencia || grupoDe(t) !== 'estilo_de_vida') return;
-            const sem = chaveSemana(dataLocal(t.data_competencia));
-            estiloPorSemana[sem] = (estiloPorSemana[sem] || 0) + valorAbs(t);
+            if (!t.data_competencia) return;
+            const dia = String(t.data_competencia).slice(0, 10);
+            const sem = chaveSemana(dataLocal(dia));
+            semanasComDados.add(sem);
+            if (t.tipo !== 'despesa' || grupoDe(t) !== 'estilo_de_vida') return;
+            const v = valorAbs(t), cat = t.categorias?.nome || '';
+            estiloPorSemana[sem] = (estiloPorSemana[sem] || 0) + v;
+            estiloPorDia[dia] = (estiloPorDia[dia] || 0) + v;
+            const cats = estiloPorCategoria[sem] || (estiloPorCategoria[sem] = {});
+            cats[cat] = (cats[cat] || 0) + v;
         });
-        const limiteEstiloDaSemana = (sem) => {
-            const base = rendaBase(meses, chaveMes(sem)).base;
-            return base > 0 ? Math.round(base * ESTILO_SEMANAL_PCT) : 0;
-        };
-
-        // ── Missões de todas as semanas válidas ──
-        let xpMissoes = 0;
-        for (let sem = semanaInicial; sem <= semanaAtualKey; sem = chaveDia(somarDias(dataLocal(sem), 7))) {
-            const encerrada = sem < semanaAtualKey;
-            if (emDia.has(sem)) xpMissoes += XP.SEMANA_EM_DIA;
-            if ((aportesPorSemana[sem] || 0) >= 1) xpMissoes += XP.APORTE_SEMANA;
-            const limite = limiteEstiloDaSemana(sem);
-            if (encerrada && emDia.has(sem) && limite > 0 && (estiloPorSemana[sem] || 0) <= limite) xpMissoes += XP.ESTILO_NO_LIMITE;
-        }
-
         // ── Metas ──
         const metasValidas = metas.filter(m => (parseFloat(m.valor_necessario) || 0) >= META_VALOR_MINIMO);
         const aportesPorMeta = {};
@@ -375,6 +408,101 @@ const GamificacaoModule = (() => {
             && (aportesPorMeta[m.id] || 0) >= parseFloat(m.valor_necessario);
         const metasConcluidas = metas.filter(metaConcluida);
 
+        // Degraus dos cofrinhos: em que semana um aporte fez a meta passar de
+        // 10, 25, 50, 75 ou 100%. O que foi digitado à mão na meta entra como
+        // ponto de partida, sem render pontos.
+        const degrausPorSemana = {};
+        metasValidas.forEach(m => {
+            const necessario = parseFloat(m.valor_necessario);
+            let total = Math.max(0, (parseFloat(m.valor_economizado) || 0) - (aportesPorMeta[m.id] || 0));
+            doProprio
+                .filter(t => t.meta_id === m.id && t.tipo === 'despesa' && t.data_competencia)
+                .sort((x, y) => String(x.data_competencia).localeCompare(String(y.data_competencia)))
+                .forEach(t => {
+                    const antes = total / necessario;
+                    total += valorAbs(t);
+                    const degrau = [...DEGRAUS].reverse().find(d => antes < d && total / necessario >= d);
+                    if (!degrau) return;
+                    const sem = chaveSemana(dataLocal(diaDoLancamento(t)));
+                    (degrausPorSemana[sem] || (degrausPorSemana[sem] = [])).push({ nome: m.nome, degrau });
+                });
+        });
+
+        // ── Missões ──
+        /** Últimas semanas com dados antes de `sem`: o ritmo normal da pessoa. Menos de 2 não diz nada. */
+        const semanasDeHabito = (sem) => {
+            const lista = [];
+            let s = sem;
+            for (let i = 0; i < SEMANAS_DE_HABITO; i++) {
+                s = semanaAnterior(s);
+                if (semanasComDados.has(s)) lista.push(s);
+            }
+            return lista.length >= 2 ? lista : [];
+        };
+        const mediaDe = (lista, fn) => lista.length ? lista.reduce((soma, x) => soma + fn(x), 0) / lista.length : 0;
+        const diasDaSemana = (sem) => [0, 1, 2, 3, 4, 5, 6].map(i => chaveDia(somarDias(dataLocal(sem), i)));
+        const diasLivres = (sem, antesDe) => diasDaSemana(sem).filter(d => d < antesDe && !estiloPorDia[d]).length;
+        const gastoFimDeSemana = (sem) => diasDaSemana(sem).slice(5).reduce((soma, d) => soma + (estiloPorDia[d] || 0), 0);
+
+        const limiteEstiloDaSemana = (sem) => {
+            const base = rendaBase(meses, chaveMes(sem)).base;
+            const recomendado = base > 0 ? Math.round(base * ESTILO_SEMANAL_PCT) : 0;
+            if (sem < INICIO_V3) return recomendado;
+            const umPassoAMenos = Math.round(mediaDe(semanasDeHabito(sem), x => estiloPorSemana[x] || 0) * 0.9);
+            return Math.max(recomendado, umPassoAMenos);
+        };
+
+        /** Desafio que muda toda semana. Só depende das semanas anteriores: não troca no meio da semana. */
+        function desafioDaSemana(sem) {
+            const habito = semanasDeHabito(sem);
+            const vez = Math.round((dataLocal(sem) - dataLocal(INICIO_V3)) / (7 * 864e5)) % 3;
+
+            if (vez === 1 && habito.length) {
+                const somas = {};
+                habito.forEach(x => Object.entries(estiloPorCategoria[x] || {}).forEach(([c, v]) => { somas[c] = (somas[c] || 0) + v; }));
+                const [nome, soma] = Object.entries(somas).filter(([c]) => c).sort((x, y) => y[1] - x[1])[0] || [];
+                const limite = Math.round((soma || 0) / habito.length * 0.9);
+                if (limite >= 10) return { tipo: 'categoria', nome, limite, valor: estiloPorCategoria[sem]?.[nome] || 0 };
+            }
+            if (vez === 2) {
+                const limite = Math.round(mediaDe(habito, gastoFimDeSemana) * 0.9);
+                if (limite >= 10) return { tipo: 'fimdesemana', limite, valor: gastoFimDeSemana(sem) };
+            }
+            const costume = habito.length ? Math.round(mediaDe(habito, x => diasLivres(x, '9999'))) : 3;
+            return { tipo: 'dias', alvo: Math.max(2, Math.min(5, costume)), valor: diasLivres(sem, chaveDia(agora)) };
+        }
+
+        function avaliarSemana(sem) {
+            const encerrada = sem < semanaAtualKey;
+            const ok = emDia.has(sem);
+            const limite = limiteEstiloDaSemana(sem);
+            const r = {
+                limite,
+                A: ok,
+                B: encerrada && ok && limite > 0 && (estiloPorSemana[sem] || 0) <= limite,
+                C: (aportesPorSemana[sem] || 0) >= 1,
+                D: false, E: false, desafio: null, feitas: 0, bau: false
+            };
+            if (sem >= INICIO_V3) {
+                r.desafio = desafioDaSemana(sem);
+                r.D = ok && (r.desafio.tipo === 'dias' ? r.desafio.valor >= r.desafio.alvo : encerrada && r.desafio.valor <= r.desafio.limite);
+                r.E = !!degrausPorSemana[sem];
+            }
+            r.feitas = ['A', 'B', 'C', 'D', 'E'].filter(k => r[k]).length;
+            r.bau = sem >= INICIO_V3 && r.feitas >= MISSOES_DO_BAU;
+            return r;
+        }
+
+        let xpMissoes = 0, baus = 0, semanaResumo = null, passadaResumo = null;
+        for (let sem = semanaInicial; sem <= semanaAtualKey; sem = semanaSeguinte(sem)) {
+            const r = avaliarSemana(sem);
+            xpMissoes += (r.A ? XP.SEMANA_EM_DIA : 0) + (r.B ? XP.ESTILO_NO_LIMITE : 0) + (r.C ? XP.APORTE_SEMANA : 0)
+                + (r.D ? XP.DESAFIO : 0) + (r.E ? XP.DEGRAU : 0) + (r.bau ? XP.BAU : 0);
+            if (r.bau) baus++;
+            if (sem === semanaPassada && sem >= INICIO_V3) passadaResumo = { feitas: r.feitas, bau: r.bau };
+            if (sem === semanaAtualKey) semanaResumo = r;
+        }
+
         // ── XP ──
         const xpCalculado = xpMissoes
             + (metasValidas.length ? XP.PRIMEIRA_META : 0)
@@ -384,9 +512,13 @@ const GamificacaoModule = (() => {
 
         // ── Missões da semana atual (para exibir) ──
         const marcouAtual   = semanasMarcadas.has(semanaAtualKey);
-        const limiteAtual   = limiteEstiloDaSemana(semanaAtualKey);
+        const limiteAtual   = semanaResumo.limite;
         const estiloAtual   = estiloPorSemana[semanaAtualKey] || 0;
         const aportouAtual  = (aportesPorSemana[semanaAtualKey] || 0) >= 1;
+
+        const rendaMensal = rendaBase(meses, mesAtualKey).base;
+        // Um valor pequeno de propósito: 1% do que a pessoa recebe no mês.
+        const sugestaoSemanal = Math.max(5, Math.min(100, Math.round(rendaMensal * 0.01 / 5) * 5)) + (rendaMensal > 0 ? 0 : 5);
 
         const missoes = [
             {
@@ -415,7 +547,8 @@ const GamificacaoModule = (() => {
                     id: 'C', icone: '🐷', xp: XP.APORTE_SEMANA,
                     titulo: 'Guardar dinheiro em uma meta',
                     atual: aportouAtual ? 1 : 0, meta: 1, cumprida: aportouAtual,
-                    detalhe: aportouAtual ? 'Feito!' : 'Ao lançar, responda “Esse dinheiro vai para qual meta?”'
+                    acao: aportouAtual ? null : 'guardar', metaId: metasValidas.length === 1 ? metasValidas[0].id : '',
+                    detalhe: aportouAtual ? 'Feito!' : `Qualquer valor conta. Que tal ${formatarMoeda(sugestaoSemanal)}?`
                 }
                 : {
                     id: 'C', icone: '🐷', xp: XP.PRIMEIRA_META, acao: 'criar-meta',
@@ -424,18 +557,76 @@ const GamificacaoModule = (() => {
                 }
         ];
 
+        if (semanaResumo.desafio) {
+            const d = semanaResumo.desafio;
+            const base = { id: 'D', xp: XP.DESAFIO, cumprida: semanaResumo.D };
+            if (d.tipo === 'dias') {
+                missoes.push({
+                    ...base, icone: '🌿', titulo: `Ficar ${d.alvo} dias sem gastar com lazer, delivery e compras`,
+                    atual: Math.min(d.valor, d.alvo), meta: d.alvo,
+                    detalhe: semanaResumo.D ? 'Feito!'
+                        : d.valor >= d.alvo ? 'Conseguiu! Só falta lançar os gastos da semana'
+                        : `${d.valor} de ${d.alvo} dias · hoje entra na conta amanhã`
+                });
+            } else {
+                missoes.push({
+                    ...base, noFimDaSemana: true,
+                    icone: d.tipo === 'categoria' ? '✂️' : '🏖️',
+                    titulo: d.tipo === 'categoria'
+                        ? `Gastar até ${formatarMoeda(d.limite)} com ${d.nome}, um pouco menos que o seu normal`
+                        : `Fim de semana econômico: até ${formatarMoeda(d.limite)} com lazer, delivery e compras`,
+                    atualValor: d.valor, limiteValor: d.limite, estourou: d.valor > d.limite
+                });
+            }
+        }
+
+        // Próximo degrau de um cofrinho: só entra quando dá para alcançar logo.
+        const degrausFeitos = semanaAtualKey >= INICIO_V3 ? degrausPorSemana[semanaAtualKey] : null;
+        if (degrausFeitos) {
+            const f = degrausFeitos[degrausFeitos.length - 1];
+            missoes.push({ id: 'E', icone: '🪜', xp: XP.DEGRAU, cumprida: true, atual: 1, meta: 1, detalhe: 'Feito!',
+                titulo: f.degrau === 1 ? `Encher o cofrinho “${f.nome}”` : `Levar o cofrinho “${f.nome}” a ${f.degrau * 100}%` });
+        } else if (semanaAtualKey >= INICIO_V3) {
+            const alcance = Math.max(100, rendaMensal * 0.05);
+            const perto = metasValidas.map(proximoDegrau).filter(d => d && d.falta <= alcance).sort((x, y) => x.falta - y.falta)[0];
+            if (perto) missoes.push({ id: 'E', icone: '🪜', xp: XP.DEGRAU, cumprida: false, acao: 'guardar', metaId: perto.id,
+                atual: perto.pct, meta: perto.degrau,
+                titulo: perto.degrau === 1 ? `Encher o cofrinho “${perto.nome}”` : `Levar o cofrinho “${perto.nome}” a ${perto.degrau * 100}%`,
+                detalhe: `Faltam só ${formatarMoeda(perto.falta)}` });
+        }
+        const ORDEM = ['A', 'E', 'C', 'D', 'B'];
+        missoes.sort((x, y) => ORDEM.indexOf(x.id) - ORDEM.indexOf(y.id));
+
         // ── Conquistas ──
         const totalEmDia = emDia.size;
         const temInvestimento = doProprio.some(t => grupoDe(t) === 'investimento');
         const temImportacao   = doProprio.some(t => t.origem === 'importacao');
+        const semanasGuardando = Object.keys(aportesPorSemana).length;
+        const totalGuardado = doProprio.filter(t => t.meta_id && t.tipo === 'despesa' && t.data_competencia <= chaveDia(agora))
+            .reduce((soma, t) => soma + valorAbs(t), 0);
+        const melhorPct = metasValidas.reduce((max, m) => aportesPorMeta[m.id]
+            ? Math.max(max, (parseFloat(m.valor_economizado) || 0) / parseFloat(m.valor_necessario)) : max, 0);
+        const notaSubiu = mesesFechadosValidos.some(k => {
+            const antes = notaDoMes(mesAnteriorDe(k)), depois = notaDoMes(k);
+            return antes && depois && depois.nota > antes.nota;
+        });
         const conquistas = [
             { id: 'primeiro-passo', icone: '🚀', nome: 'Primeiro passo',   desc: 'Fez o primeiro lançamento',            ok: doProprio.length >= 1 },
+            { id: 'aquecendo',      icone: '👟', nome: 'Aquecendo',        desc: '2 semanas seguidas em dia',            ok: melhorSequencia >= 2,  prog: `${Math.min(melhorSequencia, 2)}/2` },
             { id: 'embalado',       icone: '🔥', nome: 'Embalado',         desc: '4 semanas seguidas em dia',                  ok: melhorSequencia >= 4,  prog: `${Math.min(melhorSequencia, 4)}/4` },
             { id: 'imparavel',      icone: '☄️', nome: 'Imparável',        desc: '12 semanas seguidas em dia',                 ok: melhorSequencia >= 12, prog: `${Math.min(melhorSequencia, 12)}/12` },
             { id: 'constante',      icone: '✍️', nome: 'Constante',        desc: '10 semanas em dia no total',                 ok: totalEmDia >= 10, prog: `${Math.min(totalEmDia, 10)}/10` },
             { id: 'veterano',       icone: '💯', nome: 'Veterano',         desc: '26 semanas em dia no total',                 ok: totalEmDia >= 26, prog: `${Math.min(totalEmDia, 26)}/26` },
             { id: 'sonhador',       icone: '🌱', nome: 'Sonhador',         desc: 'Criou a primeira meta',                      ok: metasValidas.length >= 1 },
+            { id: 'primeira-moeda', icone: '🪙', nome: 'Primeira moeda',   desc: 'Guardou dinheiro numa meta pela 1ª vez', ok: semanasGuardando >= 1 },
+            { id: 'guardador',      icone: '🐷', nome: 'Pegou o hábito',   desc: 'Guardou dinheiro em 4 semanas diferentes', ok: semanasGuardando >= 4, prog: `${Math.min(semanasGuardando, 4)}/4` },
+            { id: 'guardou-500',    icone: '💰', nome: 'Primeiros R$ 500', desc: 'Guardou R$ 500 somando todas as metas', ok: totalGuardado >= 500, prog: `R$ ${Math.floor(Math.min(totalGuardado, 500))}/500` },
+            { id: 'meio-caminho',   icone: '⛰️', nome: 'Meio caminho',     desc: 'Encheu metade de um cofrinho',         ok: melhorPct >= 0.5, prog: `${Math.floor(Math.min(melhorPct, 0.5) * 100)}%/50%` },
+            { id: 'primeiro-bau',   icone: '🎁', nome: 'Primeiro baú',     desc: 'Fez 3 missões na mesma semana',        ok: baus >= 1 },
+            { id: 'cacador',        icone: '🗝️', nome: 'Caçador de baús',  desc: 'Abriu 5 baús da semana',               ok: baus >= 5, prog: `${Math.min(baus, 5)}/5` },
+            { id: 'nota-subiu',     icone: '🪴', nome: 'Em evolução',      desc: 'Melhorou a nota de um mês para o outro', ok: notaSubiu },
             { id: 'meta-batida',    icone: '🏆', nome: 'Meta batida',      desc: 'Completou uma meta guardando dinheiro',              ok: metasConcluidas.length >= 1 },
+            { id: 'tres-metas',     icone: '👑', nome: 'Realizador',       desc: 'Completou 3 metas guardando dinheiro', ok: metasConcluidas.length >= 3, prog: `${Math.min(metasConcluidas.length, 3)}/3` },
             { id: 'investidor',     icone: '📈', nome: 'Investidor',       desc: 'Guardou dinheiro em investimento pela 1ª vez',      ok: temInvestimento },
             { id: 'mes-azul',       icone: '💙', nome: 'Mês no azul',      desc: 'Fechou um mês gastando menos do que ganhou', ok: mesesPassadosNoAzul.length >= 1 },
             { id: 'trimestre-azul', icone: '🌊', nome: 'Trimestre no azul', desc: '3 meses seguidos no azul',                  ok: melhorSeqAzul >= 3, prog: `${Math.min(melhorSeqAzul, 3)}/3` },
@@ -491,7 +682,9 @@ const GamificacaoModule = (() => {
 
         return {
             nivel: nivelDoXp(xp), xpCalculado,
-            sequencia, melhorSequencia,
+            sequencia, melhorSequencia, protegida,
+            bau: { feitas: semanaResumo.feitas, meta: MISSOES_DO_BAU, aberto: semanaResumo.bau, passada: passadaResumo, total: baus },
+            rendaMensal, sugestaoSemanal,
             semanaAtualKey, semanaPassadaKey: semanaPassada,
             semanaAtualEmDia,
             semanaPassadaEmDia: emDia.has(semanaPassada),
@@ -577,7 +770,7 @@ const GamificacaoModule = (() => {
                     <div class="gami-barra__preenchimento" style="width:${pct}%"></div>
                 </div>
                 <p class="gami-sub">${n.proximo
-                    ? `Faltam <strong>${faltam.toLocaleString('pt-BR')} pontos</strong> para o nível ${n.numero + 1} · ${esc(n.proximo.nome)}`
+                    ? `${n.progresso >= 0.8 ? 'Quase lá! ' : ''}Faltam <strong>${faltam.toLocaleString('pt-BR')} pontos</strong> para o nível ${n.numero + 1} · ${esc(n.proximo.nome)}`
                     : 'Você chegou ao nível máximo. Lendário!'}</p>
             </div>
 
@@ -587,7 +780,7 @@ const GamificacaoModule = (() => {
                 <p class="gami-sub">${sequenciaSub}</p>
                 ${botaoSemana}
                 ${linkSemanaPassada}
-                <p class="gami-sub gami-sub--discreto">Recorde: ${plural(e.melhorSequencia)}</p>
+                <p class="gami-sub gami-sub--discreto">Recorde: ${plural(e.melhorSequencia)}${e.protegida ? ' · 🛡️ Protegida: se uma semana falhar, você não perde' : ''}</p>
             </div>
 
             <div class="gami-card gami-saude">
@@ -611,6 +804,13 @@ const GamificacaoModule = (() => {
         if (!el) return;
 
         const feitas = e.missoes.filter(m => m.cumprida).length;
+        // À vista: as 3 que ainda dá para fazer. O resto fica em "Ver mais".
+        const peso = (m) => m.cumprida ? 2 : (m.estourou || m.bloqueada ? 1 : 0);
+        const ordenadas = [...e.missoes].sort((a, b) => peso(a) - peso(b));
+        const resto = ordenadas.slice(3);
+        const b = e.bau;
+        const passada = b.passada?.feitas
+            ? `<p class="gami-bau__passada">Semana passada: ${b.passada.feitas} ${b.passada.feitas === 1 ? 'missão feita' : 'missões feitas'}${b.passada.bau ? ', baú aberto 🎉' : ''}</p>` : '';
 
         el.innerHTML = `
             <div class="gami-secao-topo">
@@ -620,40 +820,59 @@ const GamificacaoModule = (() => {
                     <span class="gami-contador">${feitas}/${e.missoes.length}</span>
                 </span>
             </div>
-            <ul class="gami-missoes">
-                ${e.missoes.map(m => {
-                    let progresso, detalhe;
-                    if (m.limiteValor) {
-                        progresso = Math.min(m.atualValor / (m.limiteValor || 1), 1) * 100;
-                        detalhe = m.estourou
-                            ? `${formatarMoeda(m.atualValor)} — passou do limite de ${formatarMoeda(m.limiteValor)}`
-                            : `${formatarMoeda(m.atualValor)} de ${formatarMoeda(m.limiteValor)} · conta no domingo`;
-                    } else {
-                        progresso = (m.atual / m.meta) * 100;
-                        detalhe = m.detalhe || `${m.atual}/${m.meta}`;
-                    }
-                    const estado = m.cumprida ? 'feita' : (m.estourou ? 'falhou' : (m.bloqueada ? 'bloqueada' : 'aberta'));
-                    const acao = m.acao === 'criar-meta'
-                        ? `<button type="button" class="gami-missao__acao" onclick="navegarParaSecaoCliente('cli-goals')">Criar</button>`
-                        : m.acao === 'checkin'
-                            ? `<button type="button" class="gami-missao__acao gami-missao__acao--sec" onclick="GamificacaoModule.marcarSemana('atual')" title="Toque se você não teve nenhum gasto nem recebimento nesta semana">Não tive gastos</button>`
-                            : '';
-                    return `
-                        <li class="gami-missao gami-missao--${estado}">
-                            <span class="gami-missao__icone" aria-hidden="true">${m.cumprida ? '✅' : m.icone}</span>
-                            <div class="gami-missao__corpo">
-                                <p class="gami-missao__titulo">${esc(m.titulo)}</p>
-                                <div class="gami-barra gami-barra--fina ${m.limiteValor ? 'gami-barra--limite' : ''}">
-                                    <div class="gami-barra__preenchimento" style="width:${Math.max(progresso, 3)}%"></div>
-                                </div>
-                                <p class="gami-missao__detalhe">${esc(detalhe)}</p>
-                            </div>
-                            <span class="gami-missao__xp">+${m.xp} pts</span>
-                            ${acao}
-                        </li>`;
-                }).join('')}
-            </ul>
+            <div class="gami-bau ${b.aberto ? 'gami-bau--aberto' : ''}">
+                <span class="gami-bau__icone" aria-hidden="true">🎁</span>
+                <div class="gami-bau__corpo">
+                    <p class="gami-bau__titulo">${b.aberto ? `Baú aberto! +${XP.BAU} pontos`
+                        : b.meta - b.feitas === 1 ? 'Falta só 1 missão para abrir o baú'
+                        : `Faça ${b.meta} missões e abra o baú: +${XP.BAU} pontos`}</p>
+                    ${passada}
+                </div>
+                <span class="gami-bau__passos" role="img" aria-label="${Math.min(b.feitas, b.meta)} de ${b.meta}">${
+                    Array.from({ length: b.meta }, (_, i) => `<i class="${i < b.feitas ? 'cheio' : ''}"></i>`).join('')}</span>
+            </div>
+            <ul class="gami-missoes">${ordenadas.slice(0, 3).map(htmlMissao).join('')}</ul>
+            ${resto.length ? `
+            <details class="gami-abre gami-abre--texto" ${abertos.missoes ? 'open' : ''}>
+                <summary>Ver mais ${resto.length} ${resto.length === 1 ? 'missão' : 'missões'}</summary>
+                <ul class="gami-missoes gami-missoes--resto">${resto.map(htmlMissao).join('')}</ul>
+            </details>` : ''}
         `;
+        if (resto.length) ligarAbertura(el, 'missoes');
+    }
+
+    function htmlMissao(m) {
+        let progresso, detalhe;
+        if (m.limiteValor) {
+            progresso = Math.min(m.atualValor / (m.limiteValor || 1), 1) * 100;
+            detalhe = m.estourou
+                ? `${formatarMoeda(m.atualValor)} — passou do limite de ${formatarMoeda(m.limiteValor)}`
+                : `${formatarMoeda(m.atualValor)} de ${formatarMoeda(m.limiteValor)} · conta no domingo`;
+        } else {
+            progresso = (m.atual / m.meta) * 100;
+            detalhe = m.detalhe || `${m.atual}/${m.meta}`;
+        }
+        const estado = m.cumprida ? 'feita' : (m.estourou ? 'falhou' : (m.bloqueada ? 'bloqueada' : 'aberta'));
+        const acao = m.acao === 'criar-meta'
+            ? `<button type="button" class="gami-missao__acao" onclick="navegarParaSecaoCliente('cli-goals')">Criar</button>`
+            : m.acao === 'checkin'
+                ? `<button type="button" class="gami-missao__acao gami-missao__acao--sec" onclick="GamificacaoModule.marcarSemana('atual')" title="Toque se você não teve nenhum gasto nem recebimento nesta semana">Não tive gastos</button>`
+            : m.acao === 'guardar'
+                ? `<button type="button" class="gami-missao__acao" onclick="GamificacaoModule.irGuardar('${esc(m.metaId || '')}')">Guardar</button>`
+                : '';
+        return `
+            <li class="gami-missao gami-missao--${estado}">
+                <span class="gami-missao__icone" aria-hidden="true">${m.cumprida ? '✅' : m.icone}</span>
+                <div class="gami-missao__corpo">
+                    <p class="gami-missao__titulo">${esc(m.titulo)}</p>
+                    <div class="gami-barra gami-barra--fina ${m.limiteValor ? 'gami-barra--limite' : ''}">
+                        <div class="gami-barra__preenchimento" style="width:${Math.max(progresso, 3)}%"></div>
+                    </div>
+                    <p class="gami-missao__detalhe">${esc(detalhe)}</p>
+                </div>
+                <span class="gami-missao__xp">+${m.xp} pts</span>
+                ${acao}
+            </li>`;
     }
 
     function renderCofrinhos(e) {
@@ -696,7 +915,7 @@ const GamificacaoModule = (() => {
 
     // Blocos que nascem fechados. O painel é redesenhado a cada lançamento:
     // guarda o que a pessoa abriu para não fechar sozinho.
-    const abertos = { evolucao: false, conquistas: false, placar: false };
+    const abertos = { evolucao: false, conquistas: false, placar: false, missoes: false };
 
     function ligarAbertura(el, chave, aoAbrir) {
         const bloco = el.querySelector('.gami-abre');
@@ -851,12 +1070,19 @@ const GamificacaoModule = (() => {
         const el = document.getElementById('gamiConquistas');
         if (!el) return;
         const ganhas = e.conquistas.filter(c => c.ok).length;
+        // A mais perto de sair primeiro: é ela que aparece com o bloco fechado.
+        const perto = (c) => {
+            const [a, b] = String(c.prog || '').replace(/[^\d/]/g, '').split('/').map(Number);
+            return b ? a / b : 0;
+        };
+        const faltam  = e.conquistas.filter(c => !c.ok).sort((a, b) => perto(b) - perto(a));
+        const proxima = faltam[0];
 
         el.innerHTML = `
             <details class="gami-abre" ${abertos.conquistas ? 'open' : ''}>
-            <summary><h3>🏅 Conquistas</h3><span class="gami-contador">${ganhas} de ${e.conquistas.length}</span></summary>
+            <summary><h3>🏅 Conquistas</h3><span class="gami-contador">${ganhas} de ${e.conquistas.length}</span>${proxima ? `<span class="gami-sub gami-proxima">Próxima: ${proxima.icone} <strong>${esc(proxima.nome)}</strong> · ${esc(proxima.desc)}${proxima.prog ? ` (${proxima.prog})` : ''}</span>` : ''}</summary>
             <div class="gami-conquistas">
-                ${[...e.conquistas].sort((a, b) => b.ok - a.ok).map(c => `
+                ${[...e.conquistas.filter(c => c.ok), ...faltam].map(c => `
                     <div class="gami-conquista ${c.ok ? 'gami-conquista--ok' : ''}" title="${esc(c.desc)}">
                         <span class="gami-conquista__icone" aria-hidden="true">${c.ok ? c.icone : '🔒'}</span>
                         <p class="gami-conquista__nome">${esc(c.nome)}</p>
@@ -870,9 +1096,9 @@ const GamificacaoModule = (() => {
 
 
     // ── Comemorações (compara com a última vez que o cliente viu) ──
-    // Chave "gami2": as regras mudaram em out/2026; a primeira visita
+    // Chave "gami3": as regras mudaram em dez/2026; a primeira visita
     // depois disso não comemora conquistas "novas" que só mudaram de nome.
-    function chaveStorage(clientId) { return `mentorfin_gami2_${clientId}`; }
+    function chaveStorage(clientId) { return `mentorfin_gami3_${clientId}`; }
 
     function lerAnterior(clientId) {
         try { return JSON.parse(localStorage.getItem(chaveStorage(clientId)) || 'null'); } catch (_) { return null; }
@@ -883,7 +1109,9 @@ const GamificacaoModule = (() => {
             localStorage.setItem(chaveStorage(clientId), JSON.stringify({
                 xp: e.nivel.xp, nivel: e.nivel.numero,
                 conquistas: e.conquistas.filter(c => c.ok).map(c => c.id),
-                metasConcluidas: e.cofrinhos.filter(c => c.concluida).map(c => c.id)
+                metasConcluidas: e.cofrinhos.filter(c => c.concluida).map(c => c.id),
+                semana: e.semanaAtualKey, baus: e.bau.total,
+                missoes: e.missoes.filter(m => m.cumprida).map(m => m.id)
             }));
         } catch (_) { /* navegador sem storage: só não comemora */ }
     }
@@ -897,7 +1125,11 @@ const GamificacaoModule = (() => {
         const novasConquistas = e.conquistas.filter(c => c.ok && !(antes.conquistas || []).includes(c.id));
         const novasMetas = e.cofrinhos.filter(c => c.concluida && !(antes.metasConcluidas || []).includes(c.id));
         const subiuNivel = e.nivel.numero > (antes.nivel || 1);
-        const festa = subiuNivel || novasConquistas.length || novasMetas.length;
+        const viradaDeSemana = antes.semana < e.semanaAtualKey;
+        const missoesAntes = viradaDeSemana ? [] : (antes.missoes || []);
+        const novasMissoes = e.missoes.filter(m => m.cumprida && !missoesAntes.includes(m.id));
+        const abriuBau = e.bau.total > (antes.baus || 0);
+        const festa = subiuNivel || novasConquistas.length || novasMetas.length || abriuBau;
 
         if (ganhouXp > 0) mostrarXpFlutuante(ganhouXp);
         if (festa) { confete(); som('conquista'); }
@@ -907,7 +1139,13 @@ const GamificacaoModule = (() => {
         if (subiuNivel) avisos.push(`🎉 Você subiu para o nível ${e.nivel.numero} · ${e.nivel.nome}!`);
         novasMetas.forEach(c => avisos.push(`🐷 Meta "${c.nome}" concluída!`));
         novasConquistas.forEach(c => avisos.push(`${c.icone} Conquista desbloqueada: ${c.nome}`));
-        avisos.forEach((texto, i) => setTimeout(() => mostrarBanner(texto), 400 + i * 2200));
+        if (abriuBau) avisos.push(`🎁 Você abriu o baú ${viradaDeSemana && !e.bau.aberto ? 'da semana passada' : 'da semana'}: +${XP.BAU} pontos!`);
+        else if (novasMissoes.length) {
+            const falta = e.bau.meta - e.bau.feitas;
+            avisos.push(`✅ Missão cumprida!${falta > 0 ? ` ${falta === 1 ? 'Falta 1' : `Faltam ${falta}`} para o baú.` : ''}`);
+        }
+        // No máximo 3 avisos seguidos, para não prender a tela.
+        avisos.slice(0, 3).forEach((texto, i) => setTimeout(() => mostrarBanner(texto), 400 + i * 2200));
     }
 
     function mostrarXpFlutuante(qtd) {
@@ -1059,8 +1297,14 @@ const GamificacaoModule = (() => {
         avisar(qual === 'passada' ? '✅ Pronto! Semana passada marcada como sem gastos.' : '✅ Pronto! Esta semana está em dia.');
     }
 
+    /** Botão "Guardar" das missões: abre o lançamento já preenchido como dinheiro guardado. */
+    function irGuardar(metaId = '') {
+        navegarParaSecaoCliente('cli-transactions');
+        if (typeof prepararDinheiroGuardado === 'function') prepararDinheiroGuardado(metaId); // não existe na demonstração
+    }
+
     return {
-        calcular, render, marcarSemana,
+        calcular, render, marcarSemana, irGuardar, proximoDegrau,
         estadoAtual: () => ultimoEstado,
         _interno: { notaSaude, rendaBase, agregarMeses, nivelDoXp, parseCriadoEm, chaveSemana, NIVEIS, XP }
     };
@@ -1068,4 +1312,4 @@ const GamificacaoModule = (() => {
 
 if (typeof module !== 'undefined' && module.exports) module.exports = GamificacaoModule;
 
-console.log('✅ gamificacao.js carregado (regras v2: semanas em dia)');
+console.log('✅ gamificacao.js carregado (regras v3: missões no ritmo da pessoa)');

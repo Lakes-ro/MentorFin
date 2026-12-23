@@ -29,8 +29,14 @@ const GoalsModule = (() => {
         const progress      = necessario > 0 ? (economizado / necessario) * 100 : 0;
         const progressColor = progress >= 100 ? '#64ff7a' : progress >= 50 ? '#ffd700' : '#6495ff';
 
+        const passo = typeof GamificacaoModule !== 'undefined' ? GamificacaoModule.proximoDegrau(goal) : null;
+        const frase = progress >= 100 ? '🎉 Você conseguiu!'
+            : !passo ? ''
+            : passo.degrau === 1 ? `Reta final: faltam <strong>${UIModule.formatCurrency(passo.falta)}</strong>`
+            : `Próximo passo: mais <strong>${UIModule.formatCurrency(passo.falta)}</strong> e você chega a ${passo.degrau * 100}%`;
+
         return `
-            <div class="meta-card"
+            <div class="meta-card ${progress >= 100 ? 'meta-card--cheia' : ''}"
                  data-id="${goal.id}"
                  data-nome="${escapar(goal.nome)}"
                  data-necessario="${necessario}"
@@ -45,16 +51,17 @@ const GoalsModule = (() => {
                         <button type="button" class="btn-meta-mini excluir" data-id="${goal.id}" title="Excluir meta">🗑️</button>
                     </div>
                 </div>
-                <div class="meta-progress-bar">
+                <div class="meta-progress-bar meta-progress-bar--passos">
                     <div class="meta-progress-fill" style="width: ${Math.min(progress, 100)}%; background: ${progressColor};"></div>
                 </div>
+                ${frase ? `<p class="meta-passo">${frase}</p>` : ''}
                 <div class="meta-info">
                     <div class="meta-info-item">
-                        <div class="meta-info-label">Economizado</div>
+                        <div class="meta-info-label">Já guardou</div>
                         <div class="meta-info-value">${UIModule.formatCurrency(economizado)}</div>
                     </div>
                     <div class="meta-info-item">
-                        <div class="meta-info-label">Necessário</div>
+                        <div class="meta-info-label">Objetivo</div>
                         <div class="meta-info-value">${UIModule.formatCurrency(necessario)}</div>
                     </div>
                     <div class="meta-info-item">
@@ -139,6 +146,51 @@ const GoalsModule = (() => {
         getGoals: () => allGoals
     };
 })();
+
+// ══════════════════════════════════════════════════════════════
+// IDEIAS DE META (formulário "Adicionar Meta")
+// Valores pequenos de propósito: meta que se alcança anima a próxima.
+// Com renda lançada, a reserva e o ritmo por semana seguem o bolso da pessoa.
+// ══════════════════════════════════════════════════════════════
+
+function ideiasDeMeta() {
+    const renda = GamificacaoModule.estadoAtual()?.rendaMensal || 0;
+    const reserva = renda > 0 ? Math.max(200, Math.round(renda * 0.25 / 50) * 50) : 500;
+    return [
+        { icone: '🌱', nome: 'Meus primeiros R$ 100', valor: 100 },
+        { icone: '🛟', nome: 'Reserva para imprevistos', valor: reserva },
+        { icone: '🎂', nome: 'Presentes e datas especiais', valor: 200 },
+        { icone: '🧾', nome: 'Contas do começo do ano', valor: 600 },
+        { icone: '📚', nome: 'Curso', valor: 400 },
+        { icone: '🏖️', nome: 'Passeio ou viagem', valor: 800 }
+    ];
+}
+
+function desenharIdeiasDeMeta() {
+    const el = document.getElementById('metaIdeias');
+    if (!el) return;
+    el.innerHTML = ideiasDeMeta().map((i, n) =>
+        `<button type="button" class="meta-ideia" onclick="usarIdeiaDeMeta(${n})">${i.icone} ${i.nome}</button>`).join('');
+}
+
+function usarIdeiaDeMeta(n) {
+    const ideia = ideiasDeMeta()[n];
+    document.getElementById('metaName').value  = ideia.nome;
+    document.getElementById('metaValue').value = ideia.valor;
+    atualizarRitmoDaMeta();
+}
+
+/** "Guardando R$ 30 por semana, você chega lá em 10 semanas." Some quando demoraria mais de um ano. */
+function atualizarRitmoDaMeta() {
+    const el = document.getElementById('metaRitmo');
+    if (!el) return;
+    const valor = parseFloat(document.getElementById('metaValue').value);
+    const porSemana = GamificacaoModule.estadoAtual()?.sugestaoSemanal || 10;
+    const semanas = Math.ceil(valor / porSemana);
+    el.textContent = !(valor > 0) ? ''
+        : semanas > 52 ? `Para chegar lá em um ano: ${UIModule.formatCurrency(Math.ceil(valor / 52))} por semana.`
+        : `Guardando ${UIModule.formatCurrency(porSemana)} por semana, você chega lá em ${semanas} ${semanas === 1 ? 'semana' : 'semanas'}.`;
+}
 
 // ══════════════════════════════════════════════════════════════
 // EDITAR / EXCLUIR META (CLIENTE) — funções globais, fora do IIFE

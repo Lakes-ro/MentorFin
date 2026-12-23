@@ -75,6 +75,7 @@ function closeModal(modalId) {
 
 function toggleAddMetaForm() {
     document.getElementById('addMetaForm')?.classList.toggle('hidden');
+    desenharIdeiasDeMeta();
 }
 
 /**
@@ -1339,6 +1340,23 @@ async function atualizarSeletorDeMeta(idCategoriaHidden, idWrapper, idSelect, me
 // ── Criar meta sem sair do lançamento (última opção de #transMeta) ──
 const CRIAR_META = 'criar';
 
+/** Vem do botão "Guardar" das missões. Se a pessoa já começou um lançamento, não mexe nele. */
+function prepararDinheiroGuardado(metaId) {
+    const descricao = document.getElementById('transDescription');
+    const categoria = categoriasDoFormulario.find(c => nomeNaTela(c) === 'Guardar dinheiro')
+        || categoriasDoFormulario.find(c => c.grupo === 'investimento');
+    if (descricao.value.trim() || document.getElementById('transValue').value || !categoria) return;
+    descricao.value = 'Guardar dinheiro';
+    TransactionFormState.descricao = descricao.value;
+    definirCategoriaNoCampo('transCategory', categoria.id);
+    document.getElementById('transCategory').dataset.escolhidaPeloUsuario = '1'; // a sugestão automática não troca
+    TransactionFormState.tipo          = categoria.tipo;
+    TransactionFormState.categoriaId   = categoria.id;
+    TransactionFormState.categoriaNome = categoria.nome;
+    atualizarSeletorDeMeta('transCategory', 'transMetaWrapper', 'transMeta', metaId || '');
+    document.getElementById('transValue').focus();
+}
+
 function mostrarNovaMeta(focar = false) {
     const criando = document.getElementById('transMeta').value === CRIAR_META;
     document.getElementById('novaMetaCampos').classList.toggle('hidden', !criando);
@@ -1435,6 +1453,7 @@ async function handleAddMeta(event) {
     try {
         await ClientModule.addGoal({ client_id: clientId, nome, valor_necessario: valor, valor_economizado: 0 });
         event.target.reset();
+        atualizarRitmoDaMeta();
         UIModule.showSuccess('Meta criada!');
         await loadClientDashboard();
     } catch (_) { UIModule.showError('Erro ao criar meta'); }
