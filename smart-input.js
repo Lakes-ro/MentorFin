@@ -279,6 +279,8 @@ function encontrarCategoriaPorPalavraChave(categorias, descricao, tipo = null) {
     if (!candidatas.length) return null;
 
     // Entre vários matches de alta confiança vence o termo MAIS ESPECÍFICO (mais longo).
+    // No empate, a categoria pessoal do cliente vence a global.
+    const venceu = (cat, tam, atual) => !atual || tam > atual.tam || (tam === atual.tam && !!cat.cliente_id && !atual.cat.cliente_id);
     const melhorPorPassada = (fonteDeTermo) => {
         let melhorAlta = null;
         let melhorAprox = null;
@@ -288,8 +290,8 @@ function encontrarCategoriaPorPalavraChave(categorias, descricao, tipo = null) {
                 if (!r.match) continue;
                 const tam = normalizarTexto(termoBruto).length;
                 if (r.confiancaAlta) {
-                    if (!melhorAlta || tam > melhorAlta.tam) melhorAlta = { cat, termoBruto, tam, confiancaAlta: true };
-                } else if (!melhorAprox || tam > melhorAprox.tam) {
+                    if (venceu(cat, tam, melhorAlta)) melhorAlta = { cat, termoBruto, tam, confiancaAlta: true };
+                } else if (venceu(cat, tam, melhorAprox)) {
                     melhorAprox = { cat, termoBruto, tam, confiancaAlta: false };
                 }
             }

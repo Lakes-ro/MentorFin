@@ -70,16 +70,17 @@ const GRUPO_LABEL = {
 };
 
 // Ordem contábil das seções do Plano de Contas — mesma numeração usada
-// no Balancete (1.x Receitas, 2.x Despesas). Ver obterCodigoGrupo() em
+// no Balancete (1 Receitas, 2 Essencial, 3 Investimentos, 4 Estilo de
+// Vida, 5 Dívidas, 6 Transferências). Ver obterCodigoGrupo() em
 // contabilidade.js, a fonte única de verdade pro código de GRUPO
 // (usado só como fallback pra categorias sem codigo_contabil próprio).
 const ORDEM_PLANO_DE_CONTAS = [
   { tipo: 'receita', grupo: 'renda' },
-  { tipo: 'receita', grupo: 'transferencia' },
   { tipo: 'despesa', grupo: 'essencial' },
-  { tipo: 'despesa', grupo: 'estilo_de_vida' },
   { tipo: 'despesa', grupo: 'investimento' },
+  { tipo: 'despesa', grupo: 'estilo_de_vida' },
   { tipo: 'despesa', grupo: 'divida' },
+  { tipo: 'receita', grupo: 'transferencia' },
   { tipo: 'despesa', grupo: 'transferencia' },
 ];
 
@@ -351,7 +352,7 @@ function montarSecaoPlanoDeContas(infoGrupo, itens, aberta) {
 }
 
 /**
- * @param {string} codigoGrupoFallback - código do GRUPO (ex: "2.1"),
+ * @param {string} codigoGrupoFallback - código do GRUPO (ex: "2"),
  *   usado só se a categoria não tiver `codigo_contabil` próprio salvo.
  * @param {number} indiceFallback - posição dentro da seção, usada só
  *   pra montar o código de fallback (ex: "2.1.03").

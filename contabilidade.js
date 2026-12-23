@@ -10,7 +10,7 @@
  *
  * O QUE ESTE ARQUIVO FAZ:
  *   1. obterCodigoGrupo(tipo, grupo) — dá um "código contábil" pra
- *      cada grupo de categoria (1.1 Renda, 2.1 Essencial, etc.),
+ *      cada grupo de categoria (1 Receitas, 2 Essencial, etc.),
  *      reaproveitado tanto no Balancete quanto na grade de Categorias
  *      reorganizada como plano de contas.
  *   2. calcularDRE(transacoes) / renderDRE(container, dre, meta) —
@@ -40,9 +40,10 @@
 // ══════════════════════════════════════════════════════════════
 /**
  * Convenção adotada (numeração estilo plano de contas):
- *   1.x — RECEITAS  (1.1 Renda, 1.2 Transferências Internas)
- *   2.x — DESPESAS  (2.1 Essencial, 2.2 Estilo de Vida,
- *                     2.3 Investimentos, 2.4 Dívidas, 2.5 Transferências)
+ *   1 Receitas · 2 Essencial · 3 Investimentos · 4 Estilo de Vida ·
+ *   5 Dívidas · 6 Transferências Internas (6.1 entrada, 6.2 saída)
+ * É a mesma numeração de `categorias.codigo_contabil`: o código de uma
+ * categoria começa sempre pelo número do grupo dela.
  * Categorias com grupo fora desse mapa (dado legado/inconsistente)
  * caem no código "9" — "Outras / Sem Grupo Definido", pra nunca sumir
  * uma categoria da visualização por causa de um valor inesperado.
@@ -50,19 +51,19 @@
 function obterCodigoGrupo(tipo, grupo) {
     if (grupo === 'transferencia') {
         return tipo === 'receita'
-            ? { codigo: '1.2', label: 'Transferências Internas' }
-            : { codigo: '2.5', label: 'Transferências Internas' };
+            ? { codigo: '6.1', label: 'Transferências Internas (entrada)' }
+            : { codigo: '6.2', label: 'Transferências Internas (saída)' };
     }
 
     if (tipo === 'receita') {
-        return { codigo: '1.1', label: 'Renda' };
+        return { codigo: '1', label: 'Renda' };
     }
 
     const mapaDespesa = {
-        essencial:      { codigo: '2.1', label: 'Essencial (Sobrevivência)' },
-        estilo_de_vida: { codigo: '2.2', label: 'Estilo de Vida' },
-        investimento:   { codigo: '2.3', label: 'Investimentos e Reservas' },
-        divida:         { codigo: '2.4', label: 'Dívidas e Financiamentos' }
+        essencial:      { codigo: '2', label: 'Essencial (Sobrevivência)' },
+        estilo_de_vida: { codigo: '4', label: 'Estilo de Vida' },
+        investimento:   { codigo: '3', label: 'Investimentos e Reservas' },
+        divida:         { codigo: '5', label: 'Dívidas e Financiamentos' }
     };
 
     return mapaDespesa[grupo] || { codigo: '9', label: 'Outras / Sem Grupo Definido' };
@@ -240,7 +241,7 @@ function renderDRE(container, dre, meta) {
  *
  * Agrupa por (tipo + grupo + nome da categoria) em vez de por ID —
  * a consulta que abastece este módulo (ver dashboards.js:
- * abrirDashboard) traz `categorias(nome, grupo)` via join aninhado,
+ * abrirDashboard) traz `categorias(nome, grupo, codigo_contabil)` via join,
  * sem o id da categoria selecionado; nome+grupo+tipo já é uma chave
  * suficientemente única pra este relatório agregado.
  */
@@ -254,7 +255,7 @@ function calcularBalancete(transacoes) {
         const chave = `${tipo}__${grupo}__${nome}`;
 
         if (!porConta[chave]) {
-            porConta[chave] = { nome, tipo, grupo, debito: 0, credito: 0 };
+            porConta[chave] = { nome, tipo, grupo, codigo: t.categorias?.codigo_contabil || '', debito: 0, credito: 0 };
         }
 
         const valor = Math.abs(parseFloat(t.valor) || 0);
@@ -272,11 +273,16 @@ function calcularBalancete(transacoes) {
         };
     });
 
-    linhas.sort((a, b) => a.codigoGrupo.localeCompare(b.codigoGrupo) || a.nome.localeCompare(b.nome, 'pt-BR'));
+    // Dentro do grupo: contas com código primeiro, na ordem do código.
+    linhas.sort((a, b) => a.codigoGrupo.localeCompare(b.codigoGrupo)
+        || (!a.codigo - !b.codigo)
+        || a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true })
+        || a.nome.localeCompare(b.nome, 'pt-BR'));
 
-    // Código sequencial da conta dentro do mesmo grupo (ex: 2.1.01, 2.1.02...)
+    // Sem código cadastrado: sequencial dentro do grupo (ex: 2.01, 2.02...)
     const contadores = {};
     linhas.forEach(l => {
+        if (l.codigo) { l.codigoConta = l.codigo; return; }
         contadores[l.codigoGrupo] = (contadores[l.codigoGrupo] || 0) + 1;
         l.codigoConta = `${l.codigoGrupo}.${String(contadores[l.codigoGrupo]).padStart(2, '0')}`;
     });

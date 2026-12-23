@@ -106,6 +106,8 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 
 ### Outras abas do mentor
 - **Categorias:** seções fechadas com a contagem; a busca olha nome e sinônimos e abre tudo. As criadas por clientes ficam no topo até o mentor conferir.
+- **Plano de contas:** o código da categoria começa pelo número do grupo: 1 Receitas, 2 Essencial, 3 Investimentos, 4 Estilo de Vida, 5 Dívidas, 6 Transferências (6.1 entrada, 6.2 saída). `obterCodigoGrupo` (`contabilidade.js`) usa a mesma numeração. O balancete mostra o `codigo_contabil`; sem ele, um sequencial do grupo. Código não se repete.
+- **Sinônimos (`palavras_chave`):** um termo fica em uma só categoria global do mesmo tipo, e o nome da categoria também entra como sinônimo (senão um termo parecido de outra vence o nome). Nada de sobrenome ou termo solto que apareça em nome de gente ("filho", "flores", "barba"): isso classifica Pix errado. Vence o termo mais longo; no empate, a categoria pessoal do cliente.
 - **Mesclar ou excluir categoria em uso:** o destino é um campo de digitar (`CampoBuscaModule`) e nasce vazio. Nunca deixe um destino marcado sozinho: a origem é apagada e não há volta. Só aparecem categorias do mesmo tipo; se a digitada existe no outro tipo, a lista explica o motivo.
 - **Metas** e **Planejamentos:** uma linha por item. "Solicitações Pendentes" some quando não há pedido.
 - **Razonete:** abre em "Este mês", de 50 em 50, com "Mostrar mais" e a contagem total. Transferência tem filtro próprio e cor neutra: não entra em Receita nem em Despesa. Só a resposta do último filtro escolhido vai para a tela (`razonetePedido`).
