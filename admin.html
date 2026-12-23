@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gestor Financeiro Pro — Admin</title>
   <link rel="stylesheet" href="admin.css" />
+  <link rel="stylesheet" href="calculadora.css" />
   <link rel="icon" type="image/png" href="logo-180.png" />
   <!-- App instalável (necessário para avisos push no iPhone: Tela de Início) -->
   <link rel="manifest" href="manifest.json">
@@ -284,6 +285,9 @@
 
       <div class="panel-header__acoes">
 
+        <!-- Calculadora solta, para conferir valores — ver calculadora.js -->
+        <button type="button" class="btn-calc" data-calculadora title="Calculadora" aria-label="Abrir a calculadora"></button>
+
         <!-- Modo privacidade — embaça nome/email dos clientes em todas
              as grades. Ver privacidade.js. -->
         <button type="button" id="btn-privacidade" class="btn-privacidade"
@@ -424,7 +428,10 @@
 
       <div class="section-toolbar">
         <h2 class="section-title">📋 Planejamentos</h2>
-        <button class="btn-action" id="btn-add-planejamento">+ Criar Planejamento</button>
+        <div class="toolbar-calc">
+          <button type="button" class="btn-calc" data-calculadora title="Calculadora" aria-label="Abrir a calculadora"></button>
+          <button class="btn-action" id="btn-add-planejamento">+ Criar Planejamento</button>
+        </div>
       </div>
       <div id="planejamentos-list" class="planejamentos-list">
         <p class="empty-state">Nenhum planejamento criado.</p>
@@ -693,6 +700,7 @@
     <div class="modal modal-wide">
       <div class="modal-header">
         <h3>📥 Lançamentos para Cliente</h3>
+        <button type="button" class="btn-calc" data-calculadora title="Calculadora" aria-label="Abrir a calculadora"></button>
         <button class="modal-close" data-modal="modal-lancamentos-admin">✕</button>
       </div>
       <div class="modal-body">
@@ -727,7 +735,7 @@
               <div class="form-row-admin">
                 <div class="form-group">
                   <label>Valor (R$)</label>
-                  <input type="number" inputmode="decimal" id="lancamento-manual-valor" placeholder="0,00" step="0.01" min="0.01" required>
+                  <div class="campo-calc"><input type="number" inputmode="decimal" id="lancamento-manual-valor" placeholder="0,00" step="0.01" min="0.01" required><button type="button" class="btn-calc" data-calculadora="lancamento-manual-valor" title="Calculadora" aria-label="Abrir a calculadora"></button></div>
                 </div>
                 <div class="form-group">
                   <label>Data</label>
@@ -817,6 +825,7 @@
     <div class="modal modal-wide">
       <div class="modal-header">
         <h3 id="modal-dashboard-title">📊 Dashboard</h3>
+        <button type="button" class="btn-calc" data-calculadora title="Calculadora" aria-label="Abrir a calculadora"></button>
         <button class="modal-close" data-modal="modal-dashboard">✕</button>
       </div>
       <div class="modal-body" id="modal-dashboard-body">
@@ -998,7 +1007,8 @@
         <h3 id="balancete-ampliado-title">📋 Balancete Ampliado</h3>
         <div class="modal-ampliado__header-actions">
           <button type="button" class="btn-secondary" id="btn-exportar-balancete-ampliado">🖨️ Exportar PDF</button>
-          <button class="modal-close" data-modal="modal-balancete-ampliado">✕</button>
+          <button type="button" class="btn-calc" data-calculadora title="Calculadora" aria-label="Abrir a calculadora"></button>
+        <button class="modal-close" data-modal="modal-balancete-ampliado">✕</button>
         </div>
       </div>
 
@@ -1075,6 +1085,7 @@
     <div class="modal">
       <div class="modal-header">
         <h3 id="modal-planejamento-title">📋 Criar Planejamento</h3>
+        <button type="button" class="btn-calc" data-calculadora title="Calculadora" aria-label="Abrir a calculadora"></button>
         <button class="modal-close" data-modal="modal-planejamento">✕</button>
       </div>
       <div class="modal-body">
@@ -1203,6 +1214,7 @@
   <script src="seguranca.js"></script>
   <script src="admin.js"></script>
   <script src="campo-busca.js"></script>
+  <script src="calculadora.js"></script>
   <script src="aportes.js"></script>
   <script src="som.js"></script>
   <script src="push.js"></script>

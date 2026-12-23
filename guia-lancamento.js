@@ -28,7 +28,7 @@ const GuiaLancamentoModule = (() => {
         {
             campo: 'transValue',
             titulo: 'Quanto foi?',
-            texto: 'Digite o valor sem sinal de menos. Parcelou? Digite o valor TOTAL da compra: em 4x de R$ 100, digite 400.'
+            texto: 'Digite o valor sem sinal de menos. Parcelou? Digite o valor TOTAL da compra: em 4x de R$ 100, digite 400. Precisa somar? Toque na calculadora, dentro do campo.'
         },
         {
             campo: 'transCategory',
