@@ -190,6 +190,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - As regras ficam no fim de `style.css`, `carteiras.css` e `admin.css`. Mantenha-as por último, porque dependem da ordem.
 - Campo com letra menor que 16px faz o Safari dar zoom ao tocar. Em tela de toque, todos vão a 16px. Campo novo não precisa de nada.
 - Com o app na Tela de Início, o conteúdo ocupa a área do relógio. Elemento novo com `position: fixed` no topo ou no rodapé precisa de `env(safe-area-inset-top/bottom)`.
+- **No celular quem rola é a página, não uma caixa interna**, no app do cliente e no painel. No painel, a rolagem dentro de `.main-content` parava antes do fim no Chrome do Android e escondia o último item atrás do menu de baixo. O espaço do menu é o `padding-bottom` de `.main-content`.
 - Use `100dvh`, não `100vh`. O teclado cobre a página sem encolhê-la: para posicionar algo junto de um campo, use `areaVisivel()` (`campo-busca.js`).
 - Fonte: `-apple-system` vem primeiro, senão o iPhone usa Verdana, que é bem mais larga.
 - Revisão da importação: a data precisa de 145px para caber inteira a 16px. Até 640px o selo de origem tem linha própria, e até 374px a data também. A regra existe em `style.css` e em `admin.css`: mude as duas.
