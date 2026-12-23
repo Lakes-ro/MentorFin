@@ -71,7 +71,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 
 ### Calculadora
 - Botão pequeno (`.btn-calc`) com `data-calculadora="idDoCampo"` abre com o valor do campo e oferece "Usar este valor"; sem id, é solta, só para conferir. Funciona em tela criada depois, sem ligar evento.
-- Cliente: dentro do campo Valor, no registro e na edição. Mentor: no topo do painel, no topo das janelas de Dashboard, Balancete e Lançamentos, e no campo Valor de registrar e editar.
+- Cliente: dentro do campo Valor, no registro e na edição. Mentor: no topo do painel, na aba Planejamentos (ao lado de "Criar Planejamento"), no topo das janelas de Dashboard, Balancete, Lançamentos e Planejamento, e no campo Valor de registrar e editar.
 - Não bloqueia a tela: a pessoa rola e lê os valores com ela aberta, e arrasta pela barra de cima. Fecha sozinha se o campo sair da tela.
 - "Usar este valor" arredonda para centavos e dispara `input` e `change`, para parcelas e conferência se atualizarem. Zero ou negativo não pode ser usado.
 

@@ -428,7 +428,10 @@
 
       <div class="section-toolbar">
         <h2 class="section-title">📋 Planejamentos</h2>
-        <button class="btn-action" id="btn-add-planejamento">+ Criar Planejamento</button>
+        <div class="toolbar-calc">
+          <button type="button" class="btn-calc" data-calculadora title="Calculadora" aria-label="Abrir a calculadora"></button>
+          <button class="btn-action" id="btn-add-planejamento">+ Criar Planejamento</button>
+        </div>
       </div>
       <div id="planejamentos-list" class="planejamentos-list">
         <p class="empty-state">Nenhum planejamento criado.</p>
@@ -1082,6 +1085,7 @@
     <div class="modal">
       <div class="modal-header">
         <h3 id="modal-planejamento-title">📋 Criar Planejamento</h3>
+        <button type="button" class="btn-calc" data-calculadora title="Calculadora" aria-label="Abrir a calculadora"></button>
         <button class="modal-close" data-modal="modal-planejamento">✕</button>
       </div>
       <div class="modal-body">

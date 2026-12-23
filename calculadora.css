@@ -30,6 +30,9 @@
 /* No topo de uma janela do painel, junto do ✕ */
 .modal-header > .btn-calc { margin: -6px 8px -6px auto; }
 
+/* Ao lado do botão de criar, no topo de uma seção do painel */
+.toolbar-calc { display: flex; align-items: center; gap: 8px; }
+
 /* ── Janela ─────────────────────────────────────────────────── */
 /* Acima das janelas do app e abaixo dos avisos (ui.js, .toast) */
 .calc {
