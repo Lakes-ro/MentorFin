@@ -28,8 +28,10 @@
  *       opcoesDeCriar(texto)?     → [{ rotulo, criar: async () => id|null }]
  *       criarSemTexto? true = oferece "➕ Criar" já com o campo vazio (texto chega '')
  *       vazioMantem?   true = apagar o texto e sair devolve a escolha anterior
+ *       avisoVazio(texto)?        → frase extra quando a busca não acha nada
  *   ligarSelect(selectId, cfg)  → esconde um <select> e põe o campo no lugar;
  *       o <select> continua guardando o valor (quem lê `.value` não muda).
+ *       Cada <option> aceita data-busca (sinônimos), data-codigo e data-rotulo.
  *   sincronizar(chave)          → texto do campo = escolha atual
  *   textoPendente(chave)        → texto digitado que não virou escolha ('' se não há)
  *   focar(chave) / fechar()
@@ -113,8 +115,9 @@ const CampoBuscaModule = (() => {
         let html = '';
         let grupo = null;
         if (!itens.length) {
+            const aviso = texto.trim() && campo.avisoVazio?.(texto.trim());
             html += `<p class="cat-panel__vazio">${texto.trim()
-                ? `Nada encontrado para “${esc(texto.trim())}”.`
+                ? `Nada encontrado para “${esc(texto.trim())}”.${aviso ? ` ${esc(aviso)}` : ''}`
                 : 'Nenhuma opção cadastrada ainda.'}</p>`;
         }
         aberto.linhas.forEach((linha, i) => {
@@ -380,6 +383,8 @@ const CampoBuscaModule = (() => {
                 id: o.value,
                 nome: o.textContent.trim(),
                 busca: o.dataset.busca || '',
+                codigo: o.dataset.codigo || '',
+                rotulo: o.dataset.rotulo || '',
                 grupo: o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label : ''
             }))
         });

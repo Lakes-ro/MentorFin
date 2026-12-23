@@ -2484,7 +2484,12 @@ body::before {
 }
 
 @media (max-width: 768px) {
-  .main-content { height: 100%; min-height: 0; min-width: 0; padding-top: calc(1.25rem + env(safe-area-inset-top)); }
+  /* No celular quem rola é a página, como no app do cliente. Com a rolagem
+     dentro de .main-content, o Chrome do Android parava ~56px antes do fim
+     (a altura da barra de endereço) e o último item ficava atrás do menu. */
+  .app-body { display: block; height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible; overflow-x: clip; }
+  .main-content { height: auto; min-height: 0; min-width: 0; overflow: visible; padding-top: calc(1.25rem + env(safe-area-inset-top)); }
+  html:has(.modal-overlay:not(.hidden)) { overflow: hidden; } /* a página não rola por trás da janela */
 
   /* São 8 seções e o "Sair", que ficava fora da tela: a barra rola de lado */
   .sidebar {

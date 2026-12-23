@@ -70,16 +70,17 @@ const GRUPO_LABEL = {
 };
 
 // Ordem contábil das seções do Plano de Contas — mesma numeração usada
-// no Balancete (1.x Receitas, 2.x Despesas). Ver obterCodigoGrupo() em
+// no Balancete (1 Receitas, 2 Essencial, 3 Investimentos, 4 Estilo de
+// Vida, 5 Dívidas, 6 Transferências). Ver obterCodigoGrupo() em
 // contabilidade.js, a fonte única de verdade pro código de GRUPO
 // (usado só como fallback pra categorias sem codigo_contabil próprio).
 const ORDEM_PLANO_DE_CONTAS = [
   { tipo: 'receita', grupo: 'renda' },
-  { tipo: 'receita', grupo: 'transferencia' },
   { tipo: 'despesa', grupo: 'essencial' },
-  { tipo: 'despesa', grupo: 'estilo_de_vida' },
   { tipo: 'despesa', grupo: 'investimento' },
+  { tipo: 'despesa', grupo: 'estilo_de_vida' },
   { tipo: 'despesa', grupo: 'divida' },
+  { tipo: 'receita', grupo: 'transferencia' },
   { tipo: 'despesa', grupo: 'transferencia' },
 ];
 
@@ -109,6 +110,11 @@ function initCategorias() {
 
   document.getElementById('btn-confirmar-mesclagem')
     ?.addEventListener('click', confirmarMesclagemCategoria);
+
+  CampoBuscaModule.ligarSelect('mesclar-destino-select', {
+    placeholder: '🔎 Digite a categoria (ex.: mercado)',
+    avisoVazio: avisoDestinoDeOutroTipo
+  });
 
   window.addEventListener('section:change', ({ detail }) => {
     if (detail.section === 'categorias') renderCategorias();
@@ -346,7 +352,7 @@ function montarSecaoPlanoDeContas(infoGrupo, itens, aberta) {
 }
 
 /**
- * @param {string} codigoGrupoFallback - código do GRUPO (ex: "2.1"),
+ * @param {string} codigoGrupoFallback - código do GRUPO (ex: "2"),
  *   usado só se a categoria não tiver `codigo_contabil` próprio salvo.
  * @param {number} indiceFallback - posição dentro da seção, usada só
  *   pra montar o código de fallback (ex: "2.1.03").
@@ -554,6 +560,23 @@ async function confirmarDeletarCategoria(id, nome) {
  */
 let modoMesclagemAtual = { modoExcluir: false, qtdLancamentos: 0 };
 
+/**
+ * O destino só pode ser do mesmo tipo da origem. Quem procura "Alimentação"
+ * a partir de uma categoria criada como Receita por engano não acha nada:
+ * esta frase diz o motivo e o que fazer.
+ */
+function avisoDestinoDeOutroTipo(texto) {
+  const origem = categoriasCache.find(c => c.id === document.getElementById('mesclar-origem-id').value);
+  const termo  = normalizarTextoBusca(texto);
+  const existe = origem && categoriasCache.some(c =>
+    c.tipo !== origem.tipo && (!c.cliente_id || c.cliente_id === origem.cliente_id) &&
+    normalizarTextoBusca(c.nome).includes(termo));
+  if (!existe) return '';
+  const nomeTipo = (tipo) => (tipo === 'receita' ? 'Receita' : 'Despesa');
+  const outro    = origem.tipo === 'receita' ? 'despesa' : 'receita';
+  return `Existe em ${nomeTipo(outro)}, mas "${origem.nome}" está como ${nomeTipo(origem.tipo)}, e só dá para mesclar categorias do mesmo tipo.`;
+}
+
 function abrirModalMesclarCategoria(origemId, origemNome, opcoes = {}) {
   const origemCat = categoriasCache.find(c => c.id === origemId);
   if (!origemCat) { showToast('Categoria não encontrada — recarregue a página.', 'error'); return; }
@@ -586,14 +609,16 @@ function abrirModalMesclarCategoria(origemId, origemNome, opcoes = {}) {
     c.id !== origemId && c.tipo === origemCat.tipo &&
     (!c.cliente_id || c.cliente_id === origemCat.cliente_id));
 
-  if (!candidatas.length) {
-    select.innerHTML = '<option value="">Nenhuma outra categoria do mesmo tipo disponível</option>';
-  } else {
-    select.innerHTML = candidatas
-      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
-      .map(c => `<option value="${c.id}">${c.codigo_contabil ? `[${escaparHtml(c.codigo_contabil)}] ` : ''}${escaparHtml(c.nome)}${c.cliente_id ? ' (pessoal)' : ''}</option>`)
-      .join('');
-  }
+  // Nasce sem escolha: a mescla apaga a origem, então o destino nunca pode
+  // vir marcado sozinho (antes vinha o primeiro da lista).
+  select.innerHTML = '<option value="">Escolha a categoria de destino</option>' + candidatas
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+    .map(c => {
+      const busca = [...(c.palavras_chave || []), c.codigo_contabil].filter(Boolean).join(' ');
+      return `<option value="${c.id}" data-busca="${escaparHtml(busca)}" data-codigo="${escaparHtml(c.codigo_contabil || '')}" data-rotulo="${c.cliente_id ? 'pessoal' : ''}">${escaparHtml(c.nome)}</option>`;
+    })
+    .join('');
+  select.value = '';
 
   openModal('modal-mesclar-categoria');
 }
@@ -602,6 +627,8 @@ async function confirmarMesclagemCategoria() {
   const origemId  = document.getElementById('mesclar-origem-id').value;
   const destinoId = document.getElementById('mesclar-destino-select').value;
 
+  const textoSemEscolha = CampoBuscaModule.textoPendente('mesclar-destino-select');
+  if (textoSemEscolha) { showToast(`“${textoSemEscolha}” não está na lista. Escolha a categoria de destino.`, 'error'); return; }
   if (!origemId || !destinoId) { showToast('Selecione a categoria de destino.', 'error'); return; }
   if (origemId === destinoId)  { showToast('A categoria de destino precisa ser diferente da origem.', 'error'); return; }
 

@@ -106,6 +106,9 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 
 ### Outras abas do mentor
 - **Categorias:** seções fechadas com a contagem; a busca olha nome e sinônimos e abre tudo. As criadas por clientes ficam no topo até o mentor conferir.
+- **Plano de contas:** o código da categoria começa pelo número do grupo: 1 Receitas, 2 Essencial, 3 Investimentos, 4 Estilo de Vida, 5 Dívidas, 6 Transferências (6.1 entrada, 6.2 saída). `obterCodigoGrupo` (`contabilidade.js`) usa a mesma numeração. O balancete mostra o `codigo_contabil`; sem ele, um sequencial do grupo. Código não se repete.
+- **Sinônimos (`palavras_chave`):** um termo fica em uma só categoria global do mesmo tipo, e o nome da categoria também entra como sinônimo (senão um termo parecido de outra vence o nome). Nada de sobrenome ou termo solto que apareça em nome de gente ("filho", "flores", "barba"): isso classifica Pix errado. Vence o termo mais longo; no empate, a categoria pessoal do cliente.
+- **Mesclar ou excluir categoria em uso:** o destino é um campo de digitar (`CampoBuscaModule`) e nasce vazio. Nunca deixe um destino marcado sozinho: a origem é apagada e não há volta. Só aparecem categorias do mesmo tipo; se a digitada existe no outro tipo, a lista explica o motivo.
 - **Metas** e **Planejamentos:** uma linha por item. "Solicitações Pendentes" some quando não há pedido.
 - **Razonete:** abre em "Este mês", de 50 em 50, com "Mostrar mais" e a contagem total. Transferência tem filtro próprio e cor neutra: não entra em Receita nem em Despesa. Só a resposta do último filtro escolhido vai para a tela (`razonetePedido`).
 - **Regras:** blocos com a contagem no título. Candidatas e suspeitas abrem sozinhas quando há alguma. Se uma das consultas falhar, a tela não é redesenhada: sem as categorias, toda regra boa apareceria como suspeita, ao lado de "Apagar todas".
@@ -187,6 +190,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - As regras ficam no fim de `style.css`, `carteiras.css` e `admin.css`. Mantenha-as por último, porque dependem da ordem.
 - Campo com letra menor que 16px faz o Safari dar zoom ao tocar. Em tela de toque, todos vão a 16px. Campo novo não precisa de nada.
 - Com o app na Tela de Início, o conteúdo ocupa a área do relógio. Elemento novo com `position: fixed` no topo ou no rodapé precisa de `env(safe-area-inset-top/bottom)`.
+- **No celular quem rola é a página, não uma caixa interna**, no app do cliente e no painel. No painel, a rolagem dentro de `.main-content` parava antes do fim no Chrome do Android e escondia o último item atrás do menu de baixo. O espaço do menu é o `padding-bottom` de `.main-content`.
 - Use `100dvh`, não `100vh`. O teclado cobre a página sem encolhê-la: para posicionar algo junto de um campo, use `areaVisivel()` (`campo-busca.js`).
 - Fonte: `-apple-system` vem primeiro, senão o iPhone usa Verdana, que é bem mais larga.
 - Revisão da importação: a data precisa de 145px para caber inteira a 16px. Até 640px o selo de origem tem linha própria, e até 374px a data também. A regra existe em `style.css` e em `admin.css`: mude as duas.

@@ -162,7 +162,7 @@ async function carregarDadosDashboard(clienteId, nome) {
   const [{ data: transacoes, error }, { data: metas }, { data: semanasMarcadas }, { data: estadoGami }] = await Promise.all([
     buscarTodasAsLinhas(() => supabaseClient
       .from('transacoes')
-      .select('*, categorias(nome, grupo)') // '*' traz também os campos de parcela
+      .select('*, categorias(nome, grupo, codigo_contabil)') // '*' traz também os campos de parcela
       .eq('client_id', clienteId)
       .order('data_competencia', { ascending: false })
       .order('id')),
