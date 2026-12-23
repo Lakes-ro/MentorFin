@@ -7,6 +7,7 @@
     <link rel="icon" type="image/png" href="logo.png">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="carteiras.css">
+    <link rel="stylesheet" href="calculadora.css">
     <!-- App instalável (necessário para avisos push no iPhone: Tela de Início) -->
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#6495ff">
@@ -331,7 +332,7 @@
                             </div>
                             <div class="form-group">
                                 <label for="transValue" id="transValueLabel">Valor (R$)</label>
-                                <input type="number" inputmode="decimal" id="transValue" placeholder="0,00" step="0.01" min="0.01" required>
+                                <div class="campo-calc"><input type="number" inputmode="decimal" id="transValue" placeholder="0,00" step="0.01" min="0.01" required><button type="button" class="btn-calc" data-calculadora="transValue" title="Calculadora" aria-label="Abrir a calculadora"></button></div>
                             </div>
                         </div>
                         <div class="form-row">
@@ -820,7 +821,7 @@
             <div class="form-row">
                 <div class="form-group">
                     <label>Valor (R$)</label>
-                    <input type="number" inputmode="decimal" id="editTransValue" step="0.01" min="0.01">
+                    <div class="campo-calc"><input type="number" inputmode="decimal" id="editTransValue" step="0.01" min="0.01"><button type="button" class="btn-calc" data-calculadora="editTransValue" title="Calculadora" aria-label="Abrir a calculadora"></button></div>
                 </div>
                 <div class="form-group">
                     <label>Data</label>
@@ -841,6 +842,7 @@
 <script src="ciclo.js"></script>
 <script src="ui.js"></script>
 <script src="campo-busca.js"></script>
+<script src="calculadora.js"></script>
 <script src="som.js"></script>
 <script src="push.js"></script>
 <script src="contas.js"></script>

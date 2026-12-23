@@ -22,14 +22,14 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 
 | Página | Uso | CSS |
 |---|---|---|
-| `index.html` e `client.html` | App do cliente. **Devem ser idênticos** (`cmp index.html client.html`) | `style.css`, depois `carteiras.css` |
-| `admin.html` | Painel do mentor | `admin.css` |
+| `index.html` e `client.html` | App do cliente. **Devem ser idênticos** (`cmp index.html client.html`) | `style.css`, `carteiras.css`, `calculadora.css` |
+| `admin.html` | Painel do mentor | `admin.css`, `calculadora.css` |
 | `demo.html` | Demonstração (dados fictícios, script próprio) | `style.css` |
 
 ### Ordem dos scripts (importa)
 
-- **Cliente:** config, seguranca, ciclo, ui, campo-busca, som, push, contas, ver-senha, auth, database, dashboard, transactions, goals, planning, client, app, smart-input, regras-aprendidas, importacao-extrato, categoria-personalizada, mensagens-cliente, gamificacao, notifications, tour, aportes, parcelas, guia-lancamento, carteiras, viver-de-renda.
-- **Admin:** config, seguranca, admin, campo-busca, aportes, som, push, contas, notificacoes-admin, contabilidade, categorias, privacidade, clientes, ciclo, gamificacao, dashboards, lancamentos-gestao, metas, planejamentos, razonete, smart-input, regras-aprendidas, importacao-extrato, lancamentos-admin, mensagens-admin, regras-admin.
+- **Cliente:** config, seguranca, ciclo, ui, campo-busca, calculadora, som, push, contas, ver-senha, auth, database, dashboard, transactions, goals, planning, client, app, smart-input, regras-aprendidas, importacao-extrato, categoria-personalizada, mensagens-cliente, gamificacao, notifications, tour, aportes, parcelas, guia-lancamento, carteiras, viver-de-renda.
+- **Admin:** config, seguranca, admin, campo-busca, calculadora, aportes, som, push, contas, notificacoes-admin, contabilidade, categorias, privacidade, clientes, ciclo, gamificacao, dashboards, lancamentos-gestao, metas, planejamentos, razonete, smart-input, regras-aprendidas, importacao-extrato, lancamentos-admin, mensagens-admin, regras-admin.
 - `importacao-pdf.js` **não** tem tag: `importacao-extrato.js` o carrega sob demanda.
 - `lancamentos-admin.js` cria versões de `ClientModule`, `DatabaseModule` e `UIModule` para o painel do mentor. Não carregue os originais em `admin.html`.
 
@@ -40,6 +40,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 | `app.js` | Inicialização do cliente, formulários, histórico e filtros, Perfil |
 | `contas.js` | `ContasModule`: trocar entre a conta de cliente e a de administrador, sair das duas |
 | `campo-busca.js` | `CampoBuscaModule`: campo de digitar para buscar, usado em conta e categoria |
+| `calculadora.js` / `.css` | `CalculadoraModule`: calculadora flutuante, no cliente e no mentor |
 | `carteiras.js` / `.css` | Carteiras: carrossel, criar, editar, arquivar, excluir, transferir, campos digitáveis |
 | `aportes.js` | `AportesModule`: guardar dinheiro como transferência (campo "Para onde foi o dinheiro?"), no cliente e no mentor |
 | `parcelas.js` | `ParcelasModule`: compras parceladas, faturas do cartão, campo de parcelas do formulário |
@@ -67,6 +68,12 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - A semelhança (um erro de digitação, como "viajem", ou uma palavra do nome da categoria) só vale no formulário, aparece com "(confira)" e não escolhe quando há mais de uma candidata. Não usar na importação.
 - Uma sugestão automática nunca troca uma categoria escolhida à mão.
 - Carteira criada pelo campo nasce com saldo 0 e `saldo_inicial_definido = false`; o card pede o saldo real depois.
+
+### Calculadora
+- Botão pequeno (`.btn-calc`) com `data-calculadora="idDoCampo"` abre com o valor do campo e oferece "Usar este valor"; sem id, é solta, só para conferir. Funciona em tela criada depois, sem ligar evento.
+- Cliente: dentro do campo Valor, no registro e na edição. Mentor: no topo do painel, no topo das janelas de Dashboard, Balancete e Lançamentos, e no campo Valor de registrar e editar.
+- Não bloqueia a tela: a pessoa rola e lê os valores com ela aberta, e arrasta pela barra de cima. Fecha sozinha se o campo sair da tela.
+- "Usar este valor" arredonda para centavos e dispara `input` e `change`, para parcelas e conferência se atualizarem. Zero ou negativo não pode ser usado.
 
 ### Carteiras
 - Toda carteira pode ser excluída, pela RPC `excluir_carteira(p_id, p_destino)`:
