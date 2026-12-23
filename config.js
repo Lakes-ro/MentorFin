@@ -68,6 +68,36 @@ const CONFIG = {
 
 let supabaseClient = null;
 
+/** admin.html é a única página com <body class="app-body">. */
+const PAINEL_ADMIN = document.body.classList.contains('app-body');
+
+/**
+ * Cada área guarda a própria sessão, para a pessoa que é cliente e
+ * administrador ficar com as duas contas abertas (ver contas.js).
+ * A do cliente é a chave padrão do Supabase: mudá-la desloga todo mundo.
+ */
+const CHAVES_SESSAO = {
+    cliente: `sb-${new URL(CONFIG.SUPABASE.URL).hostname.split('.')[0]}-auth-token`,
+    admin:   'mentorfin-sessao-admin'
+};
+
+function criarClienteSupabase(area, opcoesAuth = {}) {
+    const cliente = window.supabase.createClient(CONFIG.SUPABASE.URL, CONFIG.SUPABASE.ANON_KEY, {
+        auth: {
+            persistSession:     true,
+            autoRefreshToken:   true,
+            detectSessionInUrl: false,
+            storageKey:         CHAVES_SESSAO[area],
+            ...opcoesAuth
+        }
+    });
+
+    // "Sair" encerra só a sessão deste navegador (ver cabeçalho).
+    const signOutOriginal = cliente.auth.signOut.bind(cliente.auth);
+    cliente.auth.signOut = (opcoes = {}) => signOutOriginal({ scope: 'local', ...opcoes });
+    return cliente;
+}
+
 function initSupabase() {
     if (supabaseClient) return true; // evita 2º cliente (2 refresh concorrentes)
     if (!window.supabase) {
@@ -76,22 +106,7 @@ function initSupabase() {
     }
 
     try {
-        supabaseClient = window.supabase.createClient(
-            CONFIG.SUPABASE.URL,
-            CONFIG.SUPABASE.ANON_KEY,
-            {
-                auth: {
-                    persistSession:     true,
-                    autoRefreshToken:   true,
-                    detectSessionInUrl: false
-                }
-            }
-        );
-
-        // "Sair" encerra só a sessão deste navegador (ver cabeçalho).
-        const signOutOriginal = supabaseClient.auth.signOut.bind(supabaseClient.auth);
-        supabaseClient.auth.signOut = (opcoes = {}) => signOutOriginal({ scope: 'local', ...opcoes });
-
+        supabaseClient = criarClienteSupabase(PAINEL_ADMIN ? 'admin' : 'cliente');
         console.log('✅ Supabase conectado (sessão persistida)');
         return true;
     } catch (error) {

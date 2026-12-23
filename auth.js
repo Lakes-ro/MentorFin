@@ -166,11 +166,7 @@ const AuthModule = (() => {
         },
 
         async logout() {
-            try {
-                await supabaseClient.auth.signOut();
-            } catch (_) {
-                // ignora erro de signOut (sessão já expirada)
-            }
+            await ContasModule.sairDeTudo();
 
             currentUser     = null;
             userRole        = null;

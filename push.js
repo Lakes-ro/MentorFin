@@ -121,6 +121,15 @@ const PushModule = (() => {
         }
     }
 
+    /** Ao sair: este aparelho deixa de receber os avisos do administrador. */
+    async function desligarAdmin(cliente) {
+        if (!('serviceWorker' in navigator)) return;
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = await reg?.pushManager?.getSubscription();
+        if (!sub) return;
+        await cliente.from('push_inscricoes').delete().eq('endpoint', sub.endpoint).eq('papel', 'admin');
+    }
+
     /** Pede à função do Supabase um aviso de teste para os aparelhos desta conta. */
     async function testar() {
         if (typeof supabaseClient === 'undefined' || !supabaseClient?.functions) {
@@ -135,7 +144,7 @@ const PushModule = (() => {
     const DICA_IOS = 'No iPhone, os avisos só funcionam com o MentorFin na Tela de Início: '
         + 'toque em Compartilhar (□↑) → “Adicionar à Tela de Início”, abra o app pelo ícone e ative os avisos.';
 
-    return { suporte, permissao, registrarSW, inscrever, testar, ehIOS, instalado, DICA_IOS };
+    return { suporte, permissao, registrarSW, inscrever, desligarAdmin, testar, ehIOS, instalado, DICA_IOS };
 })();
 
 console.log('✅ push.js carregado');

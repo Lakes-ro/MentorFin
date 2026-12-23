@@ -287,8 +287,8 @@ const AdminModule = (() => {
     const btn = document.getElementById('btn-sair');
     if (!btn) return;
     btn.addEventListener('click', async () => {
-      if (!confirm('Deseja sair?')) return;
-      await supabaseClient.auth.signOut();
+      if (!confirm(ContasModule.perguntaDeSaida())) return;
+      await ContasModule.sairDeTudo();
       window.location.href = 'index.html';
     });
   }
@@ -330,9 +330,17 @@ const AdminModule = (() => {
     }
 
     // Verifica sessão (agora persistida — ver config.js)
-    const { data: { session } } = await supabaseClient.auth.getSession();
+    const { data: { session }, error: erroSessao } = await supabaseClient.auth.getSession();
+    if (erroSessao?.name === 'AuthRetryableFetchError') {
+      // Sem internet a sessão continua salva: não é caso de pedir login.
+      const aviso = document.getElementById('admin-subtitle');
+      if (aviso) aviso.textContent = 'Sem conexão. O painel abre assim que a internet voltar.';
+      window.addEventListener('online', () => window.location.reload(), { once: true });
+      return;
+    }
     if (!session) {
-      window.location.href = 'index.html';
+      localStorage.removeItem(CHAVES_SESSAO.admin); // sessão vencida: sem isto, o index devolveria para cá
+      window.location.href = 'index.html?conta=admin';
       return;
     }
 
@@ -350,6 +358,7 @@ const AdminModule = (() => {
     if (!ehAdmin) {
       showToast('Acesso não autorizado.', 'error');
       await supabaseClient.auth.signOut();
+      localStorage.removeItem(CHAVES_SESSAO.admin);
       window.location.href = 'index.html';
       return;
     }

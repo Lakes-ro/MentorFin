@@ -1120,6 +1120,8 @@
 .comentario-texto { font-size: 0.875rem; color: var(--text-primary); line-height: 1.5; }
 
 /* ── Perfil ──────────────────────────────────────────────────── */
+.perfil-trocar { margin-top: 1rem; }
+
 .perfil-card {
   display: flex;
   align-items: center;
