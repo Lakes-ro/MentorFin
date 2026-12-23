@@ -106,6 +106,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 
 ### Outras abas do mentor
 - **Categorias:** seções fechadas com a contagem; a busca olha nome e sinônimos e abre tudo. As criadas por clientes ficam no topo até o mentor conferir.
+- **Mesclar ou excluir categoria em uso:** o destino é um campo de digitar (`CampoBuscaModule`) e nasce vazio. Nunca deixe um destino marcado sozinho: a origem é apagada e não há volta. Só aparecem categorias do mesmo tipo; se a digitada existe no outro tipo, a lista explica o motivo.
 - **Metas** e **Planejamentos:** uma linha por item. "Solicitações Pendentes" some quando não há pedido.
 - **Razonete:** abre em "Este mês", de 50 em 50, com "Mostrar mais" e a contagem total. Transferência tem filtro próprio e cor neutra: não entra em Receita nem em Despesa. Só a resposta do último filtro escolhido vai para a tela (`razonetePedido`).
 - **Regras:** blocos com a contagem no título. Candidatas e suspeitas abrem sozinhas quando há alguma. Se uma das consultas falhar, a tela não é redesenhada: sem as categorias, toda regra boa apareceria como suspeita, ao lado de "Apagar todas".
