@@ -171,7 +171,9 @@ async function carregarDadosDashboard(clienteId, nome) {
       .select('id, nome, valor_necessario, valor_economizado')
       .eq('client_id', clienteId),
     supabaseClient.from('gamificacao_semanas').select('semana').eq('client_id', clienteId),
-    supabaseClient.from('gamificacao_estado').select('xp_max').eq('client_id', clienteId).maybeSingle()
+    supabaseClient.from('gamificacao_estado').select('xp_max').eq('client_id', clienteId).maybeSingle(),
+    // Sem os gráficos, os números, a DRE e o balancete abrem do mesmo jeito.
+    carregarScript(BIBLIOTECAS.GRAFICOS).catch(() => showToast('Não foi possível carregar os gráficos. Confira sua internet.', 'error'))
   ]);
 
   if (error) { showToast('Erro ao carregar dados: ' + error.message, 'error'); return false; }
@@ -528,6 +530,7 @@ function limparFiltroGraficosDash() {
 }
 
 function renderGraficosInterativos() {
+  if (typeof Chart === 'undefined') return; // a biblioteca não baixou
   if (!baseGraficosDash) return;
   renderDonut();
   renderBarChart();

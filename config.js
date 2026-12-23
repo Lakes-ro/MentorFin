@@ -115,6 +115,29 @@ function initSupabase() {
     }
 }
 
+/** Bibliotecas que só algumas telas usam: baixadas na hora, para não atrasar a abertura. */
+const BIBLIOTECAS = {
+    CSV:      'https://cdn.jsdelivr.net/npm/papaparse@5.7.2/papaparse.min.js',
+    GRAFICOS: 'https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js'
+};
+const scriptsPedidos = {};
+
+/** Baixa um script uma vez só. Se falhar, a próxima chamada tenta de novo. */
+function carregarScript(src) {
+    scriptsPedidos[src] ??= new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = () => {
+            delete scriptsPedidos[src];
+            s.remove();
+            reject(new Error('Não foi possível carregar ' + src));
+        };
+        document.head.appendChild(s);
+    });
+    return scriptsPedidos[src];
+}
+
 /**
  * Nome da categoria como aparece para quem está usando. O cliente vê palavras do
  * dia a dia (NOMES_SIMPLES, em app.js); o mentor vê o nome do banco. Só para mostrar:

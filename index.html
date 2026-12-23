@@ -4,7 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Gestor Financeiro Pro</title>
-    <link rel="icon" type="image/png" href="logo.png">
+    <!-- Só a conta de administrador aberta neste aparelho: vai direto ao painel, sem
+         carregar o app do cliente. Mesma regra de abrirPainelSeForOCaso (contas.js)
+         e mesmas chaves de CHAVES_SESSAO (config.js). -->
+    <script>
+        try {
+            if (!location.search && !location.hash
+                && localStorage.getItem('mentorfin-sessao-admin')
+                && !localStorage.getItem('sb-aypthqwdugetcnglmopy-auth-token')) location.replace('admin.html');
+        } catch (_) { /* sem storage: segue a abertura normal */ }
+    </script>
+    <!-- Abre a conexão com o banco enquanto a página ainda carrega -->
+    <link rel="preconnect" href="https://aypthqwdugetcnglmopy.supabase.co" crossorigin>
+    <link rel="icon" type="image/png" href="logo-180.png">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="carteiras.css">
     <!-- App instalável (necessário para avisos push no iPhone: Tela de Início) -->
@@ -14,10 +26,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="MentorFin">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="apple-touch-icon" href="logo.png">
+    <link rel="apple-touch-icon" href="logo-180.png">
     <!-- defer: a tela de carregamento aparece sem esperar estes downloads -->
-    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/papaparse@5/papaparse.min.js"></script>
+    <!-- Versão exata: o aparelho guarda o arquivo e não pergunta de novo a cada abertura -->
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
 </head>
 <body>
 

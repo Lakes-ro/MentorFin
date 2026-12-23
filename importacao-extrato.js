@@ -416,25 +416,24 @@ async function classificarLinhaImportacao(clienteId, descricao, tipoSugerido) {
 // PROCESSAMENTO DO ARQUIVO
 // ══════════════════════════════════════════════════════════════
 
-let promessaLeitorPdf = null;
-
 /** Baixa importacao-pdf.js só quando alguém escolhe um PDF. */
-function carregarLeitorDePdf() {
-    if (typeof parsearPdfExtrato === 'function') return Promise.resolve();
-    if (!promessaLeitorPdf) {
-        promessaLeitorPdf = new Promise((resolve, reject) => {
-            const s = document.createElement('script');
-            s.src = 'importacao-pdf.js';
-            s.onload = resolve;
-            s.onerror = () => {
-                promessaLeitorPdf = null; // permite tentar de novo
-                s.remove();
-                reject(new Error('Não foi possível carregar o leitor de PDF. Verifique a conexão e tente de novo.'));
-            };
-            document.head.appendChild(s);
-        });
+async function carregarLeitorDePdf() {
+    if (typeof parsearPdfExtrato === 'function') return;
+    try {
+        await carregarScript('importacao-pdf.js');
+    } catch (_) {
+        throw new Error('Não foi possível carregar o leitor de PDF. Verifique a conexão e tente de novo.');
     }
-    return promessaLeitorPdf;
+}
+
+/** Baixa o PapaParse só quando alguém escolhe um CSV. */
+async function carregarLeitorDeCsv() {
+    if (typeof Papa !== 'undefined') return;
+    try {
+        await carregarScript(BIBLIOTECAS.CSV);
+    } catch (_) {
+        throw new Error('Não foi possível carregar o leitor de CSV. Verifique a conexão e tente de novo.');
+    }
 }
 
 /** Lê o arquivo escolhido (OFX, CSV ou PDF) → { linhas, avisoPdf }. */
@@ -446,6 +445,7 @@ async function lerLinhasDoArquivo(arquivo) {
     }
     const texto = await lerArquivoComoTexto(arquivo);
     const ehOfx = /\.ofx$|\.qbo$/i.test(arquivo.name) || /<OFX>/i.test(texto);
+    if (!ehOfx) await carregarLeitorDeCsv();
     return { linhas: ehOfx ? parsearOfx(texto) : parsearCsv(texto), avisoPdf: '' };
 }
 

@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gestor Financeiro Pro — Admin</title>
   <link rel="stylesheet" href="admin.css" />
+  <!-- Abre a conexão com o banco enquanto a página ainda carrega -->
+  <link rel="preconnect" href="https://aypthqwdugetcnglmopy.supabase.co" crossorigin>
   <link rel="icon" type="image/png" href="logo-180.png" />
   <!-- App instalável (necessário para avisos push no iPhone: Tela de Início) -->
   <link rel="manifest" href="manifest.json">
@@ -1196,9 +1198,7 @@
           importacao-pdf.js é carregado sob demanda por
           importacao-extrato.js (precisa estar na mesma pasta).
   ══════════════════════════════════════════════════════════════ -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/papaparse@5/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
   <script src="config.js"></script>
   <script src="seguranca.js"></script>
   <script src="admin.js"></script>

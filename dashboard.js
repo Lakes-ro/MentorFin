@@ -226,12 +226,12 @@ const DashboardModule = (() => {
      * não tem nenhuma meta cadastrada. Só age se o HTML tiver o bloco
      * (#dashMetaCta).
      */
-    async function renderCtaMeta(clientId) {
+    async function renderCtaMeta(metasPedidas) {
         const bloco = document.getElementById('dashMetaCta');
         if (!bloco) return;
 
         try {
-            const metas = await DatabaseModule.getMetasByClient(clientId);
+            const metas = await metasPedidas;
             bloco.classList.toggle('hidden', !!(metas && metas.length));
         } catch (_) {
             bloco.classList.add('hidden');
@@ -239,9 +239,9 @@ const DashboardModule = (() => {
     }
 
     return {
-        async load(clientId, filtro = {}) {
+        async load(clientId, filtro = {}, leitura = {}) {
             try {
-                const todasTransacoes = await DatabaseModule.getTransactionsByClient(clientId);
+                const todasTransacoes = await (leitura.transacoes || DatabaseModule.getTransactionsByClient(clientId));
                 const transactions    = filterByPeriod(todasTransacoes, filtro);
 
                 cachedData = {
@@ -257,9 +257,10 @@ const DashboardModule = (() => {
             }
         },
 
-        async renderClientDashboard(clientId, filtro = {}) {
+        /** `leitura`: consultas já em andamento ({ transacoes, metas }), para não repetir. Ver lerPainel (app.js). */
+        async renderClientDashboard(clientId, filtro = {}, leitura = {}) {
             try {
-                const data = await this.load(clientId, filtro);
+                const data = await this.load(clientId, filtro, leitura);
                 const m = data.metrics;
 
                 UIModule.setText('totalReceitas', UIModule.formatCurrency(m.totalReceitas));
@@ -286,7 +287,7 @@ const DashboardModule = (() => {
                 try { renderMaioresGastos(data.categories, m.totalReceitas); }
                 catch (e) { console.error('❌ renderMaioresGastos:', e); }
 
-                try { await renderCtaMeta(clientId); }
+                try { await renderCtaMeta(leitura.metas || DatabaseModule.getMetasByClient(clientId)); }
                 catch (e) { console.error('❌ renderCtaMeta:', e); }
 
                 return data;
