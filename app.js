@@ -322,7 +322,7 @@ async function handleSalvarCiclo() {
 
 async function routeByRole(user, role) {
     if (role === 'admin') {
-        window.location.href = 'admin.html';
+        await ContasModule.levarSessaoParaAdmin();
         return;
     }
 
@@ -344,6 +344,7 @@ async function routeByRole(user, role) {
     ]);
     UIModule.showScreen('clientScreen');
     await loadClientDashboard();
+    ContasModule.depoisDeEntrar(user);
 
     // Primeiro acesso: tour de 4 passos explicando o painel (tour.js)
     if (typeof TourModule !== 'undefined') TourModule.mostrarSeNecessario(user.id);
@@ -569,7 +570,7 @@ async function handleOnboarding(event) {
 // ================================================
 
 async function handleLogout() {
-    if (!confirm('Tem certeza que deseja sair?')) return;
+    if (!confirm(ContasModule.perguntaDeSaida())) return;
 
     try {
         await AuthModule.logout();
@@ -1453,6 +1454,7 @@ async function showClientProfile() {
     preencherCamposDeCicloNoPerfil();
     if (typeof NotificacoesModule !== 'undefined') NotificacoesModule.atualizarBotaoAvisos();
     if (typeof SomModule !== 'undefined') SomModule.atualizarBotoes();
+    ContasModule.atualizarBotoes(user);
     UIModule.openModal('clientProfileModal');
 }
 
@@ -1735,7 +1737,8 @@ async function initializeApp() {
                 history.replaceState(null, '', window.location.pathname);
             }
             await routeByRole(user, AuthModule.getUserRole());
-        } else {
+        } else if (!ContasModule.abrirPainelSeForOCaso()) {
+            ContasModule.atualizarBotoes(null);
             // "Criar minha conta" vindo da demonstração → abre o cadastro.
             UIModule.showScreen(window.location.hash === '#criar-conta' ? 'registerScreen' : 'loginScreen');
         }

@@ -61,6 +61,9 @@
                 <button type="submit" class="btn btn--primary">Entrar</button>
             </form>
             <div id="loginError" class="login-error hidden"></div>
+            <p id="voltarAoAdmin" class="login-box__toggle-text hidden">
+                <a href="admin.html">← Voltar para administrador</a>
+            </p>
 
             <p class="login-box__toggle-text">
                 Não tem conta?
@@ -689,6 +692,7 @@
                 <p style="color:var(--text-mid); font-size:12px; margin:15px 0 6px;">E-mail</p>
                 <p id="profileClientEmail" style="color:var(--accent); font-size:14px; word-break:break-all;"></p>
             </div>
+            <button type="button" id="btnTrocarParaAdmin" class="btn btn--secondary perfil-trocar hidden" onclick="ContasModule.trocarParaAdmin()">🔄 Trocar para administrador</button>
             <!-- Ciclo financeiro: em que dia o "mês" do cliente começa (ciclo.js) -->
             <div class="perfil-avisos perfil-ciclo">
                 <p class="perfil-avisos__titulo">📅 Meu ciclo financeiro</p>
@@ -717,6 +721,38 @@
                 <p class="perfil-avisos__dica">Você recebe um aviso quando o consultor responde ou publica um planejamento, e um lembrete na sexta (e na segunda) só se a semana ainda não estiver em dia — mesmo com o app fechado.</p>
             </div>
             <button onclick="handleLogout()" class="btn btn--logout" style="width:100%; margin-top:20px;">🚪 Sair da conta</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     MODAL: ENTRAR COMO ADMINISTRADOR (contas.js) — só na 1ª vez em
+     cada aparelho, para quem também tem conta de administrador.
+============================================================ -->
+<div id="contaAdminModal" class="modal hidden">
+    <div class="modal__content" style="max-width:420px;">
+        <header class="modal__header">
+            <h2>🔄 Trocar para administrador</h2>
+            <button type="button" onclick="closeModal('contaAdminModal')" class="modal__close-btn" aria-label="Fechar">✕</button>
+        </header>
+        <div class="modal__body">
+            <p class="perfil-avisos__dica" style="margin-bottom:14px;">Só na primeira vez neste aparelho.</p>
+            <form onsubmit="ContasModule.entrarComoAdmin(event)">
+                <div class="form-group">
+                    <label for="contaAdminEmail">E-mail de administrador</label>
+                    <input type="email" autocomplete="username" autocapitalize="none" id="contaAdminEmail" required>
+                </div>
+                <div class="form-group">
+                    <label for="contaAdminSenha">Senha</label>
+                    <div class="input-senha">
+                        <input type="password" autocomplete="current-password" id="contaAdminSenha" required>
+                        <button type="button" class="btn-ver-senha" data-alvo="contaAdminSenha"
+                            aria-label="Mostrar senha" title="Mostrar senha">👁️</button>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn--primary">Entrar</button>
+            </form>
+            <div id="contaAdminErro" class="login-error hidden" role="alert"></div>
         </div>
     </div>
 </div>
@@ -807,6 +843,7 @@
 <script src="campo-busca.js"></script>
 <script src="som.js"></script>
 <script src="push.js"></script>
+<script src="contas.js"></script>
 <script src="ver-senha.js"></script>
 <script src="auth.js"></script>
 <script src="database.js"></script>

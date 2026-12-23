@@ -1862,6 +1862,7 @@ input::placeholder {
 }
 .perfil-avisos__titulo { color: #fff; font-weight: 700; font-size: 14px; }
 .perfil-avisos__btn { width: 100%; text-align: left; }
+.perfil-trocar { width: 100%; margin-top: 16px; }
 .perfil-avisos__btn:disabled { opacity: 0.75; cursor: default; }
 .perfil-avisos__dica { color: var(--text-muted); font-size: 12px; line-height: 1.45; }
 
