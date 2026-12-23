@@ -413,13 +413,33 @@
     <section id="section-planejamentos" class="section">
       <!-- Solicitações pendentes: pedidos que os próprios clientes
            enviaram (botão "Solicitar Planejamento" no painel deles).
-           "Criar Planejamento" abre o modal já com o cliente certo
+           "Escrever à mão" abre o modal já com o cliente certo
            selecionado; "Descartar" marca como atendida sem criar nada. -->
       <div id="solicitacoes-planejamento-bloco" class="hidden" style="margin-bottom:2.5rem;">
         <div class="section-toolbar">
           <h2 class="section-title">📩 Solicitações Pendentes</h2>
         </div>
         <div id="solicitacoes-planejamento-grid" class="cards-grid"></div>
+      </div>
+
+      <!-- Chat com a IA que monta o rascunho (planejamento-ia.js). O cliente
+           só vê o planejamento depois de "Aprovar e enviar". -->
+      <div id="ia-planejamento" class="ia">
+        <div class="ia__topo">
+          <h2 class="section-title">✨ Montar com IA</h2>
+          <button type="button" class="ia__recomecar hidden" id="ia-recomecar">↺ Começar de novo</button>
+        </div>
+        <div class="ia__cliente dado-sensivel">
+          <label for="ia-cliente">Cliente</label>
+          <select id="ia-cliente"></select>
+        </div>
+        <div id="ia-conversa" class="ia__conversa" aria-live="polite"></div>
+        <div id="ia-rascunho"></div>
+        <div id="ia-sugestoes" class="ia__sugestoes"></div>
+        <form id="ia-form" class="ia__form">
+          <textarea id="ia-texto" rows="2" maxlength="4000" aria-label="Pedido para a IA"></textarea>
+          <button type="submit" class="btn-primary-sm" id="ia-enviar">Enviar</button>
+        </form>
       </div>
 
       <div class="section-toolbar">
@@ -1217,6 +1237,7 @@
   <script src="dashboards.js"></script>
   <script src="lancamentos-gestao.js"></script>
   <script src="metas.js"></script>
+  <script src="planejamento-ia.js"></script>
   <script src="planejamentos.js"></script>
   <script src="razonete.js"></script>
   <script src="smart-input.js"></script>
