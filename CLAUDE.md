@@ -14,7 +14,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 
 - HTML, CSS e JavaScript puro, **sem build, sem import/export**. Cada arquivo é um script global; a maioria expõe um módulo (`const XModule = (() => { ... return {...}; })()`).
 - Supabase (auth, Postgres com RLS, RPC, realtime, edge function). Chamadas diretas pelo cliente `supabase-js` v2.
-- PapaParse para CSV. pdf.js 3.11.174 é baixado do cdnjs só quando alguém importa um PDF.
+- PapaParse (CSV), pdf.js 3.11.174 (PDF) e Chart.js (gráficos do mentor) são baixados só quando alguém usa (`carregarScript` e `BIBLIOTECAS`, em `config.js`).
 - Como tudo é global, dois arquivos carregados na mesma página não podem declarar o mesmo nome. Antes de criar função ou `const` de topo, procure o nome no projeto.
 - `node --check arquivo.js` só valida sintaxe. Chamada a função inexistente só aparece no navegador.
 
@@ -118,7 +118,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 ### Velocidade do painel do mentor
 - Na abertura, só Clientes busca dados. As outras seções buscam ao serem abertas (`section:change`); não chame `render...` no `init...`.
 - **O Supabase devolve no máximo 1.000 linhas por consulta e corta o resto sem avisar.** Consulta de `transacoes` que soma ou classifica no painel usa `buscarTodasAsLinhas` (`admin.js`), com `.order('id')` no fim.
-- O painel usa `logo-180.png` como ícone; `logo.png` tem 1 MB.
+- Chart.js só é baixado ao abrir o dashboard de um cliente. Se falhar, números, DRE e balancete abrem sem os gráficos.
 
 ### Início simples (antigo "Dashboard")
 - Mesma regra da tela de lançamento. Ordem: quanto você tem (carteiras), seu mês, sua jornada. À vista: total, carteiras, entrou/saiu/sobrou, para onde foi, nota, semanas, nível, missões e cofrinhos.
@@ -169,7 +169,12 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 ### Abertura do app
 - `carregandoScreen` é a única tela que nasce com `active`. O login só aparece depois que `checkSession` confirma que não há sessão salva. Não volte a marcar `loginScreen` como `active` no HTML: era isso que mostrava o login a quem já estava logado.
 - Falta de internet não é falta de sessão: o app fica no carregamento com "Tentar de novo", sem pedir login. Depois de 12 s o botão também aparece.
-- supabase-js e PapaParse carregam com `defer`: use-os só depois do `DOMContentLoaded`.
+- No app do cliente, supabase-js carrega com `defer`: use-o só depois do `DOMContentLoaded`.
+- **Consultas da abertura saem juntas, nunca em fila.** O banco fica nos EUA (us-west-2) e cada ida custa uns 300 ms. `adiantarAbertura` (`app.js`) pede tudo assim que a sessão existe, junto com o papel. Bloco novo na tela Início entra em `lerPainel` e recebe a promessa pronta; não ponha `await` de consulta dentro de `loadClientDashboard`.
+- A leitura adiantada vale uma vez só (`usarLeitura`): depois de salvar algo, `loadClientDashboard` consulta o banco de novo. Se o cadastro mudar no meio da abertura, zere `abertura`.
+- Biblioteca de fora sempre com a **versão exata** no endereço: com `@2`, o aparelho volta a perguntar ao CDN de tempos em tempos. A troca de versão é manual.
+- Ícones: `logo-180.png`, `logo-192.png` e `logo-512.png`. `logo.png` tem 1 MB e não deve ser usado em página nenhuma.
+- Aparelho só com a sessão de administrador vai direto ao painel por um script no `<head>` do `index.html`, que repete as chaves de `CHAVES_SESSAO`. Mudou a chave ou o projeto do Supabase? Mude ali também.
 
 ### Trocar entre cliente e administrador
 - Quem é os dois tem **duas contas**, com logins diferentes. Cada área guarda a sessão em uma chave própria (`CHAVES_SESSAO`, em `config.js`), e trocar é só mudar de página. **Não mude a chave do cliente**: é a padrão do Supabase, e mudá-la desloga todo mundo.

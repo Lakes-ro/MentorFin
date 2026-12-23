@@ -44,6 +44,7 @@ const AuthModule = (() => {
                 }
 
                 currentUser = session.user;
+                adiantarAbertura(session.user.id);
                 const role  = await this.determineUserRole(session.user.id, session.user.email);
 
                 if (!role) {
@@ -105,6 +106,7 @@ const AuthModule = (() => {
                 if (!data.user) throw new Error('Nenhum usuário retornado');
 
                 currentUser = data.user;
+                adiantarAbertura(data.user.id);
                 const role  = await this.determineUserRole(data.user.id, data.user.email);
 
                 if (!role) {
