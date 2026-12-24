@@ -145,7 +145,34 @@ body {
   animation: girar 0.8s linear infinite;
 }
 
-.carregando--parado .carregando__giro { display: none; }
+.carregando--parado .carregando__giro,
+.carregando--rede .carregando__texto { display: none; }
+
+.rede-fraca { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.rede-fraca.hidden { display: none; }
+.rede-fraca__icone { margin: 0; font-size: 40px; line-height: 1; }
+.rede-fraca h2 { margin: 0; font-size: 20px; color: #fff; }
+.rede-fraca p { margin: 0; line-height: 1.5; }
+.rede-fraca .btn { margin-top: 8px; }
+
+/* ── Faixa de rede e itens para enviar (offline.js) ────────── */
+.faixa-rede {
+  display: block; width: 100%; margin-bottom: 14px; padding: 10px 14px;
+  position: sticky; top: calc(8px + env(safe-area-inset-top)); z-index: 90;
+  background: #22223c; border: 1px solid rgba(251, 191, 36, 0.45); border-radius: 10px;
+  color: #fcd98a; font: inherit; font-size: 13px; text-align: center; cursor: pointer;
+}
+.faixa-rede.hidden { display: none; }
+.faixa-rede--ok { border-color: rgba(100, 255, 122, 0.4); color: #8df59d; }
+.faixa-rede--alerta { border-color: rgba(255, 107, 107, 0.55); color: #ff9a9a; }
+
+.pendentes { list-style: none; margin: 14px 0; padding: 0; max-height: 45vh; overflow-y: auto; }
+.pendentes li {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px;
+  padding: 10px 0; border-bottom: 1px solid var(--border); color: #e0e0e0; font-size: 14px; overflow-wrap: anywhere;
+}
+.pendentes small { display: block; color: var(--text-muted); font-size: 12px; }
+.pendentes__acoes { display: flex; gap: 12px; }
 
 @keyframes girar { to { transform: rotate(360deg); } }
 

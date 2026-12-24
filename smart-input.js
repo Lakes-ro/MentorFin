@@ -617,13 +617,17 @@ async function autoClassify(description) {
             };
         }
 
-        // 2) Tenta o endpoint de IA real (placeholder por enquanto)
-        if (!resultado) {
+        // 2) Tenta o endpoint de IA real (placeholder por enquanto). Sem internet, nem tenta.
+        const semRede = typeof OfflineModule !== 'undefined' && OfflineModule.semRede();
+        if (!resultado && !semRede) {
+            const controle = new AbortController();
+            const prazo = setTimeout(() => controle.abort(), 4000); // o Registrar espera esta resposta
             try {
                 const response = await fetch('/api/classify', {
                     method:  'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body:    JSON.stringify({ description: descricao })
+                    body:    JSON.stringify({ description: descricao }),
+                    signal:  controle.signal
                 });
 
                 if (!response.ok) {
@@ -649,6 +653,8 @@ async function autoClassify(description) {
                 };
             } catch (err) {
                 console.warn('⚠️ /api/classify indisponível, tentando classificador local:', err.message);
+            } finally {
+                clearTimeout(prazo);
             }
         }
 

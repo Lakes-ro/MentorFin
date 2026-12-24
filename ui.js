@@ -28,16 +28,6 @@ const UIModule = (() => {
             }
         },
 
-        /**
-         * Falha ou demora ao abrir: a tela de carregamento explica e
-         * oferece "Tentar de novo". Com `parado`, o giro some.
-         */
-        avisarNoCarregamento(texto, { parado = false } = {}) {
-            this.setText('carregandoTexto', texto);
-            document.querySelector('.carregando')?.classList.toggle('carregando--parado', parado);
-            document.getElementById('btnTentarAbrir')?.classList.remove('hidden');
-        },
-
         showSection(sectionId) {
             document.querySelectorAll('.view-section').forEach(s => {
                 s.classList.remove('active');
@@ -178,11 +168,5 @@ const UIModule = (() => {
         }
     };
 })();
-
-// Abertura demorada: oferece recarregar, se ainda estiver carregando.
-setTimeout(() => {
-    const tela = document.querySelector('#carregandoScreen.active .carregando:not(.carregando--parado)');
-    if (tela) UIModule.avisarNoCarregamento('Está demorando mais que o normal. Confira sua internet.');
-}, 12000);
 
 console.log('✅ ui.js carregado');

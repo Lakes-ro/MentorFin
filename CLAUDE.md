@@ -28,7 +28,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 
 ### Ordem dos scripts (importa)
 
-- **Cliente:** config, seguranca, ciclo, ui, campo-busca, som, push, contas, ver-senha, auth, database, dashboard, transactions, goals, planning, client, app, smart-input, regras-aprendidas, importacao-extrato, categoria-personalizada, mensagens-cliente, gamificacao, notifications, tour, aportes, parcelas, guia-lancamento, carteiras, viver-de-renda.
+- **Cliente:** config, offline, seguranca, ciclo, ui, campo-busca, som, push, contas, ver-senha, auth, database, dashboard, transactions, goals, planning, client, app, smart-input, regras-aprendidas, importacao-extrato, categoria-personalizada, mensagens-cliente, gamificacao, notifications, tour, aportes, parcelas, guia-lancamento, carteiras, viver-de-renda.
 - **Admin:** config, seguranca, admin, campo-busca, aportes, som, push, contas, notificacoes-admin, contabilidade, categorias, privacidade, clientes, ciclo, gamificacao, dashboards, lancamentos-gestao, metas, planejamentos, razonete, smart-input, regras-aprendidas, importacao-extrato, lancamentos-admin, mensagens-admin, regras-admin.
 - `importacao-pdf.js` **não** tem tag: `importacao-extrato.js` o carrega sob demanda.
 - `lancamentos-admin.js` cria versões de `ClientModule`, `DatabaseModule` e `UIModule` para o painel do mentor. Não carregue os originais em `admin.html`.
@@ -39,6 +39,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 |---|---|
 | `app.js` | Inicialização do cliente, formulários, histórico e filtros, Perfil |
 | `contas.js` | `ContasModule`: trocar entre a conta de cliente e a de administrador, sair das duas |
+| `offline.js` | `OfflineModule`: usar o app do cliente sem internet (cópia dos dados, fila de envio, sincronização, faixa de aviso) |
 | `campo-busca.js` | `CampoBuscaModule`: campo de digitar para buscar, usado em conta e categoria |
 | `carteiras.js` / `.css` | Carteiras: carrossel, criar, editar, arquivar, excluir, transferir, campos digitáveis |
 | `aportes.js` | `AportesModule`: guardar dinheiro como transferência (campo "Para onde foi o dinheiro?"), no cliente e no mentor |
@@ -50,7 +51,8 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 | `importacao-extrato.js`, `importacao-pdf.js` | Importar OFX, CSV e PDF, com revisão |
 | `viver-de-renda.js` | Simulador "viver de renda" (tela Metas) |
 | `ciclo.js` | Ciclo financeiro (mês que não começa no dia 1) |
-| `som.js`, `push.js`, `notifications.js`, `service-worker.js` | Som, push, lembretes (`NotificacoesModule`) |
+| `som.js`, `push.js`, `notifications.js` | Som, push, lembretes (`NotificacoesModule`) |
+| `service-worker.js` | Cópia do app para abrir sem internet, e avisos push |
 | `gamificacao.js`, `tour.js` | Níveis e conquistas, tour guiado |
 | `categorias.js`, `clientes.js`, `dashboards.js`, `contabilidade.js`, `razonete.js`, `lancamentos-*.js`, `regras-admin.js`, `mensagens-admin.js`, `notificacoes-admin.js` | Painel do mentor |
 | `app client.js` | Nenhuma página carrega. Versão antiga, mantida até o Gama decidir |
@@ -168,13 +170,28 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 
 ### Abertura do app
 - `carregandoScreen` é a única tela que nasce com `active`. O login só aparece depois que `checkSession` confirma que não há sessão salva. Não volte a marcar `loginScreen` como `active` no HTML: era isso que mostrava o login a quem já estava logado.
-- Falta de internet não é falta de sessão: o app fica no carregamento com "Tentar de novo", sem pedir login. Depois de 12 s o botão também aparece.
+- Falta de internet não é falta de sessão: nunca peça login por isso.
+- **Tela de rede fraca** (pedido do Gama: antes ficava só a logo). Só aparece quando ainda não há cópia dos dados no aparelho: depois de 6 s, ou logo, se não há internet. É um script dentro do HTML (`mostrarRedeFraca`), porque os outros arquivos também dependem da rede. Quando a internet volta, abre sozinho.
 - No app do cliente, supabase-js carrega com `defer`: use-o só depois do `DOMContentLoaded`.
 - **Consultas da abertura saem juntas, nunca em fila.** O banco fica nos EUA (us-west-2) e cada ida custa uns 300 ms. `adiantarAbertura` (`app.js`) pede tudo assim que a sessão existe, junto com o papel. Bloco novo na tela Início entra em `lerPainel` e recebe a promessa pronta; não ponha `await` de consulta dentro de `loadClientDashboard`.
 - A leitura adiantada vale uma vez só (`usarLeitura`): depois de salvar algo, `loadClientDashboard` consulta o banco de novo. Se o cadastro mudar no meio da abertura, zere `abertura`.
 - Biblioteca de fora sempre com a **versão exata** no endereço: com `@2`, o aparelho volta a perguntar ao CDN de tempos em tempos. A troca de versão é manual.
 - Ícones: `logo-180.png`, `logo-192.png` e `logo-512.png`. `logo.png` tem 1 MB e não deve ser usado em página nenhuma.
 - Aparelho só com a sessão de administrador vai direto ao painel por um script no `<head>` do `index.html`, que repete as chaves de `CHAVES_SESSAO`. Mudou a chave ou o projeto do Supabase? Mude ali também.
+
+### Sem internet (app do cliente)
+- Pedido do Gama: o app funciona inteiro sem internet e sincroniza sozinho quando ela volta. O painel do mentor continua precisando de internet.
+- **Abre sempre pela cópia do aparelho, sem esperar a rede**, e confere o servidor depois. A tela só é redesenhada se algo mudou e a pessoa não estiver no meio de um lançamento (`mostrarDadosNovos`, em `app.js`).
+- O resto do código continua usando `supabaseClient.from` e `.rpc`: `offline.js` intercepta a rede. Leitura com rede boa vem do servidor (prazo de 5 s, depois usa a cópia). Gravação sem rede vai para a fila.
+- **Tabela, coluna ou função nova usada pelo cliente precisa entrar em `offline.js`** (`TABELAS` ou `FUNCOES`), senão aquela parte só funciona com internet. O `select` de `TABELAS` é idêntico ao da tela: mudou um, mude o outro.
+- **Mudou gatilho ou função do banco** que mexe em saldo, meta ou transferência? Mude também `aplicar`, em `offline.js`.
+- O id das linhas novas nasce no aparelho, e o reenvio ignora id repetido: é o que impede lançamento em dobro. Não tire.
+- Transferência entre carteiras é gravada pelo cliente como as duas linhas que `transferir_entre_carteiras` criaria, para ter id e poder ser reenviada.
+- O que o servidor recusar fica no aparelho e aparece na faixa, com "Tentar de novo" e "Descartar". Nunca descarte sozinho. Se a mesma linha mudou em dois aparelhos, vale o último envio.
+- O envio acontece com o app aberto (ou na próxima abertura), não com ele fechado.
+- "Sair" apaga a cópia e avisa se há itens não enviados. Sessão vencida pede login, mas guarda a fila.
+- **Publicou uma versão nova?** Quem já usa abre a antiga uma vez, vê "Há uma versão nova" e atualiza ao tocar; senão, vale na abertura seguinte. A lista de arquivos guardados sai do `index.html`; arquivo sem tag entra em `SOB_DEMANDA` (`service-worker.js`).
+- Pedidos de login e de renovação da sessão têm prazo (`buscarComPrazo`, em `config.js`): sem ele, a rede fraca travava tudo.
 
 ### Trocar entre cliente e administrador
 - Quem é os dois tem **duas contas**, com logins diferentes. Cada área guarda a sessão em uma chave própria (`CHAVES_SESSAO`, em `config.js`), e trocar é só mudar de página. **Não mude a chave do cliente**: é a padrão do Supabase, e mudá-la desloga todo mundo.

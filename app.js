@@ -209,13 +209,16 @@ function usarLeitura(nome, userId) {
 }
 
 let perfilUsuarioCache = null; // { nome_completo, apelido }
+let perfilNaoLido = false;     // a consulta falhou: não é o mesmo que "sem nome"
 
 async function carregarPerfilUsuario(userId) {
     try {
-        const { data } = await (usarLeitura('perfil', userId) || buscarPerfilUsuario(userId));
+        const { data, error } = await (usarLeitura('perfil', userId) || buscarPerfilUsuario(userId));
         perfilUsuarioCache = data || null;
+        perfilNaoLido = !!error;
     } catch (_) {
         perfilUsuarioCache = null;
+        perfilNaoLido = true;
     }
     return perfilUsuarioCache;
 }
@@ -396,6 +399,7 @@ async function routeByRole(user, role) {
     UIModule.showScreen('clientScreen');
     await loadClientDashboard();
     ContasModule.depoisDeEntrar(user);
+    OfflineModule.depoisDeAbrir();
 
     // Primeiro acesso: tour de 4 passos explicando o painel (tour.js)
     if (typeof TourModule !== 'undefined') TourModule.mostrarSeNecessario(user.id);
@@ -469,6 +473,8 @@ async function handleLogin(event) {
             );
         } else if (msg.includes('Email not confirmed')) {
             showLoginError('E-mail ainda não confirmado. Verifique sua caixa de entrada.');
+        } else if (/fetch|network/i.test(msg)) {
+            showLoginError('Sem internet. Para entrar é preciso conexão; depois disso, o app funciona sem ela.');
         } else {
             showLoginError(msg || 'Erro ao entrar. Tente novamente.');
         }
@@ -563,6 +569,8 @@ async function checkOnboarding(user, role) {
     if (role === 'admin') return false;
 
     const perfil = await carregarPerfilUsuario(user.id);
+    // Sem internet, não dá para saber: pedir o nome de novo confundiria quem já tem cadastro
+    if (perfilNaoLido) throw new Error('Não foi possível abrir seus dados. Confira sua internet e tente de novo.');
     return !perfil?.nome_completo || !perfil?.apelido;
 }
 
@@ -596,6 +604,7 @@ async function handleOnboarding(event) {
         await populateCategorySelect();
         UIModule.showScreen('clientScreen');
         await loadClientDashboard();
+        OfflineModule.depoisDeAbrir();
 
         if (typeof TourModule !== 'undefined') TourModule.mostrarSeNecessario(user.id);
 
@@ -980,7 +989,7 @@ async function atualizarAreaSolicitacaoPlanejamento(solicitacaoPedida) {
             const dataFormatada = new Date(data.created_at).toLocaleDateString('pt-BR');
             area.innerHTML = `
                 <div class="empty-state" style="padding:16px; font-style:normal; text-align:left; background:rgba(100,150,255,0.06); border-radius:10px; border:1px solid rgba(100,150,255,0.15); margin-bottom:15px;">
-                    📨 Você solicitou um planejamento em ${dataFormatada}. Seu consultor foi avisado e vai montar em breve.
+                    📨 Você solicitou um planejamento em ${dataFormatada}. ${data._pendente ? 'O pedido vai para o seu consultor quando a internet voltar.' : 'Seu consultor foi avisado e vai montar em breve.'}
                 </div>
             `;
         } else {
@@ -1017,7 +1026,9 @@ async function handleEnviarSolicitacaoPlanejamento() {
         if (error) throw error;
 
         UIModule.closeModal('modalSolicitarPlanejamento');
-        UIModule.showSuccess('Pedido enviado! Seu consultor foi avisado.');
+        UIModule.showSuccess(OfflineModule.semRede()
+            ? 'Pedido guardado! Ele vai para o seu consultor quando a internet voltar.'
+            : 'Pedido enviado! Seu consultor foi avisado.');
         await loadClientPlanning();
     } catch (err) {
         console.error('❌ handleEnviarSolicitacaoPlanejamento:', err.message);
@@ -1769,7 +1780,56 @@ function preencherOnboardingComMetadados(user) {
     }
 }
 
+// ── Volta da internet (offline.js) ──
+/** Redesenhar no meio de um lançamento apagaria o que a pessoa está fazendo. */
+function pessoaNoMeioDeAlgo() {
+    return !!document.querySelector('.modal:not(.hidden)')
+        || !!document.activeElement?.matches?.('input, select, textarea')
+        || ['transDescription', 'transValue'].some(id => document.getElementById(id)?.value)
+        || !document.getElementById('importReviewContainer')?.classList.contains('hidden');
+}
+
+let mudancasEsperando = null; // tabelas que mudaram e ainda não foram para a tela
+
+/** Chegaram dados novos do servidor: atualiza a tela assim que a pessoa estiver livre. */
+async function mostrarDadosNovos(tabelas) {
+    if (mudancasEsperando) { tabelas.forEach(t => mudancasEsperando.add(t)); return; }
+    mudancasEsperando = new Set(tabelas);
+    while (pessoaNoMeioDeAlgo()) await new Promise(r => setTimeout(r, 1000));
+    const mudaram = mudancasEsperando;
+    mudancasEsperando = null;
+    const user = AuthModule.getUser();
+    if (!user) return;
+
+    if (mudaram.has('usuarios'))   await carregarPerfilUsuario(user.id);
+    if (mudaram.has('categorias')) await populateCategorySelect();
+    if (mudaram.has('clientes')) {
+        await carregarCicloDoCliente(user.id);
+        configurarOpcoesDeCiclo();
+    }
+    await loadClientDashboard();
+    if (mudaram.has('mensagens_cliente')) await MensagensModule.atualizar();
+}
+
+/** O acesso venceu ou foi encerrado: pede login. O que não foi enviado continua no aparelho. */
+function pedirLoginDeNovo() {
+    // Recarrega: o painel pode estar no meio da abertura e voltaria por cima do login
+    try { sessionStorage.setItem('mentorfin_login_de_novo', '1'); } catch (_) { /* sem storage: só não explica */ }
+    window.location.reload();
+}
+
+/** Depois de pedirLoginDeNovo, explica por que o login apareceu. */
+function explicarLoginDeNovo() {
+    try {
+        if (!sessionStorage.getItem('mentorfin_login_de_novo')) return;
+        sessionStorage.removeItem('mentorfin_login_de_novo');
+        showLoginError('Entre de novo para continuar. O que você lançou está guardado neste aparelho.');
+    } catch (_) { /* sem storage */ }
+}
+
 async function initializeApp() {
+    OfflineModule.aoMudar(mostrarDadosNovos);
+    OfflineModule.aoPerderSessao(pedirLoginDeNovo);
     initCamposDeCategoria();
     initHistoryFilters();
     initDashboardFilters();
@@ -1792,13 +1852,14 @@ async function initializeApp() {
             ContasModule.atualizarBotoes(null);
             // "Criar minha conta" vindo da demonstração → abre o cadastro.
             UIModule.showScreen(window.location.hash === '#criar-conta' ? 'registerScreen' : 'loginScreen');
+            explicarLoginDeNovo();
         }
 
         console.log('✅ App (cliente) inicializado');
     } catch (error) {
         console.error('❌ Erro ao inicializar:', error);
         UIModule.showScreen('carregandoScreen');
-        UIModule.avisarNoCarregamento('Não foi possível abrir o app. Confira sua internet.', { parado: true });
+        mostrarRedeFraca({ parado: true }); // script da tela de carregamento, no HTML
     }
 }
 

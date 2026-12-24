@@ -127,7 +127,7 @@ const MensagensModule = (() => {
             diaAnterior = dia;
 
             const autor = m.remetente === 'admin' ? '👤 Consultor · ' : '';
-            const lida  = m.remetente === 'cliente' && m.lida ? ' · ✓ Lida' : '';
+            const lida  = m._pendente ? ' · 🕓 Esperando internet' : m.remetente === 'cliente' && m.lida ? ' · ✓ Lida' : '';
             return `${separador}
             <div class="mensagem-bolha mensagem-bolha--${m.remetente}">
                 <p class="mensagem-bolha__texto">${escaparHtml(m.texto)}</p>
@@ -230,7 +230,13 @@ const MensagensModule = (() => {
         ligarRealtime();
     }
 
-    return { inicializar, abrirConversa, enviarMensagem };
+    /** Chegou algo novo do servidor depois de um tempo sem internet (offline.js). */
+    async function atualizar() {
+        if (document.getElementById('cli-mensagens')?.classList.contains('active')) await abrirConversa();
+        else await atualizarBadge();
+    }
+
+    return { inicializar, abrirConversa, enviarMensagem, atualizar };
 })();
 
 async function handleEnviarMensagemCliente() {
