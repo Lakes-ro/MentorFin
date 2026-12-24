@@ -41,6 +41,7 @@ const ContasModule = (() => {
      */
     async function levarSessaoParaAdmin() {
         await supabaseClient.auth.stopAutoRefresh();
+        await OfflineModule.esquecer();
         const sessao = localStorage.getItem(CHAVES_SESSAO.cliente);
         if (sessao) {
             localStorage.setItem(CHAVES_SESSAO.admin, sessao);
@@ -142,11 +143,27 @@ const ContasModule = (() => {
         await Promise.race([encerrar(), new Promise(r => setTimeout(r, 5000))]);
         apagarSessao('admin');
         apagarSessao('cliente');
+        apagarDadosDoAparelho();
     }
 
-    const perguntaDeSaida = () => temSessao('admin') && temSessao('cliente')
-        ? 'Sair das suas duas contas (cliente e administrador) neste aparelho?'
-        : 'Tem certeza que deseja sair?';
+    /** Cópia dos dados do cliente (offline.js). Em computador emprestado, não pode ficar. */
+    function apagarDadosDoAparelho() {
+        try {
+            indexedDB.deleteDatabase(OFFLINE_BANCO);
+            localStorage.removeItem(OFFLINE_PENDENTES);
+        } catch (_) { /* sem storage */ }
+    }
+
+    function perguntaDeSaida() {
+        const pergunta = temSessao('admin') && temSessao('cliente')
+            ? 'Sair das suas duas contas (cliente e administrador) neste aparelho?'
+            : 'Tem certeza que deseja sair?';
+        let naoEnviados = 0;
+        try { naoEnviados = Number(localStorage.getItem(OFFLINE_PENDENTES)) || 0; } catch (_) { /* sem storage */ }
+        if (!naoEnviados) return pergunta;
+        return `⚠️ ${naoEnviados === 1 ? '1 item ainda não foi enviado' : `${naoEnviados} itens ainda não foram enviados`} e `
+            + `só existe${naoEnviados === 1 ? '' : 'm'} neste aparelho. Se sair agora, você perde o que não foi enviado.\n\n${pergunta}`;
+    }
 
     /** Veio de um aviso do painel sem a sessão de administrador: já pede o login. */
     function depoisDeEntrar(user) {

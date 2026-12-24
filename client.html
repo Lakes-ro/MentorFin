@@ -39,16 +39,42 @@
          TELA: CARREGAMENTO
          É a única que nasce ativa. O login só aparece depois que o
          app.js confirma que não há sessão salva.
+         Demorou ou está sem internet: vira a tela de rede fraca. O script
+         fica aqui porque os outros arquivos também dependem da rede.
     ============================================================ -->
     <div id="carregandoScreen" class="screen screen--centered active">
         <div class="carregando" role="status">
             <p class="login-box__title carregando__titulo">💰 Gestor Financeiro</p>
             <div class="carregando__giro" aria-hidden="true"></div>
-            <p id="carregandoTexto">Carregando...</p>
-            <button type="button" id="btnTentarAbrir" class="btn btn--primary hidden"
-                onclick="window.location.reload()">Tentar de novo</button>
+            <p class="carregando__texto">Carregando...</p>
+            <div id="redeFraca" class="rede-fraca hidden">
+                <p class="rede-fraca__icone" aria-hidden="true">📶</p>
+                <h2 id="redeFracaTitulo"></h2>
+                <p id="redeFracaTexto"></p>
+                <button type="button" class="btn btn--primary" onclick="window.location.reload()">Tentar de novo</button>
+            </div>
         </div>
     </div>
+    <script>
+        /** parado: true = o app desistiu; sem isso, ainda está tentando. */
+        function mostrarRedeFraca({ parado = false } = {}) {
+            const tela = document.getElementById('carregandoScreen');
+            if (!tela.classList.contains('active')) return;
+            const semInternet = navigator.onLine === false;
+            tela.classList.add('carregando--rede');
+            tela.classList.toggle('carregando--parado', parado || semInternet);
+            document.getElementById('redeFraca').classList.remove('hidden');
+            document.getElementById('redeFracaTitulo').textContent = semInternet ? 'Você está sem internet' : 'Sua internet está fraca';
+            document.getElementById('redeFracaTexto').textContent = semInternet
+                ? 'Só a primeira abertura neste aparelho precisa dela. Quando a conexão voltar, o app abre sozinho.'
+                : parado ? 'Não deu para buscar seus dados. Tente de novo ou procure um sinal melhor.'
+                : 'Ainda estamos tentando. Depois desta primeira vez, o app abre mesmo sem internet.';
+            window.addEventListener('online', () => {
+                if (tela.classList.contains('active')) window.location.reload();
+            }, { once: true });
+        }
+        setTimeout(mostrarRedeFraca, navigator.onLine === false ? 1200 : 6000);
+    </script>
 
     <!-- ============================================================
          TELA: LOGIN ÚNICO
@@ -191,6 +217,8 @@
         </aside>
 
         <main class="main-content">
+            <!-- Sem internet, itens para enviar ou versão nova (offline.js) -->
+            <button type="button" id="faixaRede" class="faixa-rede hidden" aria-live="polite"></button>
             <header class="client-header">
                 <h1>👋 Bem-vindo, <span id="clientNameDisplay"></span></h1>
                 <p>Organize a sua vida financeira de forma simples.</p>
@@ -849,6 +877,7 @@
      SCRIPTS — ORDEM CRÍTICA
 ============================================================ -->
 <script src="config.js"></script>
+<script src="offline.js"></script>
 <script src="seguranca.js"></script>
 <script src="ciclo.js"></script>
 <script src="ui.js"></script>

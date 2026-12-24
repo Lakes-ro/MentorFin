@@ -68,6 +68,10 @@ const CONFIG = {
 
 let supabaseClient = null;
 
+/** Cópia dos dados do cliente no aparelho (offline.js) e quantos itens dela ainda não foram enviados. */
+const OFFLINE_BANCO     = 'mentorfin-offline';
+const OFFLINE_PENDENTES = 'mentorfin-offline-pendentes';
+
 /** admin.html é a única página com <body class="app-body">. */
 const PAINEL_ADMIN = document.body.classList.contains('app-body');
 
@@ -81,8 +85,20 @@ const CHAVES_SESSAO = {
     admin:   'mentorfin-sessao-admin'
 };
 
+/**
+ * Login e renovação da sessão com prazo. Sem ele, em rede fraca um pedido sem
+ * resposta segurava a sessão, e todas as consultas junto, sem fim.
+ */
+function buscarComPrazo(endereco, opcoes = {}) {
+    if (!String(endereco).includes('/auth/v1/')) return fetch(endereco, opcoes);
+    const controle = new AbortController();
+    const prazo = setTimeout(() => controle.abort(), 12000);
+    return fetch(endereco, { ...opcoes, signal: controle.signal }).finally(() => clearTimeout(prazo));
+}
+
 function criarClienteSupabase(area, opcoesAuth = {}) {
     const cliente = window.supabase.createClient(CONFIG.SUPABASE.URL, CONFIG.SUPABASE.ANON_KEY, {
+        global: { fetch: buscarComPrazo },
         auth: {
             persistSession:     true,
             autoRefreshToken:   true,
@@ -107,6 +123,7 @@ function initSupabase() {
 
     try {
         supabaseClient = criarClienteSupabase(PAINEL_ADMIN ? 'admin' : 'cliente');
+        if (!PAINEL_ADMIN && typeof OfflineModule !== 'undefined') OfflineModule.ligar(supabaseClient);
         console.log('✅ Supabase conectado (sessão persistida)');
         return true;
     } catch (error) {
@@ -118,7 +135,9 @@ function initSupabase() {
 /** Bibliotecas que só algumas telas usam: baixadas na hora, para não atrasar a abertura. */
 const BIBLIOTECAS = {
     CSV:      'https://cdn.jsdelivr.net/npm/papaparse@5.7.2/papaparse.min.js',
-    GRAFICOS: 'https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js'
+    GRAFICOS: 'https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js',
+    PDF:       'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+    PDF_APOIO: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
 };
 const scriptsPedidos = {};
 

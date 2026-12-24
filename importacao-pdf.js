@@ -45,9 +45,9 @@
  * (testes) pelo bloco no fim do arquivo.
  */
 
-const PDFJS_VERSAO     = '3.11.174';
-const PDFJS_URL        = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VERSAO}/pdf.min.js`;
-const PDFJS_WORKER_URL = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VERSAO}/pdf.worker.min.js`;
+// Endereços em config.js: offline.js guarda os mesmos arquivos no aparelho.
+const PDFJS_URL        = typeof BIBLIOTECAS !== 'undefined' ? BIBLIOTECAS.PDF : '';
+const PDFJS_WORKER_URL = typeof BIBLIOTECAS !== 'undefined' ? BIBLIOTECAS.PDF_APOIO : '';
 
 // ══════════════════════════════════════════════════════════════
 // UTILITÁRIOS

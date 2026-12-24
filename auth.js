@@ -31,19 +31,27 @@ const AuthModule = (() => {
          * Verifica se existe uma sessão persistida (localStorage).
          * Se existir, restaura currentUser/userRole/currentClientId
          * e retorna o usuário. Caso contrário, retorna null.
-         * Sem conexão para renovar a sessão, lança erro: a sessão continua
-         * salva, então não é caso de pedir login.
+         * Com os dados deste cliente guardados no aparelho, abre com eles
+         * sem esperar a internet: a sessão é conferida depois (offline.js).
+         * Sem essa cópia e sem conexão para renovar a sessão, lança erro: a
+         * sessão continua salva, então não é caso de pedir login.
          */
         async checkSession() {
             try {
-                const { data: { session }, error } = await supabaseClient.auth.getSession();
+                const salva   = OfflineModule.sessaoSalva();
+                const temTudo = !!salva?.user?.id && await OfflineModule.abrir(salva.user.id);
+                const { data: { session }, error } = temTudo
+                    ? { data: { session: salva }, error: null }
+                    : await supabaseClient.auth.getSession();
 
                 if (error?.name === 'AuthRetryableFetchError') throw error;
                 if (error || !session) {
+                    OfflineModule.fechar();
                     return null;
                 }
 
                 currentUser = session.user;
+                await OfflineModule.abrir(session.user.id);
                 adiantarAbertura(session.user.id);
                 const role  = await this.determineUserRole(session.user.id, session.user.email);
 
@@ -106,6 +114,7 @@ const AuthModule = (() => {
                 if (!data.user) throw new Error('Nenhum usuário retornado');
 
                 currentUser = data.user;
+                await OfflineModule.abrir(data.user.id);
                 adiantarAbertura(data.user.id);
                 const role  = await this.determineUserRole(data.user.id, data.user.email);
 
