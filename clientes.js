@@ -3,8 +3,9 @@
  * Padrão: script global. Sem import/export.
  * Depende de: supabaseClient, currentAdmin, allClientes,
  *             loadAllClientes, buscarTodasAsLinhas, openModal,
- *             closeModal, showToast (admin.js); classificarRisco,
- *             diasSemLancar, abrirDashboard (dashboards.js); ciclo.js.
+ *             closeModal, showToast (admin.js); diasSemLancar,
+ *             buscarCarteirasDaSituacao, abrirDashboard (dashboards.js);
+ *             situacao-cliente.js (risco e confiança dos dados).
  *
  * LISTA DE CLIENTES: uma linha por cliente, com quem precisa de atenção
  * primeiro. À vista ficam a situação (risco, último lançamento), "Ver
@@ -64,24 +65,25 @@ let clienteAberto    = null; // id do cliente com "Mais opções" aberto
 
 const FILTROS_CLIENTES = [
   { chave: 'esperando', rotulo: '💬 Esperando você', dica: 'Mandou mensagem ou pediu um planejamento' },
-  { chave: 'vermelho',  rotulo: '🔴 No vermelho',    dica: 'Gasta mais do que ganha' },
+  { chave: 'vermelho',  rotulo: '🔴 No vermelho',    dica: 'Gastou mais do que ganhou nos últimos 3 meses' },
   { chave: 'parado',    rotulo: '💤 Parados',        dica: 'Sem lançar há 15 dias ou mais' }
 ];
 
-/** Resume os lançamentos de um cliente em risco e dias sem lançar. */
-function situacaoPelosLancamentos(transacoes) {
-  const limite = CicloModule.fimDoPeriodoAtual(); // sem parcelas futuras
+/** Resume um cliente em risco, dias sem lançar e se faltam dados para confiar no risco. */
+function situacaoPelosLancamentos(transacoes, carteiras) {
   return {
-    risco:   classificarRisco(transacoes.filter(t => (t.data_competencia || '').slice(0, 10) <= limite)),
-    diasSem: diasSemLancar(transacoes)
+    risco:        SituacaoClienteModule.calcularRisco(transacoes),
+    diasSem:      diasSemLancar(transacoes),
+    faltamDados:  SituacaoClienteModule.calcularConfianca(transacoes, carteiras).nivel === 'baixa'
   };
 }
 
 async function carregarSituacaoClientes() {
   const ids = allClientes.map(c => c.id);
-  const [mensagens, pedidos, lancamentos] = await Promise.all([
+  const [mensagens, pedidos, carteiras, lancamentos] = await Promise.all([
     contarMensagensNaoLidasPorCliente(ids),
     supabaseClient.from('solicitacoes_planejamento').select('client_id').eq('status', 'pendente'),
+    buscarCarteirasDaSituacao(ids),
     buscarTodasAsLinhas(() => supabaseClient
       .from('transacoes')
       .select('valor, tipo, client_id, data_competencia, created_at, origem, categorias(grupo)')
@@ -94,6 +96,11 @@ async function carregarSituacaoClientes() {
     showToast('Não foi possível carregar o risco e os últimos lançamentos. Recarregue a página.', 'error');
   }
 
+  // Sem as contas, o risco aparece do mesmo jeito; só o saldo deixa de contar na confiança.
+  if (carteiras.error) console.error('❌ carteiras dos clientes:', carteiras.error.message);
+
+  const contasPorCliente = {};
+  (carteiras.data || []).forEach(c => (contasPorCliente[c.client_id] ||= []).push(c));
   const porCliente = {};
   (lancamentos.data || []).forEach(t => (porCliente[t.client_id] ||= []).push(t));
   const pediram = new Set((pedidos.data || []).map(p => p.client_id));
@@ -101,7 +108,7 @@ async function carregarSituacaoClientes() {
   situacaoClientes = {};
   ids.forEach(id => {
     situacaoClientes[id] = {
-      ...(lancamentos.error ? { risco: null, diasSem: 0 } : situacaoPelosLancamentos(porCliente[id] || [])),
+      ...(lancamentos.error ? { risco: null, diasSem: 0 } : situacaoPelosLancamentos(porCliente[id] || [], carteiras.error ? null : contasPorCliente[id] || [])),
       mensagens: mensagens[id] || 0,
       pediuPlanejamento: pediram.has(id)
     };
@@ -109,9 +116,9 @@ async function carregarSituacaoClientes() {
 }
 
 /** Depois que o admin muda lançamentos pelo dashboard (dashboards.js). */
-function atualizarSituacaoDoCliente(id, transacoes) {
+function atualizarSituacaoDoCliente(id, transacoes, carteiras) {
   if (!situacaoClientes[id]) return;
-  Object.assign(situacaoClientes[id], situacaoPelosLancamentos(transacoes));
+  Object.assign(situacaoClientes[id], situacaoPelosLancamentos(transacoes, carteiras));
   desenharClientes();
 }
 
@@ -197,6 +204,7 @@ function linhaDoCliente(c) {
       <div class="cliente-linha__situacao">
         ${s.risco ? `<span class="risk-badge ${s.risco.classe}" title="Classificação de risco financeiro">${s.risco.emoji} ${s.risco.label}</span>
         <span class="cliente-linha__quando ${clienteParado(s.diasSem) ? 'cliente-linha__quando--parado' : ''}">${quando}</span>` : ''}
+        ${s.faltamDados && s.risco?.classe !== 'cinza' ? '<span class="cliente-linha__dados" title="Abra o dashboard para ver o que conferir">⚠️ Faltam dados</span>' : ''}
         ${s.pediuPlanejamento ? '<button type="button" class="cliente-linha__pedido" data-acao="planejamento">📋 Pediu planejamento</button>' : ''}
       </div>
       <div class="cliente-linha__acoes">

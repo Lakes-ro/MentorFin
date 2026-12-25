@@ -70,33 +70,6 @@ function initDashboards() {
   initFiltroPeriodoDashboard();
 }
 
-function classificarRisco(transacoes) {
-  // Transferências internas não são receita nem despesa de verdade —
-  // excluídas antes de qualquer cálculo (mesma regra do resto do app).
-  const semTransferencias = transacoes.filter(t => t.categorias?.grupo !== 'transferencia');
-
-  if (!semTransferencias.length) {
-    return { classe: 'cinza', emoji: '⚪', label: 'Sem dados' };
-  }
-
-  // Aporte não é gasto: investir não pode piorar o risco. A mesma conta
-  // existe no banco (calcular_risco_cliente), que dispara os avisos.
-  let totalReceita = 0, totalDespesa = 0;
-
-  semTransferencias.forEach(t => {
-    const valor = Math.abs(parseFloat(t.valor) || 0);
-    if (t.tipo === 'receita') totalReceita += valor;
-    else if (t.categorias?.grupo !== 'investimento') totalDespesa += valor;
-  });
-
-  const saldo        = totalReceita - totalDespesa;
-  const taxaPoupanca  = totalReceita > 0 ? (saldo / totalReceita) * 100 : 0;
-
-  if (saldo < 0)           return { classe: 'vermelho', emoji: '🔴', label: 'Risco Alto' };
-  if (taxaPoupanca < 10)   return { classe: 'amarelo',  emoji: '🟡', label: 'Atenção'    };
-  return                          { classe: 'verde',    emoji: '🟢', label: 'Saudável'   };
-}
-
 async function abrirDashboard(clienteId, nome) {
   document.getElementById('modal-dashboard-title').textContent = `📊 Dashboard: ${nome}`;
   // "kpi-dividas" incluído aqui — sem ele o valor do CLIENTE ANTERIOR
@@ -126,7 +99,7 @@ async function abrirDashboard(clienteId, nome) {
   if (chartDonut) { chartDonut.destroy(); chartDonut = null; }
   if (chartBar)   { chartBar.destroy();   chartBar   = null; }
 
-  ['dash-engajamento', 'dash-503020'].forEach(id => {
+  ['dash-situacao', 'dash-engajamento', 'dash-503020'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.innerHTML = '<p class="empty-state">Carregando...</p>';
   });
@@ -151,7 +124,16 @@ async function recarregarDashboardAtual() {
   const ok = await carregarDadosDashboard(clienteId, clienteNome);
   if (!ok) return;
   aplicarPeriodoDashboard();
-  atualizarSituacaoDoCliente(clienteId, dashboardContextoAtual.transacoesTodas);
+  atualizarSituacaoDoCliente(clienteId, dashboardContextoAtual.transacoesTodas, dashboardContextoAtual.carteiras);
+}
+
+/** Contas ativas com saldo, para "Situação hoje" e a confiança dos dados. */
+function buscarCarteirasDaSituacao(ids) {
+  return supabaseClient
+    .from('v_carteiras_saldo')
+    .select('client_id, tipo, saldo_atual, saldo_inicial_definido')
+    .in('client_id', ids)
+    .eq('ativa', true);
 }
 
 /** Busca transações/metas/gamificação do cliente e monta o contexto. */
@@ -159,7 +141,7 @@ async function carregarDadosDashboard(clienteId, nome) {
   // Transações (com as colunas que a gamificação usa) + metas + semanas
   // marcadas e XP guardado do cliente (gamificação v2), em paralelo.
   // As duas últimas falham em silêncio se a migração ainda não rodou.
-  const [{ data: transacoes, error }, { data: metas }, { data: semanasMarcadas }, { data: estadoGami }] = await Promise.all([
+  const [{ data: transacoes, error }, { data: metas }, { data: semanasMarcadas }, { data: estadoGami }, { data: carteiras, error: erroCarteiras }] = await Promise.all([
     buscarTodasAsLinhas(() => supabaseClient
       .from('transacoes')
       .select('*, categorias(nome, grupo, codigo_contabil)') // '*' traz também os campos de parcela
@@ -172,6 +154,7 @@ async function carregarDadosDashboard(clienteId, nome) {
       .eq('client_id', clienteId),
     supabaseClient.from('gamificacao_semanas').select('semana').eq('client_id', clienteId),
     supabaseClient.from('gamificacao_estado').select('xp_max').eq('client_id', clienteId).maybeSingle(),
+    buscarCarteirasDaSituacao([clienteId]),
     // Sem os gráficos, os números, a DRE e o balancete abrem do mesmo jeito.
     carregarScript(BIBLIOTECAS.GRAFICOS).catch(() => showToast('Não foi possível carregar os gráficos. Confira sua internet.', 'error'))
   ]);
@@ -187,13 +170,18 @@ async function carregarDadosDashboard(clienteId, nome) {
     transacoes:      transacoes || [],
     transacoesTodas: transacoes || [],
     metas:           metas || [],
+    carteiras:       erroCarteiras ? null : (carteiras || []),
     ciclo:           cicloCliente,
     gamificacao:     { checkins: semanasMarcadas || [], xpGuardado: estadoGami?.xp_max || 0, ciclo: cicloCliente },
     clienteNome:     nome,
     periodoLabel:    'Todos os lançamentos'
   };
 
+  if (erroCarteiras) console.error('❌ carteiras do dashboard:', erroCarteiras.message);
+
   // Blocos que olham o histórico INTEIRO (não mudam com o filtro de período)
+  try { SituacaoClienteModule.render(dashboardContextoAtual.transacoesTodas, dashboardContextoAtual.carteiras); }
+  catch (e) { console.error('❌ SituacaoClienteModule.render:', e); }
   try { renderEngajamentoCliente(dashboardContextoAtual.transacoesTodas, dashboardContextoAtual.metas, dashboardContextoAtual.gamificacao); }
   catch (e) { console.error('❌ renderEngajamentoCliente:', e); }
   try { renderEvolucaoAdmin(dashboardContextoAtual.transacoesTodas, cicloCliente); }
