@@ -7,7 +7,7 @@
  *
  * QUATRO NÚMEROS, sem seguir o filtro de período:
  *   1. Confiança dos dados: dá para acreditar no resto?
- *   2. Tem menos deve: contas e investimentos menos o que deve no cartão.
+ *   2. Sobra depois das dívidas: contas e investimentos menos o que deve no cartão.
  *   3. Meses de fôlego: o que tem ÷ gasto médio dos meses fechados.
  *   4. Risco e tendência: os 3 últimos meses fechados.
  *
@@ -189,7 +189,7 @@ const SituacaoClienteModule = (() => {
   }
 
   function cartaoPatrimonio(p) {
-    const rotulo = 'Tem menos deve';
+    const rotulo = 'Sobra depois das dívidas';
     if (!p) return cartao({ rotulo, valor: '—', sub: 'Não foi possível carregar as contas' });
     if (p.tem === null) {
       return cartao({

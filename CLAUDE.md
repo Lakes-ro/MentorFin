@@ -53,7 +53,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 | `som.js`, `push.js`, `notifications.js`, `service-worker.js` | Som, push, lembretes (`NotificacoesModule`) |
 | `gamificacao.js`, `tour.js` | Níveis e conquistas, tour guiado |
 | `categorias.js`, `clientes.js`, `dashboards.js`, `contabilidade.js`, `razonete.js`, `lancamentos-*.js`, `regras-admin.js`, `mensagens-admin.js`, `notificacoes-admin.js` | Painel do mentor |
-| `situacao-cliente.js` | `SituacaoClienteModule`: "Situação hoje" no dashboard do cliente (confiança dos dados, tem menos deve, fôlego, risco e tendência) |
+| `situacao-cliente.js` | `SituacaoClienteModule`: "Situação hoje" no dashboard do cliente (confiança dos dados, sobra depois das dívidas, fôlego, risco e tendência) |
 | `app client.js` | Nenhuma página carrega. Versão antiga, mantida até o Gama decidir |
 
 ## 4. Regras de negócio
@@ -110,7 +110,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - **Risco:** soma os 3 últimos meses-calendário fechados (não o ciclo do cliente, para bater com o banco). Gastou mais do que ganhou: vermelho; guardou menos de 10%: amarelo. Sem nenhum lançamento neles, vale o mês atual. Sem renda lançada fica cinza ("Sem renda lançada"): não dá para saber se gastou demais ou se faltou registrar.
 - **Tendência:** último mês fechado contra os anteriores da janela; muda com 5 pontos ou mais. Mês sem renda não entra.
 - **Confiança dos dados:** cada mês fechado sem lançamento, sem renda ou com menos de 10 lançamentos é um ponto; conta sem saldo real e cliente parado também. Nenhum: alta; 1 ou 2: média; 3 ou mais, ou sem mês fechado: baixa. Na lista de clientes só a baixa aparece ("Faltam dados").
-- **Tem menos deve:** contas ativas com saldo informado menos o cartão. Conta com `saldo_inicial_definido = false` fica fora da soma, porque o número dela não é o real. Empréstimo ainda não tem cadastro.
+- **Sobra depois das dívidas:** contas ativas com saldo informado menos o cartão. Conta com `saldo_inicial_definido = false` fica fora da soma, porque o número dela não é o real. Empréstimo ainda não tem cadastro.
 - **Fôlego:** o que tem ÷ gasto médio dos meses fechados. Não desconta a dívida do cartão, que aparece ao lado.
 
 ### Outras abas do mentor
