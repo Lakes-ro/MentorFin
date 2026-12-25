@@ -29,7 +29,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 ### Ordem dos scripts (importa)
 
 - **Cliente:** config, seguranca, ciclo, ui, campo-busca, som, push, contas, ver-senha, auth, database, dashboard, transactions, goals, planning, client, app, smart-input, regras-aprendidas, importacao-extrato, categoria-personalizada, mensagens-cliente, gamificacao, notifications, tour, aportes, parcelas, guia-lancamento, carteiras, viver-de-renda.
-- **Admin:** config, seguranca, admin, campo-busca, aportes, som, push, contas, notificacoes-admin, contabilidade, categorias, privacidade, clientes, ciclo, gamificacao, dashboards, lancamentos-gestao, metas, planejamentos, razonete, smart-input, regras-aprendidas, importacao-extrato, lancamentos-admin, mensagens-admin, regras-admin.
+- **Admin:** config, seguranca, admin, campo-busca, aportes, som, push, contas, notificacoes-admin, contabilidade, categorias, privacidade, clientes, ciclo, gamificacao, situacao-cliente, dashboards, lancamentos-gestao, metas, planejamentos, razonete, smart-input, regras-aprendidas, importacao-extrato, lancamentos-admin, mensagens-admin, regras-admin.
 - `importacao-pdf.js` **não** tem tag: `importacao-extrato.js` o carrega sob demanda.
 - `lancamentos-admin.js` cria versões de `ClientModule`, `DatabaseModule` e `UIModule` para o painel do mentor. Não carregue os originais em `admin.html`.
 
@@ -53,6 +53,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 | `som.js`, `push.js`, `notifications.js`, `service-worker.js` | Som, push, lembretes (`NotificacoesModule`) |
 | `gamificacao.js`, `tour.js` | Níveis e conquistas, tour guiado |
 | `categorias.js`, `clientes.js`, `dashboards.js`, `contabilidade.js`, `razonete.js`, `lancamentos-*.js`, `regras-admin.js`, `mensagens-admin.js`, `notificacoes-admin.js` | Painel do mentor |
+| `situacao-cliente.js` | `SituacaoClienteModule`: "Situação hoje" no dashboard do cliente (confiança dos dados, tem menos deve, fôlego, risco e tendência) |
 | `app client.js` | Nenhuma página carrega. Versão antiga, mantida até o Gama decidir |
 
 ## 4. Regras de negócio
@@ -85,7 +86,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - A 1ª parcela é sugerida na fatura em que a compra cai (compra no dia do fechamento já vai para a próxima) e a pessoa pode trocar. Compra à vista no cartão conta como gasto no dia da compra.
 - **O gasto conta na compra, nunca no pagamento.** Pagar a fatura é transferência da conta para o cartão. Registrar ou importar o pagamento como gasto, tendo cartão cadastrado, pede confirmação.
 - A dívida do cartão fica fora de "Tudo o que você tem" e aparece à parte.
-- **Parcela futura não entra em total de hoje.** "Todos" vai até `CicloModule.fimDoPeriodoAtual()`, no cliente, no mentor e no risco (`calcular_risco_cliente`). Consulta nova sem data final precisa do mesmo corte.
+- **Parcela futura não entra em total de hoje.** "Todos" vai até `CicloModule.fimDoPeriodoAtual()`, no cliente, no mentor. O risco nem chega nela: olha só meses fechados. Consulta nova sem data final precisa do mesmo corte.
 - Editar uma parcela: descrição, categoria e carteira mudam em todas; valor e data, só nela. Excluir pergunta: compra inteira, esta e as próximas, ou só esta. No painel do mentor, editar e excluir valem só para a parcela.
 - `calcularFaturas` usa o mesmo recorte da view `v_carteiras_saldo`: a soma do que falta pagar tem de bater com o saldo do cartão.
 
@@ -103,6 +104,14 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - Ordem: esperando você (mensagem não lida ou pedido de planejamento), no vermelho, parado, atenção; empate por nome. Filtro sem ninguém não aparece.
 - "Parado" = 15 dias ou mais sem lançar, ou nunca lançou (`clienteParado`, em `dashboards.js`, a mesma regra do engajamento). O que o mentor lança não conta como atividade do cliente.
 - `situacaoClientes` (`clientes.js`) guarda o que foi carregado. Mudou mensagem ou lançamento? Use `definirMensagensNaoLidas`, `atualizarSituacaoDoCliente` ou `atualizarClientesEmBreve`, que redesenham a lista.
+
+### Situação hoje (topo do dashboard do cliente, no painel do mentor)
+- Quatro números que **não** seguem o filtro de período. O motivo de cada um fica fechado em "Entenda os números".
+- **Risco:** soma os 3 últimos meses-calendário fechados (não o ciclo do cliente, para bater com o banco). Gastou mais do que ganhou: vermelho; guardou menos de 10%: amarelo. Sem nenhum lançamento neles, vale o mês atual. Sem renda lançada fica cinza ("Sem renda lançada"): não dá para saber se gastou demais ou se faltou registrar.
+- **Tendência:** último mês fechado contra os anteriores da janela; muda com 5 pontos ou mais. Mês sem renda não entra.
+- **Confiança dos dados:** cada mês fechado sem lançamento, sem renda ou com menos de 10 lançamentos é um ponto; conta sem saldo real e cliente parado também. Nenhum: alta; 1 ou 2: média; 3 ou mais, ou sem mês fechado: baixa. Na lista de clientes só a baixa aparece ("Faltam dados").
+- **Tem menos deve:** contas ativas com saldo informado menos o cartão. Conta com `saldo_inicial_definido = false` fica fora da soma, porque o número dela não é o real. Empréstimo ainda não tem cadastro.
+- **Fôlego:** o que tem ÷ gasto médio dos meses fechados. Não desconta a dívida do cartão, que aparece ao lado.
 
 ### Outras abas do mentor
 - **Categorias:** seções fechadas com a contagem; a busca olha nome e sinônimos e abre tudo. As criadas por clientes ficam no topo até o mentor conferir.
@@ -152,7 +161,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - No banco, o aporte continua com `tipo = 'despesa'` (o dinheiro sai da carteira). Nas telas e nos cálculos, o grupo `investimento` é dinheiro **guardado** e fica fora de "Despesas", "Maiores Gastos" e do risco.
 - Fórmulas, iguais para cliente e mentor: despesas = gastos sem aporte e sem transferência; guardado = receitas − despesas; sobra em conta = guardado − aportes; taxa de poupança = guardado ÷ receitas.
 - Na DRE, investimento vem depois do resultado, como destino do que foi guardado.
-- O risco existe em dois lugares: `classificarRisco` (`dashboards.js`) e `calcular_risco_cliente` (banco, dispara os avisos). Mude os dois juntos.
+- O risco existe em dois lugares: `calcularRisco` (`situacao-cliente.js`) e `calcular_risco_cliente` (banco, dispara os avisos). Mude os dois juntos. A regra está em "Situação hoje".
 
 ### Metas
 - Ao editar um aporte, a meta atual vai para `atualizarSeletorDeMeta` por parâmetro. Não defina `.value` do seletor antes de as opções existirem: isso desligava a meta ao salvar.
@@ -204,6 +213,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 ## 5. Supabase (projeto "Gestão-financeira")
 
 - Migração `cartao_de_credito_e_parcelas` aplicada em 22/12/2026 (arquivos de aplicar, conferir e desfazer em `cartao-de-credito/`, nos arquivos do projeto).
+- Risco pelos 3 últimos meses: SQL em `risco-3-meses/` (arquivos do projeto), **ainda não aplicado**. Até lá, os avisos de risco usam a regra antiga, do histórico inteiro, e podem divergir do painel.
 - RPCs usadas: `excluir_carteira`, `definir_carteira_padrao`, `transferir_entre_carteiras`, `registrar_push`, `definir_ciclo_financeiro`. Edge function: `mentorfin-avisos`.
 - Realtime: `planejamentos`, `mensagens_cliente`, `notificacoes_admin`.
 - RLS: o cliente só escreve nas próprias `categorias`, `carteiras` e `transacoes`.

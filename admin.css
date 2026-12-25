@@ -2007,6 +2007,27 @@ details.regras-card[open] > summary { margin-bottom: 0.75rem; }
 .cliente-linha__situacao { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; }
 .cliente-linha__quando { font-size: 0.8rem; color: var(--text-secondary); }
 .cliente-linha__quando--parado { color: var(--accent-warning); }
+.cliente-linha__dados { font-size: 0.8rem; color: var(--accent-warning); }
+
+/* "Situação hoje", no topo do dashboard do cliente (situacao-cliente.js) */
+.situacao-grade { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+.situacao-item {
+  display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; padding: 0.85rem 1rem;
+  background: var(--bg-input); border: 1px solid var(--border-default); border-left-width: 3px; border-radius: var(--radius-sm);
+}
+.situacao-item--bom     { border-left-color: var(--accent-primary); }
+.situacao-item--atencao { border-left-color: var(--accent-warning); }
+.situacao-item--ruim    { border-left-color: var(--accent-danger); }
+.situacao-item__rotulo { font-size: 0.75rem; color: var(--text-secondary); }
+.situacao-item strong { font-size: 1.1rem; overflow-wrap: anywhere; }
+.situacao-item__sub { font-size: 0.78rem; color: var(--text-secondary); }
+.situacao-tendencia--melhorou { color: var(--accent-primary); }
+.situacao-tendencia--piorou   { color: var(--accent-danger); }
+.situacao-tendencia--estavel  { font-weight: 600; }
+.situacao-porque { margin-top: 0.6rem; font-size: 0.85rem; color: var(--text-secondary); }
+.situacao-porque ul { margin: 0.5rem 0 0; padding-left: 1.4rem; display: grid; gap: 0.25rem; }
+@media (max-width: 900px) { .situacao-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .situacao-item { padding: 0.7rem 0.75rem; } }
 .cliente-linha__pedido {
   background: none; border: none; padding: 0.2rem 0; cursor: pointer;
   color: #7b96ff; font: 600 0.8rem var(--font-body);

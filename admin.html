@@ -863,12 +863,18 @@
         <div class="modal-dashboard__tab-content active" id="tab-resumo">
 
           <!-- ORDEM DO RESUMO:
+               0) Situação hoje: quatro números (não segue o filtro).
                1) Período: gráficos (rosca + barras, interativos) →
                   painel "O que tem em…" (só com filtro) → análise detalhada.
                2) Histórico do cliente: evolução 6 meses + engajamento
                   (não seguem o filtro).
                3) "Para onde foi a renda" (régua 50/30/20, segue o filtro).
                4) Diagnóstico do período: observações e dicas → KPIs. -->
+          <!-- "Situação hoje": confiança dos dados, tem menos deve, fôlego e
+               risco dos últimos 3 meses. Ver situacao-cliente.js -->
+          <div class="dash-grupo-titulo"><span>🧭 Situação hoje</span><small>não segue o filtro de período</small></div>
+          <div id="dash-situacao"></div>
+
           <div class="dash-grupo-titulo"><span>📅 No período selecionado</span></div>
           <p class="dash-dica-clique">👆 Clique numa fatia, numa barra ou num card da análise para ver o que tem dentro.</p>
 
@@ -1214,6 +1220,7 @@
   <script src="clientes.js"></script>
   <script src="ciclo.js"></script>
   <script src="gamificacao.js"></script>
+  <script src="situacao-cliente.js"></script>
   <script src="dashboards.js"></script>
   <script src="lancamentos-gestao.js"></script>
   <script src="metas.js"></script>
