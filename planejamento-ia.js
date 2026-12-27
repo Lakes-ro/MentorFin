@@ -365,7 +365,10 @@ const PlanejamentoIAModule = (() => {
       ${plano.detalhes ? `<p class="ia__plano-texto ia__plano-texto--detalhes">${escaparHtml(plano.detalhes)}</p>` : ''}`;
     return `
       <div class="ia__plano">
-        <p class="ia__aviso">Rascunho. O cliente só vê depois que você aprovar.</p>
+        <div class="ia__topo">
+          <p class="ia__aviso">Rascunho. O cliente só vê depois que você aprovar.</p>
+          <button type="button" class="btn-calc" data-calculadora title="Calculadora" aria-label="Abrir a calculadora"></button>
+        </div>
         ${atencao.length ? `<div class="ia__atencao"><strong>Confira antes de aprovar</strong><ul>${atencao.map(a => `<li>${escaparHtml(a)}</li>`).join('')}</ul></div>` : ''}
         ${corpo}
         <div class="ia__botoes">

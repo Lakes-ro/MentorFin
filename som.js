@@ -169,7 +169,7 @@ const SomModule = (() => {
         if (!document.hidden) return;
         try {
             const reg = navigator.serviceWorker ? await navigator.serviceWorker.getRegistration() : null;
-            const opcoes = { body: corpo, icon: 'logo.png', badge: 'logo.png', tag, renotify: true };
+            const opcoes = { body: corpo, icon: 'logo-192.png', badge: 'logo-192.png', tag, renotify: true };
             if (reg) await reg.showNotification(titulo, opcoes);
             else new Notification(titulo, opcoes);
         } catch (_) { /* navegador recusou: o aviso visual e o som já foram dados */ }

@@ -1004,7 +1004,7 @@ const GamificacaoModule = (() => {
      */
     async function render(transacoes, metas, clientId, opcoes = {}) {
         try {
-            const doBanco = await carregarDadosDoBanco(clientId);
+            const doBanco = await (opcoes.doBanco || carregarDadosDoBanco(clientId));
             const checkins = [...doBanco.checkins, ...(opcoes.checkins || [])];
             contexto = { transacoes: transacoes || [], metas: metas || [], clientId, checkins, xpGuardado: doBanco.xpGuardado, ciclo: opcoes.ciclo || null };
 
@@ -1061,6 +1061,7 @@ const GamificacaoModule = (() => {
 
     return {
         calcular, render, marcarSemana,
+        buscar: carregarDadosDoBanco,
         estadoAtual: () => ultimoEstado,
         _interno: { notaSaude, rendaBase, agregarMeses, nivelDoXp, parseCriadoEm, chaveSemana, NIVEIS, XP }
     };

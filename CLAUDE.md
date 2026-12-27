@@ -14,7 +14,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 
 - HTML, CSS e JavaScript puro, **sem build, sem import/export**. Cada arquivo é um script global; a maioria expõe um módulo (`const XModule = (() => { ... return {...}; })()`).
 - Supabase (auth, Postgres com RLS, RPC, realtime, edge function). Chamadas diretas pelo cliente `supabase-js` v2.
-- PapaParse para CSV. pdf.js 3.11.174 é baixado do cdnjs só quando alguém importa um PDF.
+- PapaParse (CSV), pdf.js 3.11.174 (PDF) e Chart.js (gráficos do mentor) são baixados só quando alguém usa (`carregarScript` e `BIBLIOTECAS`, em `config.js`).
 - Como tudo é global, dois arquivos carregados na mesma página não podem declarar o mesmo nome. Antes de criar função ou `const` de topo, procure o nome no projeto.
 - `node --check arquivo.js` só valida sintaxe. Chamada a função inexistente só aparece no navegador.
 
@@ -22,14 +22,14 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 
 | Página | Uso | CSS |
 |---|---|---|
-| `index.html` e `client.html` | App do cliente. **Devem ser idênticos** (`cmp index.html client.html`) | `style.css`, depois `carteiras.css` |
-| `admin.html` | Painel do mentor | `admin.css` |
+| `index.html` e `client.html` | App do cliente. **Devem ser idênticos** (`cmp index.html client.html`) | `style.css`, `carteiras.css`, `calculadora.css` |
+| `admin.html` | Painel do mentor | `admin.css`, `calculadora.css` |
 | `demo.html` | Demonstração (dados fictícios, script próprio) | `style.css` |
 
 ### Ordem dos scripts (importa)
 
-- **Cliente:** config, seguranca, ciclo, ui, campo-busca, som, push, contas, ver-senha, auth, database, dashboard, transactions, goals, planning, client, app, smart-input, regras-aprendidas, importacao-extrato, categoria-personalizada, mensagens-cliente, gamificacao, notifications, tour, aportes, parcelas, guia-lancamento, carteiras, viver-de-renda.
-- **Admin:** config, seguranca, admin, campo-busca, aportes, som, push, contas, notificacoes-admin, contabilidade, categorias, privacidade, clientes, ciclo, gamificacao, dashboards, lancamentos-gestao, metas, planejamento-ia, planejamentos, razonete, smart-input, regras-aprendidas, importacao-extrato, lancamentos-admin, mensagens-admin, regras-admin.
+- **Cliente:** config, seguranca, ciclo, ui, campo-busca, calculadora, som, push, contas, ver-senha, auth, database, dashboard, transactions, goals, planning, client, app, smart-input, regras-aprendidas, importacao-extrato, categoria-personalizada, mensagens-cliente, gamificacao, notifications, tour, aportes, parcelas, guia-lancamento, carteiras, viver-de-renda.
+- **Admin:** config, seguranca, admin, campo-busca, calculadora, aportes, som, push, contas, notificacoes-admin, contabilidade, categorias, privacidade, clientes, ciclo, gamificacao, dashboards, lancamentos-gestao, metas, planejamento-ia, planejamentos, razonete, smart-input, regras-aprendidas, importacao-extrato, lancamentos-admin, mensagens-admin, regras-admin.
 - `importacao-pdf.js` **não** tem tag: `importacao-extrato.js` o carrega sob demanda.
 - `lancamentos-admin.js` cria versões de `ClientModule`, `DatabaseModule` e `UIModule` para o painel do mentor. Não carregue os originais em `admin.html`.
 
@@ -40,6 +40,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 | `app.js` | Inicialização do cliente, formulários, histórico e filtros, Perfil |
 | `contas.js` | `ContasModule`: trocar entre a conta de cliente e a de administrador, sair das duas |
 | `campo-busca.js` | `CampoBuscaModule`: campo de digitar para buscar, usado em conta e categoria |
+| `calculadora.js` / `.css` | `CalculadoraModule`: calculadora flutuante, no cliente e no mentor |
 | `carteiras.js` / `.css` | Carteiras: carrossel, criar, editar, arquivar, excluir, transferir, campos digitáveis |
 | `aportes.js` | `AportesModule`: guardar dinheiro como transferência (campo "Para onde foi o dinheiro?"), no cliente e no mentor |
 | `parcelas.js` | `ParcelasModule`: compras parceladas, faturas do cartão, campo de parcelas do formulário |
@@ -69,6 +70,12 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - A semelhança (um erro de digitação, como "viajem", ou uma palavra do nome da categoria) só vale no formulário, aparece com "(confira)" e não escolhe quando há mais de uma candidata. Não usar na importação.
 - Uma sugestão automática nunca troca uma categoria escolhida à mão.
 - Carteira criada pelo campo nasce com saldo 0 e `saldo_inicial_definido = false`; o card pede o saldo real depois.
+
+### Calculadora
+- Botão pequeno (`.btn-calc`) com `data-calculadora="idDoCampo"` abre com o valor do campo e oferece "Usar este valor"; sem id, é solta, só para conferir. Funciona em tela criada depois, sem ligar evento.
+- Cliente: dentro do campo Valor, no registro e na edição. Mentor: no topo do painel, na aba Planejamentos (ao lado de "Criar Planejamento"), no topo das janelas de Dashboard, Balancete, Lançamentos e Planejamento, e no campo Valor de registrar e editar.
+- Não bloqueia a tela: a pessoa rola e lê os valores com ela aberta, e arrasta pela barra de cima. Fecha sozinha se o campo sair da tela.
+- "Usar este valor" arredonda para centavos e dispara `input` e `change`, para parcelas e conferência se atualizarem. Zero ou negativo não pode ser usado.
 
 ### Carteiras
 - Toda carteira pode ser excluída, pela RPC `excluir_carteira(p_id, p_destino)`:
@@ -125,7 +132,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 ### Velocidade do painel do mentor
 - Na abertura, só Clientes busca dados. As outras seções buscam ao serem abertas (`section:change`); não chame `render...` no `init...`.
 - **O Supabase devolve no máximo 1.000 linhas por consulta e corta o resto sem avisar.** Consulta de `transacoes` que soma ou classifica no painel usa `buscarTodasAsLinhas` (`admin.js`), com `.order('id')` no fim.
-- O painel usa `logo-180.png` como ícone; `logo.png` tem 1 MB.
+- Chart.js só é baixado ao abrir o dashboard de um cliente. Se falhar, números, DRE e balancete abrem sem os gráficos.
 
 ### Início simples (antigo "Dashboard")
 - Mesma regra da tela de lançamento. Ordem: quanto você tem (carteiras), seu mês, sua jornada. À vista: total, carteiras, entrou/saiu/sobrou, para onde foi, nota, semanas, nível, missões e cofrinhos.
@@ -176,7 +183,12 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 ### Abertura do app
 - `carregandoScreen` é a única tela que nasce com `active`. O login só aparece depois que `checkSession` confirma que não há sessão salva. Não volte a marcar `loginScreen` como `active` no HTML: era isso que mostrava o login a quem já estava logado.
 - Falta de internet não é falta de sessão: o app fica no carregamento com "Tentar de novo", sem pedir login. Depois de 12 s o botão também aparece.
-- supabase-js e PapaParse carregam com `defer`: use-os só depois do `DOMContentLoaded`.
+- No app do cliente, supabase-js carrega com `defer`: use-o só depois do `DOMContentLoaded`.
+- **Consultas da abertura saem juntas, nunca em fila.** O banco fica nos EUA (us-west-2) e cada ida custa uns 300 ms. `adiantarAbertura` (`app.js`) pede tudo assim que a sessão existe, junto com o papel. Bloco novo na tela Início entra em `lerPainel` e recebe a promessa pronta; não ponha `await` de consulta dentro de `loadClientDashboard`.
+- A leitura adiantada vale uma vez só (`usarLeitura`): depois de salvar algo, `loadClientDashboard` consulta o banco de novo. Se o cadastro mudar no meio da abertura, zere `abertura`.
+- Biblioteca de fora sempre com a **versão exata** no endereço: com `@2`, o aparelho volta a perguntar ao CDN de tempos em tempos. A troca de versão é manual.
+- Ícones: `logo-180.png`, `logo-192.png` e `logo-512.png`. `logo.png` tem 1 MB e não deve ser usado em página nenhuma.
+- Aparelho só com a sessão de administrador vai direto ao painel por um script no `<head>` do `index.html`, que repete as chaves de `CHAVES_SESSAO`. Mudou a chave ou o projeto do Supabase? Mude ali também.
 
 ### Trocar entre cliente e administrador
 - Quem é os dois tem **duas contas**, com logins diferentes. Cada área guarda a sessão em uma chave própria (`CHAVES_SESSAO`, em `config.js`), e trocar é só mudar de página. **Não mude a chave do cliente**: é a padrão do Supabase, e mudá-la desloga todo mundo.

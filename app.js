@@ -151,15 +151,68 @@ function navegarParaSecaoCliente(sectionId) {
 // PERFIL DO USUÁRIO LOGADO (nome completo + apelido)
 // ================================================
 
+// ── LEITURAS ADIANTADAS ─────────────────────────────────────────
+// Cada ida ao banco custa uns 300 ms no celular. Em fila, elas somavam
+// segundos na abertura. Assim que se sabe quem é a pessoa, tudo o que a
+// primeira tela precisa é pedido junto; cada bloco só espera a sua parte.
+let abertura = null; // { userId, perfil, cliente, categorias, painel }: promessas, usadas uma vez só
+
+/** Quem falhar avisa no bloco que usar a leitura, não como erro solto. */
+function pedirJunto(pedidos) {
+    Object.values(pedidos).forEach(p => p.catch(() => {}));
+    return pedidos;
+}
+
+const buscarPerfilUsuario = async (userId) => await supabaseClient
+    .from(CONFIG.TABLES.USUARIOS)
+    .select('nome_completo, apelido')
+    .eq('id', userId)
+    .maybeSingle();
+
+const buscarLinhaDoCliente = async (userId) => await supabaseClient
+    .from(CONFIG.TABLES.CLIENTES)
+    .select('id, ciclo_tipo, ciclo_dia')
+    .eq('id', userId)
+    .maybeSingle();
+
+/** Tudo o que loadClientDashboard mostra, em consultas simultâneas. */
+function lerPainel(clientId) {
+    return pedirJunto({
+        transacoes:    DatabaseModule.getTransactionsByClient(clientId),
+        metas:         GoalsModule.loadClientGoals(clientId),
+        carteiras:     CarteirasModule.buscar(clientId),
+        gamificacao:   GamificacaoModule.buscar(clientId),
+        planejamentos: PlanningModule.loadClientPlannings(clientId),
+        solicitacao:   buscarSolicitacaoPendente(clientId)
+    });
+}
+
+/** Chamada por auth.js logo que a sessão existe, junto com a consulta do papel. */
+function adiantarAbertura(userId) {
+    abertura = {
+        userId,
+        ...pedirJunto({
+            perfil:     buscarPerfilUsuario(userId),
+            cliente:    buscarLinhaDoCliente(userId),
+            categorias: DatabaseModule.getCategorias()
+        }),
+        painel: lerPainel(userId)
+    };
+}
+
+/** Entrega a leitura adiantada e a esquece: a próxima vez consulta o banco de novo. */
+function usarLeitura(nome, userId) {
+    if (!abertura || abertura.userId !== userId) return null;
+    const pedido = abertura[nome];
+    abertura[nome] = null;
+    return pedido;
+}
+
 let perfilUsuarioCache = null; // { nome_completo, apelido }
 
 async function carregarPerfilUsuario(userId) {
     try {
-        const { data } = await supabaseClient
-            .from(CONFIG.TABLES.USUARIOS)
-            .select('nome_completo, apelido')
-            .eq('id', userId)
-            .maybeSingle();
+        const { data } = await (usarLeitura('perfil', userId) || buscarPerfilUsuario(userId));
         perfilUsuarioCache = data || null;
     } catch (_) {
         perfilUsuarioCache = null;
@@ -187,13 +240,9 @@ function nomeParaSaudacao(perfil) {
 const IDS_CICLO_PERFIL = { tipo: 'cicloTipo', dia: 'cicloDia', label: 'cicloDiaLabel', preview: 'cicloPreview' };
 let cicloClienteAtual = { tipo: 'dia_mes', dia: 1 };
 
-async function carregarCicloDoCliente(userId) {
+async function carregarCicloDoCliente(userId, linhaDoCliente) {
     try {
-        const { data, error } = await supabaseClient
-            .from(CONFIG.TABLES.CLIENTES)
-            .select('ciclo_tipo, ciclo_dia')
-            .eq('id', userId)
-            .maybeSingle();
+        const { data, error } = await (linhaDoCliente || buscarLinhaDoCliente(userId));
         if (error) throw error;
         cicloClienteAtual = CicloModule.deLinha(data);
     } catch (err) {
@@ -251,8 +300,8 @@ function configurarOpcoesDeCiclo({ selecionarCicloAtual = false } = {}) {
     if (link) link.textContent = personalizado ? '📅 Mudar meu ciclo' : '📅 Meu dinheiro não entra dia 1? Configure seu ciclo';
 }
 
-async function prepararCicloDoCliente(userId) {
-    await carregarCicloDoCliente(userId);
+async function prepararCicloDoCliente(userId, linhaDoCliente) {
+    await carregarCicloDoCliente(userId, linhaDoCliente);
     configurarOpcoesDeCiclo({ selecionarCicloAtual: true });
 }
 
@@ -328,6 +377,7 @@ async function routeByRole(user, role) {
 
     const needsOnboarding = await checkOnboarding(user, role);
     if (needsOnboarding) {
+        abertura = null; // o cadastro ainda vai mudar: lê tudo de novo depois
         preencherOnboardingComMetadados(user);
         UIModule.showScreen('onboardingScreen');
         return;
@@ -337,9 +387,10 @@ async function routeByRole(user, role) {
     ClientModule.setClientId(user.id);
 
     // Juntas, porque nenhuma depende da outra: o painel abre mais rápido.
+    const linhaDoCliente = usarLeitura('cliente', user.id) || buscarLinhaDoCliente(user.id);
     await Promise.all([
-        garantirClienteProvisionado(user),
-        prepararCicloDoCliente(user.id),
+        garantirClienteProvisionado(user, linhaDoCliente),
+        prepararCicloDoCliente(user.id, linhaDoCliente),
         populateCategorySelect()
     ]);
     UIModule.showScreen('clientScreen');
@@ -362,13 +413,9 @@ async function routeByRole(user, role) {
  * `usuarios` mas falta a linha em `clientes` (ou o perfil 'client'),
  * a RPC complete_signup completa tudo de uma vez no banco.
  */
-async function garantirClienteProvisionado(user) {
+async function garantirClienteProvisionado(user, linhaDoCliente) {
     try {
-        const { data: jaExiste, error } = await supabaseClient
-            .from(CONFIG.TABLES.CLIENTES)
-            .select('id')
-            .eq('id', user.id)
-            .maybeSingle();
+        const { data: jaExiste, error } = await linhaDoCliente;
 
         if (error) throw error;
         if (jaExiste) return;
@@ -381,6 +428,7 @@ async function garantirClienteProvisionado(user) {
             p_nickname:  perfil.apelido || ''
         });
         if (rpcError) throw rpcError;
+        abertura = null; // o cadastro acabou de ser criado: o que foi lido antes não vale
 
         console.log('✅ garantirClienteProvisionado: cadastro completado para', user.email);
     } catch (error) {
@@ -626,6 +674,7 @@ function preencherAnaliseCliente() {
 async function loadClientDashboard() {
     const clientId = ClientModule.getClientId();
     const user     = AuthModule.getUser();
+    const leitura  = usarLeitura('painel', clientId) || lerPainel(clientId);
 
     const perfil = perfilUsuarioCache || (user ? await carregarPerfilUsuario(user.id) : null);
     UIModule.setText('clientNameDisplay', nomeParaSaudacao(perfil));
@@ -633,11 +682,12 @@ async function loadClientDashboard() {
     // ─────────────────────────────────────────────────────────────
     // Cada bloco abaixo tem o seu PRÓPRIO try/catch, isolado dos
     // outros — uma falha num bloco (ex: dashboard) nunca impede os
-    // demais (metas/transações/planejamento) de carregar.
+    // demais (metas/transações/planejamento) de carregar. As consultas
+    // já saíram todas juntas (lerPainel): aqui só se espera e desenha.
     // ─────────────────────────────────────────────────────────────
 
     try {
-        await DashboardModule.renderClientDashboard(clientId, getFiltroDashboardAtual());
+        await DashboardModule.renderClientDashboard(clientId, getFiltroDashboardAtual(), leitura);
         preencherAnaliseCliente();
         atualizarInfoPeriodoDashboard();
     } catch (error) {
@@ -646,7 +696,7 @@ async function loadClientDashboard() {
 
     let metasCliente = [];
     try {
-        metasCliente = await GoalsModule.loadClientGoals(clientId);
+        metasCliente = await leitura.metas;
         GoalsModule.renderGoals('clientMetasList', metasCliente);
     } catch (error) {
         console.error('❌ loadClientDashboard (metas):', error);
@@ -666,7 +716,7 @@ async function loadClientDashboard() {
     // Isolado: se a migração de carteiras ainda não rodou, o módulo se
     // desativa sozinho e nada mais é afetado.
     try {
-        if (typeof CarteirasModule !== 'undefined') await CarteirasModule.render(clientId);
+        if (typeof CarteirasModule !== 'undefined') await CarteirasModule.render(clientId, leitura.carteiras);
     } catch (error) {
         console.error('❌ loadClientDashboard (carteiras):', error);
     }
@@ -678,20 +728,20 @@ async function loadClientDashboard() {
     try {
         if (typeof GamificacaoModule !== 'undefined') {
             const todas = DashboardModule.getData()?.todasTransacoes || [];
-            await GamificacaoModule.render(todas, metasCliente, clientId);
+            await GamificacaoModule.render(todas, metasCliente, clientId, { doBanco: leitura.gamificacao });
         }
     } catch (error) {
         console.error('❌ loadClientDashboard (gamificação):', error);
     }
 
     try {
-        await loadClientTransactions();
+        await loadClientTransactions(leitura.transacoes);
     } catch (error) {
         console.error('❌ loadClientDashboard (transações):', error);
     }
 
     try {
-        await loadClientPlanning();
+        await loadClientPlanning(leitura);
     } catch (error) {
         console.error('❌ loadClientDashboard (planejamento):', error);
     }
@@ -776,10 +826,9 @@ function initDashboardFilters() {
 // ── HISTÓRICO DE TRANSAÇÕES: cache local + filtros por período ──
 let clienteTransacoesCache = [];
 
-async function loadClientTransactions() {
+async function loadClientTransactions(transacoesPedidas) {
     try {
-        const clientId = ClientModule.getClientId();
-        clienteTransacoesCache = await DatabaseModule.getTransactionsByClient(clientId);
+        clienteTransacoesCache = await transacoesPedidas;
         renderClientTransactionHistory();
     } catch (error) {
         console.error('Erro transações cliente:', error);
@@ -879,10 +928,10 @@ function initHistoryFilters() {
     document.getElementById('histFiltroCarteira')?.addEventListener('change', renderClientTransactionHistory);
 }
 
-async function loadClientPlanning() {
+async function loadClientPlanning(leitura = {}) {
     try {
         const clientId  = ClientModule.getClientId();
-        const plannings = await PlanningModule.loadClientPlannings(clientId);
+        const plannings = await (leitura.planejamentos || PlanningModule.loadClientPlannings(clientId));
 
         const container = document.getElementById('clientPlanningList');
         if (container) {
@@ -899,7 +948,7 @@ async function loadClientPlanning() {
             }
         }
 
-        await atualizarAreaSolicitacaoPlanejamento(clientId);
+        await atualizarAreaSolicitacaoPlanejamento(leitura.solicitacao || buscarSolicitacaoPendente(clientId));
     } catch (error) {
         console.error('Erro planning cliente:', error);
     }
@@ -909,19 +958,21 @@ async function loadClientPlanning() {
 // SOLICITAÇÃO DE PLANEJAMENTO (CLIENTE)
 // ================================================
 
-async function atualizarAreaSolicitacaoPlanejamento(clientId) {
+const buscarSolicitacaoPendente = async (clientId) => await supabaseClient
+    .from('solicitacoes_planejamento')
+    .select('id, created_at')
+    .eq('client_id', clientId)
+    .eq('status', 'pendente')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+async function atualizarAreaSolicitacaoPlanejamento(solicitacaoPedida) {
     const area = document.getElementById('clientPlanningRequestArea');
     if (!area) return;
 
     try {
-        const { data, error } = await supabaseClient
-            .from('solicitacoes_planejamento')
-            .select('id, created_at')
-            .eq('client_id', clientId)
-            .eq('status', 'pendente')
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle();
+        const { data, error } = await solicitacaoPedida;
 
         if (error) throw error;
 
@@ -1615,7 +1666,7 @@ async function populateCategorySelect() {
     setCategorySelectState('carregando');
 
     try {
-        const categorias = await DatabaseModule.getCategorias();
+        const categorias = await (usarLeitura('categorias', AuthModule.getUser()?.id) || DatabaseModule.getCategorias());
 
         if (!categorias || categorias.length === 0) {
             categoriasEstado = 'vazio';
