@@ -1,0 +1,94 @@
+/* ══════════════════════════════════════════════════════════════
+   CALCULADORA (calculadora.js) — app do cliente e painel do mentor
+   As cores vêm das variáveis de cada página: o painel usa
+   --accent-primary (verde) e o app do cliente, --accent (azul).
+   ══════════════════════════════════════════════════════════════ */
+:root {
+  --calc-destaque: var(--accent-primary, var(--accent));
+  --calc-borda:    var(--border-default, var(--border));
+}
+
+/* ── Botão pequeno que abre ─────────────────────────────────── */
+.btn-calc {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 38px; height: 38px; padding: 0;
+  background: transparent; border: 1px solid var(--calc-borda); border-radius: 8px;
+  color: var(--calc-destaque); cursor: pointer;
+}
+.btn-calc:hover { background: rgba(255, 255, 255, 0.06); }
+.btn-calc::before {
+  content: ''; width: 18px; height: 18px; background: currentColor;
+  --icone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='2' width='16' height='20' rx='2.5'/%3E%3Cpath d='M8 6.5h8M8 12h.01M12 12h.01M16 12h.01M8 17h.01M12 17h.01M16 17h.01'/%3E%3C/svg%3E");
+  -webkit-mask: var(--icone) center / contain no-repeat; mask: var(--icone) center / contain no-repeat;
+}
+
+/* Dentro do campo de valor, à direita */
+.campo-calc { position: relative; }
+.campo-calc input { padding-right: 46px !important; }
+.campo-calc .btn-calc { position: absolute; top: 50%; right: 3px; transform: translateY(-50%); border-color: transparent; }
+
+/* No topo de uma janela do painel, junto do ✕ */
+.modal-header > .btn-calc { margin: -6px 8px -6px auto; }
+
+/* Ao lado do botão de criar, no topo de uma seção do painel */
+.toolbar-calc { display: flex; align-items: center; gap: 8px; }
+
+/* ── Janela ─────────────────────────────────────────────────── */
+/* Acima das janelas do app e abaixo dos avisos (ui.js, .toast) */
+.calc {
+  position: fixed; z-index: 30000; width: 264px; max-width: calc(100vw - 16px);
+  padding: 0 12px 12px; outline: none;
+  background: #14181f; color: var(--text-primary);
+  border: 1px solid var(--calc-destaque); border-radius: 14px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65);
+}
+.calc.hidden, .calc__usar.hidden { display: none; }
+.calc button { font-family: inherit; cursor: pointer; }
+.calc__topo {
+  display: flex; align-items: center; justify-content: space-between;
+  margin: 0 -12px; padding: 4px 4px 4px 14px;
+  font-size: 13px; cursor: move; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.calc__fechar { width: 38px; height: 34px; background: none; border: none; color: inherit; font-size: 14px; }
+/* A conta inteira, em até 3 linhas; depois disso, rola */
+.calc__conta {
+  min-height: 19px; max-height: 57px; overflow-y: auto; overscroll-behavior: contain;
+  font-size: 13px; line-height: 19px; text-align: right; opacity: 0.75; overflow-wrap: anywhere;
+}
+.calc__resultado {
+  margin-bottom: 8px; font-size: 26px; font-weight: 700; line-height: 34px;
+  text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+}
+.calc__resultado--erro { font-size: 14px; color: #ffb443; }
+.calc__teclas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.calc__teclas button {
+  height: 42px; border: none; border-radius: 9px; font-size: 18px; color: inherit;
+  background: rgba(255, 255, 255, 0.07); user-select: none; -webkit-user-select: none;
+}
+.calc__teclas button:active { background: rgba(255, 255, 255, 0.2); }
+.calc__teclas .calc__op { color: var(--calc-destaque); font-weight: 600; }
+.calc__teclas .calc__igual { grid-column: span 2; background: var(--calc-destaque); color: #0b1020; font-weight: 700; }
+.calc__usar {
+  width: 100%; margin-top: 8px; padding: 10px; border-radius: 9px;
+  background: transparent; border: 1px solid var(--calc-destaque); color: var(--calc-destaque);
+  font-size: 14px; font-weight: 700;
+}
+.calc__usar:disabled { opacity: 0.4; cursor: default; }
+.calc button:focus-visible, .btn-calc:focus-visible { outline: 2px solid var(--calc-destaque); outline-offset: 1px; }
+
+@media (hover: none) and (pointer: coarse) {
+  .calc__fechar { width: 44px; height: 42px; }
+  .campo-calc .btn-calc { width: 42px; height: 42px; }
+}
+/* Celular deitado: pouca altura */
+@media (max-height: 480px) {
+  .calc { padding-bottom: 8px; }
+  .calc__topo { padding-top: 0; padding-bottom: 0; }
+  .calc__fechar { height: 30px; }
+  .calc__conta { max-height: 19px; }
+  .calc__resultado { margin-bottom: 4px; font-size: 20px; line-height: 26px; }
+  .calc__teclas { gap: 4px; }
+  .calc__teclas button { height: 30px; font-size: 16px; }
+  .calc__usar { margin-top: 5px; padding: 5px; }
+}
+@media print { .calc, .btn-calc { display: none !important; } }
