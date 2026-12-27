@@ -18,7 +18,7 @@
 
 // Caminhos relativos ao próprio service worker: funcionam na raiz e em
 // subpastas (ex.: GitHub Pages em /usuario.github.io/mentorfin/).
-const APP_ICON  = new URL('logo.png', self.registration.scope).href;
+const APP_ICON  = new URL('logo-192.png', self.registration.scope).href;
 const APP_BADGE = APP_ICON;
 const APP_HOME  = self.registration.scope;
 

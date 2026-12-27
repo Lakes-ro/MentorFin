@@ -174,13 +174,18 @@ const CarteirasModule = (() => {
     // ══════════════════════════════════════════════════════════════
     // CARGA
     // ══════════════════════════════════════════════════════════════
-    async function carregar(id) {
-        const { data, error } = await supabaseClient
+    /** Só consulta o banco: quem abre o painel pede antes e entrega pronto a render(). */
+    async function buscar(id) {
+        return await supabaseClient
             .from('v_carteiras_saldo')
             .select('*')
             .eq('client_id', id)
             .order('padrao',     { ascending: false })
             .order('created_at', { ascending: true });
+    }
+
+    async function carregar(id, pedido = buscar(id)) {
+        const { data, error } = await pedido;
 
         if (error) {
             if (tabelaAusente(error)) { disponivel = false; carteiras = []; return; }
@@ -198,13 +203,13 @@ const CarteirasModule = (() => {
         }));
     }
 
-    async function render(id) {
+    async function render(id, pedido) {
         clientId = id || (typeof ClientModule !== 'undefined' ? ClientModule.getClientId() : null);
         const painel = el('carteirasPainel');
         if (!clientId) return;
 
         try {
-            await carregar(clientId);
+            await carregar(clientId, pedido);
         } catch (err) {
             console.error('❌ CarteirasModule.render:', err.message);
             if (painel) {
@@ -1747,6 +1752,7 @@ const CarteirasModule = (() => {
 
     return {
         render,
+        buscar,
         atualizarSelects,
         preencherSelect,
         nomeDaCarteira,
