@@ -908,6 +908,40 @@ input::placeholder {
 .bi-value  { display: block; color: var(--accent); font-size: 18px; font-weight: 800; margin-bottom: 6px; }
 .bi-detail { display: block; color: var(--text-muted); font-size: 11px; }
 
+/* Cartão que abre os lançamentos (dashboard.js: abrirDetalhe) */
+.bi-item--abre {
+  position: relative;
+  display: block;
+  width: 100%;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.bi-item--abre .bi-label { padding-right: 14px; }
+.bi-item--abre::after { content: '▸'; position: absolute; top: 13px; right: 12px; color: var(--accent); font-size: 12px; }
+.bi-item--abre:active { background: rgba(100, 150, 255, 0.14); }
+@media (hover: hover) {
+  .bi-item--abre:hover { border-color: rgba(100, 150, 255, 0.4); background: rgba(100, 150, 255, 0.09); }
+}
+
+.detalhe-total { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 12px; }
+.detalhe-total strong { color: var(--accent); font-size: 22px; }
+.detalhe-total span { color: var(--text-mid); font-size: 12.5px; }
+.detalhe-categoria { border-top: 1px solid var(--border); }
+.gami-abre.detalhe-categoria > summary { min-height: 48px; font-size: 14px; font-weight: 700; color: var(--text-primary); }
+.gami-abre.detalhe-categoria > summary::after { margin-left: 0; }
+.gami-abre.detalhe-categoria[open] > summary { margin-bottom: 0; }
+.detalhe-categoria__nome { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.detalhe-categoria__total { white-space: nowrap; }
+.detalhe-lista { list-style: none; margin: 0 0 12px; padding: 0; }
+.detalhe-linha { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.detalhe-linha__texto { min-width: 0; }
+.detalhe-linha__nome { display: block; font-size: 13.5px; color: var(--text-primary); overflow-wrap: anywhere; }
+.detalhe-linha__apoio { display: block; margin-top: 2px; font-size: 11.5px; color: var(--text-muted); }
+.detalhe-linha__valor { font-size: 13.5px; color: var(--text-mid); white-space: nowrap; }
+
 /* ── CTA "Definir Meta de Gastos" (aparece se não há metas) ──── */
 .meta-cta-card {
   background: linear-gradient(135deg, rgba(100, 150, 255, 0.14), rgba(100, 200, 255, 0.08));

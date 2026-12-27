@@ -88,6 +88,17 @@ const DashboardModule = (() => {
         return '🧩';
     }
 
+    /**
+     * Em qual cartão de "Para onde foi o dinheiro" o lançamento entra, ou
+     * null (renda e transferência). É a mesma regra para o valor do cartão e
+     * para a lista que ele abre: os dois têm sempre de bater.
+     */
+    const cartaoDoLancamento = (t) => {
+        const grupo = t.categorias?.grupo;
+        if (grupo === 'transferencia' || t.tipo === 'receita') return null;
+        return ['essencial', 'divida', 'investimento'].includes(grupo) ? grupo : 'estilo_de_vida';
+    };
+
     const calculateMetrics = (transactions) => {
         const metrics = {
             custoDeSobrevivencia: 0,
@@ -128,13 +139,17 @@ const DashboardModule = (() => {
             if (t.tipo === 'receita') {
                 metrics.totalReceitas += valor;
                 metrics.rendaAtiva    += valor;
-            } else if (grupo === 'investimento') {
+                return;
+            }
+
+            const cartao = cartaoDoLancamento(t);
+            if (cartao === 'investimento') {
                 metrics.aportesInvestimento += valor; // guardado, não gasto
             } else {
                 metrics.totalDespesas += valor;
-                if (grupo === 'essencial') {
+                if (cartao === 'essencial') {
                     metrics.custoDeSobrevivencia += valor;
-                } else if (grupo === 'divida') {
+                } else if (cartao === 'divida') {
                     metrics.custoDivida += valor;
                 } else {
                     metrics.custoDeVida += valor;
@@ -221,6 +236,82 @@ const DashboardModule = (() => {
         }).join('');
     }
 
+    // ── Lançamentos de cada cartão ("Para onde foi o dinheiro") ──
+
+    const TITULO_DO_CARTAO = {
+        essencial:      '🏠 Contas obrigatórias',
+        estilo_de_vida: '🎯 Lazer, delivery e compras',
+        investimento:   '💰 Guardado e investido',
+        divida:         '💳 Parcelas e dívidas'
+    };
+
+    // Até aqui a lista cabe inteira na tela; acima disso as categorias nascem fechadas.
+    const MAX_LANCAMENTOS_ABERTOS = 8;
+
+    /** Conta de onde saiu; no dinheiro guardado, também para onde foi. */
+    function carteirasDoLancamento(t) {
+        const origem = CarteirasModule.nomeDaCarteira(t.carteira_id);
+        const entrada = cartaoDoLancamento(t) === 'investimento' && t.transferencia_id
+            ? cachedData.todasTransacoes.find(o => o.transferencia_id === t.transferencia_id && o.id !== t.id)
+            : null;
+        return [origem, CarteirasModule.nomeDaCarteira(entrada?.carteira_id)].filter(Boolean).join(' → ');
+    }
+
+    function linhaDoDetalhe(t) {
+        const data = t.data_competencia ? t.data_competencia.split('-').reverse().join('/') : '';
+        const parcela = ParcelasModule.rotulo(t);
+        const apoio = [data, carteirasDoLancamento(t), parcela && `💳 ${parcela}`].filter(Boolean).join(' · ');
+        return `
+            <li class="detalhe-linha">
+                <span class="detalhe-linha__texto">
+                    <span class="detalhe-linha__nome">${escaparHtml(t.descricao || nomeNaTela(t.categorias) || 'Sem descrição')}</span>
+                    <span class="detalhe-linha__apoio">${escaparHtml(apoio)}</span>
+                </span>
+                <span class="detalhe-linha__valor">${UIModule.formatCurrency(t.valor)}</span>
+            </li>`;
+    }
+
+    /** Abre os lançamentos que formam o valor de um cartão, por categoria, da maior para a menor. */
+    function abrirDetalhe(cartao) {
+        if (!cachedData) return; // o painel ainda está carregando
+        const lista = cachedData.transactions.filter(t => cartaoDoLancamento(t) === cartao);
+        const soma  = (itens) => itens.reduce((total, t) => total + parseFloat(t.valor || 0), 0);
+
+        const porCategoria = new Map();
+        lista.forEach(t => {
+            const chave = t.categorias?.id ?? '';
+            if (!porCategoria.has(chave)) porCategoria.set(chave, []);
+            porCategoria.get(chave).push(t);
+        });
+        const categorias = [...porCategoria.values()]
+            .map(itens => ({ nome: nomeNaTela(itens[0].categorias) || 'Sem categoria', icone: iconeParaCategoria(itens[0].categorias?.nome), itens, total: soma(itens) }))
+            .sort((a, b) => b.total - a.total);
+        const abertas = categorias.length === 1 || lista.length <= MAX_LANCAMENTOS_ABERTOS;
+
+        const filtrado = Object.keys(getFiltroDashboardAtual()).length > 0;
+        const periodo  = filtrado ? document.getElementById('dashPeriodoInfo').textContent : 'Tudo';
+
+        UIModule.setText('detalheGrupoTitulo', TITULO_DO_CARTAO[cartao]);
+        UIModule.setHTML('detalheGrupoConteudo', !lista.length
+            ? `<p class="empty-state">Nenhum lançamento aqui neste período (${escaparHtml(periodo)}).</p>`
+            : `
+            <p class="detalhe-total">
+                <strong>${UIModule.formatCurrency(soma(lista))}</strong>
+                <span>${escaparHtml(periodo)} · ${lista.length} ${lista.length === 1 ? 'lançamento' : 'lançamentos'}</span>
+            </p>
+            ${categorias.map(c => `
+            <details class="gami-abre detalhe-categoria"${abertas ? ' open' : ''}>
+                <summary>
+                    <span class="detalhe-categoria__nome">${c.icone} ${escaparHtml(c.nome)}</span>
+                    <span class="detalhe-categoria__total">${UIModule.formatCurrency(c.total)}</span>
+                </summary>
+                <ul class="detalhe-lista">${c.itens.map(linhaDoDetalhe).join('')}</ul>
+            </details>`).join('')}`);
+
+        UIModule.openModal('detalheGrupoModal');
+        document.querySelector('#detalheGrupoModal .modal__content').scrollTop = 0;
+    }
+
     /**
      * CTA "🎯 Definir Meta de Gastos" — só aparece se o cliente ainda
      * não tem nenhuma meta cadastrada. Só age se o HTML tiver o bloco
@@ -296,6 +387,8 @@ const DashboardModule = (() => {
                 throw error;
             }
         },
+
+        abrirDetalhe,
 
         getData: () => cachedData
     };

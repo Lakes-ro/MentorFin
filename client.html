@@ -270,26 +270,26 @@
                         <h3>🧭 Para onde foi o dinheiro</h3>
                     </div>
                     <div class="bi-grid">
-                        <div class="bi-item">
+                        <button type="button" class="bi-item bi-item--abre" aria-haspopup="dialog" onclick="DashboardModule.abrirDetalhe('essencial')">
                             <span class="bi-label">🏠 Contas obrigatórias</span>
                             <span class="bi-value" id="biSurvivalCost">R$ 0,00</span>
                             <span class="bi-detail" id="biSurvivalPct"></span>
-                        </div>
-                        <div class="bi-item">
+                        </button>
+                        <button type="button" class="bi-item bi-item--abre" aria-haspopup="dialog" onclick="DashboardModule.abrirDetalhe('estilo_de_vida')">
                             <span class="bi-label">🎯 Lazer, delivery e compras</span>
                             <span class="bi-value" id="biLifestyleCost">R$ 0,00</span>
                             <span class="bi-detail" id="biLifestylePct"></span>
-                        </div>
-                        <div class="bi-item">
+                        </button>
+                        <button type="button" class="bi-item bi-item--abre" aria-haspopup="dialog" onclick="DashboardModule.abrirDetalhe('investimento')">
                             <span class="bi-label">💰 Guardado e investido</span>
                             <span class="bi-value" id="biInvestments">R$ 0,00</span>
                             <span class="bi-detail" id="biInvestmentsPct"></span>
-                        </div>
-                        <div class="bi-item">
+                        </button>
+                        <button type="button" class="bi-item bi-item--abre" aria-haspopup="dialog" onclick="DashboardModule.abrirDetalhe('divida')">
                             <span class="bi-label">💳 Parcelas e dívidas</span>
                             <span class="bi-value" id="biDebt">R$ 0,00</span>
                             <span class="bi-detail" id="biDebtPct"></span>
-                        </div>
+                        </button>
                         <div class="bi-item bi-item--destaque">
                             <span class="bi-label">📊 Quanto você guardou</span>
                             <span class="bi-value" id="biSavingsRate">—</span>
@@ -788,6 +788,17 @@
             </div>
             <button type="button" onclick="handleEnviarSolicitacaoPlanejamento()" id="btnEnviarSolicitacaoPlanejamento" class="btn btn--primary" style="width:100%;">Enviar pedido</button>
         </div>
+    </div>
+</div>
+
+<!-- Lançamentos de um cartão de "Para onde foi o dinheiro" (dashboard.js) -->
+<div id="detalheGrupoModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="detalheGrupoTitulo">
+    <div class="modal__content" style="max-width:520px;">
+        <header class="modal__header">
+            <h2 id="detalheGrupoTitulo"></h2>
+            <button type="button" onclick="closeModal('detalheGrupoModal')" class="modal__close-btn" aria-label="Fechar">✕</button>
+        </header>
+        <div class="modal__body" id="detalheGrupoConteudo"></div>
     </div>
 </div>
 
