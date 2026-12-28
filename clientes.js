@@ -211,6 +211,7 @@ function linhaDoCliente(c) {
       <div class="cliente-linha__extra ${aberto ? '' : 'hidden'}">
         <p class="card-sub dado-sensivel">${escaparHtml([c.email, c.telefone].filter(Boolean).join(' · '))}</p>
         <button class="btn-card lancamentos" data-acao="lancamentos">📥 Lançamentos</button>
+        <button class="btn-card mensagens" data-acao="avisar">📣 Avisar</button>
         <button class="btn-card comentarios" data-acao="comentarios">📝 Comentários</button>
         <button class="btn-card editar" data-acao="editar">✏️ Editar</button>
         <button class="btn-card deletar" data-acao="deletar">🗑️ Deletar</button>
@@ -224,6 +225,7 @@ function linhaDoCliente(c) {
 const ACOES_CLIENTE = {
   dashboard:    (c) => abrirDashboard(c.id, c.nome),
   mensagens:    (c) => abrirModalMensagensCliente(c.id, c.nome),
+  avisar:       (c) => AvisosClientesModule.abrir(c.id),
   lancamentos:  (c) => abrirModalLancamentosAdmin(c.id),
   comentarios:  (c) => abrirModalComentarios(c.id, c.nome),
   editar:       (c) => abrirModalCliente(c),

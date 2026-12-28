@@ -329,7 +329,10 @@
     <section id="section-clientes" class="section active">
       <div class="section-toolbar">
         <h2 class="section-title">👥 Meus Clientes</h2>
-        <button class="btn-action" id="btn-add-cliente">+ Adicionar Cliente</button>
+        <div class="section-toolbar__acoes">
+          <button class="btn-action" id="btn-enviar-aviso">📣 Enviar aviso</button>
+          <button class="btn-action" id="btn-add-cliente">+ Adicionar Cliente</button>
+        </div>
       </div>
 
       <!-- Busca de clientes — filtra a lista já carregada por apelido,
@@ -1190,6 +1193,32 @@
     </div>
   </div>
 
+  <!-- Modal: Enviar aviso para um, vários ou todos os clientes (avisos-clientes.js) -->
+  <div id="modal-aviso" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>📣 Enviar aviso</h3>
+        <button class="modal-close" data-modal="modal-aviso">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="aviso-texto">Mensagem</label>
+          <textarea id="aviso-texto" rows="3" maxlength="300"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="aviso-busca">Quem recebe</label>
+          <div id="aviso-grupos" class="clientes-filtros aviso-grupos" role="group" aria-label="Marcar um grupo"></div>
+          <input type="search" id="aviso-busca" autocomplete="off" placeholder="🔍 Buscar cliente">
+        </div>
+        <div id="aviso-lista" class="aviso-lista"></div>
+      </div>
+      <div class="modal-footer aviso-rodape">
+        <p id="aviso-resumo" class="aviso-resumo" aria-live="polite"></p>
+        <button type="button" class="btn-primary-sm" id="btn-confirmar-aviso">Enviar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="toast hidden"></div>
 
@@ -1236,6 +1265,7 @@
   <script src="importacao-extrato.js"></script>
   <script src="lancamentos-admin.js"></script>
   <script src="mensagens-admin.js"></script>
+  <script src="avisos-clientes.js"></script>
   <script src="regras-admin.js"></script>
 
 </body>

@@ -2043,6 +2043,28 @@ details.regras-card[open] > summary { margin-bottom: 0.75rem; }
 }
 
 /* ══════════════════════════════════════════════════════════════
+   ENVIAR AVISO — janela de avisos-clientes.js
+   ══════════════════════════════════════════════════════════════ */
+.section-toolbar__acoes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+#modal-aviso .aviso-grupos { margin-bottom: 0.25rem; }
+.aviso-lista { flex: 0 0 auto; border: 1px solid var(--border-default); border-radius: var(--radius-md); overflow: hidden; }
+.aviso-cliente {
+  display: flex; align-items: center; gap: 0.75rem;
+  min-height: 44px; padding: 0.5rem 0.9rem; cursor: pointer;
+  border-bottom: 1px solid var(--border-default);
+}
+.aviso-cliente:last-child { border-bottom: none; }
+.aviso-cliente:has(input:checked) { background: var(--accent-glow); }
+.aviso-cliente input { flex-shrink: 0; width: 18px; height: 18px; accent-color: var(--accent-primary); cursor: pointer; }
+.aviso-cliente__nome { flex: 1 1 0; min-width: 0; font-size: 0.9rem; color: var(--text-primary); overflow-wrap: anywhere; }
+.aviso-cliente__sem { flex-shrink: 0; font-size: 0.72rem; color: var(--text-secondary); }
+.aviso-rodape { align-items: center; flex-wrap: wrap; }
+.aviso-resumo { flex: 1 1 200px; font-size: 0.8rem; color: var(--text-secondary); }
+.aviso-resumo:empty { display: none; }
+#btn-confirmar-aviso:disabled { opacity: 0.5; cursor: default; }
+
+/* ══════════════════════════════════════════════════════════════
    MODO PRIVACIDADE — os "olhinhos"
    ══════════════════════════════════════════════════════════════ */
 
