@@ -119,10 +119,17 @@ const ContasModule = (() => {
         }
     }
 
+    async function recebeAvisosDoAdmin(area, cliente) {
+        if (area === 'admin') return true;
+        const { data: { session } } = await cliente.auth.getSession();
+        return session?.user?.app_metadata?.tambem_admin === true;
+    }
+
     /**
      * "Sair" vale para as duas contas deste aparelho: deixar a de administrador
      * aberta depois de sair seria um risco em computador emprestado. Também
-     * tira o aparelho da lista de avisos do administrador.
+     * tira o aparelho dos avisos do administrador, que chegam pelas duas
+     * inscrições de quem tem a marca `tambem_admin`.
      */
     async function sairDeTudo() {
         const encerrar = async () => {
@@ -131,7 +138,9 @@ const ContasModule = (() => {
                 const propria = (area === 'admin') === PAINEL_ADMIN;
                 const cliente = propria ? supabaseClient : criarClienteSupabase(area, { autoRefreshToken: false });
                 try {
-                    if (area === 'admin' && typeof PushModule !== 'undefined') await PushModule.desligarAdmin(cliente);
+                    if (typeof PushModule !== 'undefined' && await recebeAvisosDoAdmin(area, cliente)) {
+                        await PushModule.desligar(cliente, area);
+                    }
                     await cliente.auth.signOut();
                 } catch (err) {
                     console.warn('⚠️ Sair:', err.message);

@@ -188,11 +188,12 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - Quem é os dois tem **duas contas**, com logins diferentes. Cada área guarda a sessão em uma chave própria (`CHAVES_SESSAO`, em `config.js`), e trocar é só mudar de página. **Não mude a chave do cliente**: é a padrão do Supabase, e mudá-la desloga todo mundo.
 - O botão fica no Perfil. No app do cliente só aparece com a marca `app_metadata.tambem_admin` (só o servidor grava) ou com a sessão de administrador já aberta no aparelho. A marca não dá permissão: o login de administrador é pedido uma vez por aparelho.
 - Administrador que entra pelo login comum tem a sessão **movida** para a chave do painel, nunca copiada.
-- "Sair" encerra as duas contas do aparelho e o tira dos avisos de administrador.
+- "Sair" encerra as duas contas do aparelho e o tira dos avisos de administrador, inclusive a inscrição de cliente de quem tem a marca.
 - `index.html?conta=cliente` mostra o login do cliente mesmo com o painel aberto; `?conta=admin` pede o login de administrador.
 
 ### Som e push
-- O mesmo aparelho pode receber avisos de cliente e de administrador: `push_inscricoes` é única por `(endpoint, papel)` e `registrar_push` grava um por papel. Depende do SQL em `trocar-conta/` (arquivos do projeto); sem ele, vale o último papel registrado.
+- O mesmo aparelho pode receber avisos de cliente e de administrador: `push_inscricoes` é única por `(endpoint, papel)` e `registrar_push` grava um por papel. SQL e função em `trocar-conta/` (arquivos do projeto).
+- Os avisos de administrador também vão para os aparelhos da conta de cliente com a marca `tambem_admin`, se o `admin_id` dela for o administrador avisado (`aparelhosDoAdminComoCliente`, na função `mentorfin-avisos`). Sem isso, um aparelho novo só recebia depois de abrir o painel nele. Quem tem as duas inscrições recebe uma vez só.
 - Som sintetizado (Web Audio), volume 0.25 (`xp` 0.1). O navegador só libera áudio depois de uma interação; som bloqueado fica pendente por 60 s.
 - `SomModule.tocar()` é assíncrona.
 - iPhone só recebe push com o app na Tela de Início (iOS 16.4+), o que depende das meta tags e do `manifest.json` no `<head>`.
