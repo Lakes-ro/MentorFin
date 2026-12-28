@@ -119,6 +119,9 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - **Metas** e **Planejamentos:** uma linha por item. "Solicitações Pendentes" some quando não há pedido.
 - **Razonete:** abre em "Este mês", de 50 em 50, com "Mostrar mais" e a contagem total. Transferência tem filtro próprio e cor neutra: não entra em Receita nem em Despesa. Só a resposta do último filtro escolhido vai para a tela (`razonetePedido`).
 - **Regras:** blocos com a contagem no título. Candidatas e suspeitas abrem sozinhas quando há alguma. Se uma das consultas falhar, a tela não é redesenhada: sem as categorias, toda regra boa apareceria como suspeita, ao lado de "Apagar todas".
+- **Editar regra aprendida** (pedido do Gama): "✏️ Editar" abre o formulário abaixo da própria linha, em suspeitas e por cliente. O nome já vem limpo por `chaveRegra`, e é assim que é gravado, porque a regra aprendida só vale com a descrição **igual** à chave (quem procura palavra dentro do texto é a regra global). O tipo acompanha a categoria. Há uma regra por nome em cada cliente: nome repetido avisa e não grava.
+- As listas de Regras não têm rolagem própria (o Gama não conseguia ler nada dentro das caixas): quem rola é a página, de 50 em 50, com "Mostrar mais".
+- Termo longo só é suspeito se não estiver limpo (`chaveRegra(termo) !== termo`). Nome comprido e limpo é o formato que o app grava hoje e funciona.
 - Nome de cliente em tela nova leva `dado-sensivel`: o modo privacidade embaça em qualquer lugar, não só em cards.
 - Peças prontas: `.lista-linhas`, `.linha` e `<details>` (`admin.css`). Falha de consulta usa `mostrarErroAoCarregar`.
 
