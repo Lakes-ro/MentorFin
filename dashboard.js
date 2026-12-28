@@ -15,8 +15,9 @@
  * ATUALIZAÇÃO — APORTE NÃO É GASTO:
  * No banco o aporte continua com tipo 'despesa' (o dinheiro sai da
  * carteira), mas na tela ele é dinheiro GUARDADO: fica fora de
- * totalDespesas e de "Maiores Gastos". O saldo não muda:
- * receitas − despesas − aportes.
+ * totalDespesas e de "Maiores Gastos", e não é descontado do
+ * "Sobrou": saldoDisponivel = receitas − despesas. Só fica negativo
+ * quando a pessoa gastou mais do que recebeu.
  *
  * ATUALIZAÇÃO — GRUPOS 'divida' E 'transferencia':
  *   - 'divida' (Dívidas e Financiamentos): despesa real, dinheiro que
@@ -111,7 +112,7 @@ const DashboardModule = (() => {
             totalReceitas:        0,
             totalDespesas:        0, // essencial + estilo_de_vida + divida (aporte e transferencia NUNCA entram aqui)
             saldo:                0, // ALIAS de saldoDisponivel — mantido para não quebrar quem já lê `.saldo`
-            saldoDisponivel:      0, // = totalReceitas - totalDespesas - aportesInvestimento
+            saldoDisponivel:      0, // = totalReceitas - totalDespesas (o que foi guardado não é descontado)
             totalAlocado:         0, // ALIAS de aportesInvestimento — nome explícito p/ exibição no dashboard
             cobertura:            0
         };
@@ -157,9 +158,10 @@ const DashboardModule = (() => {
             }
         });
 
-        // saldoDisponivel = o que entrou, menos o que foi gasto, menos o
-        // que foi guardado (fora transferências — ver return acima).
-        metrics.saldoDisponivel = metrics.totalReceitas - metrics.totalDespesas - metrics.aportesInvestimento;
+        // saldoDisponivel = o que entrou menos o que foi gasto (fora
+        // transferências — ver return acima). O que foi guardado continua
+        // sendo da pessoa: descontar deixava o "Sobrou" negativo sem gasto.
+        metrics.saldoDisponivel = metrics.totalReceitas - metrics.totalDespesas;
         metrics.saldo           = metrics.saldoDisponivel; // alias retrocompatível
         metrics.totalAlocado    = metrics.aportesInvestimento; // alias com nome explícito
 
@@ -358,13 +360,13 @@ const DashboardModule = (() => {
                 UIModule.setText('totalDespesas', UIModule.formatCurrency(m.totalDespesas));
                 UIModule.setText('saldo', UIModule.formatCurrency(m.saldoDisponivel));
 
-                // Subtexto opcional sob o Saldo, mostrando quanto já
-                // está protegido em metas/investimentos — só aparece se
+                // Subtexto opcional sob o "Sobrou", mostrando quanto foi
+                // guardado em metas/investimentos, sem descontar — só aparece se
                 // o elemento existir no HTML (ver client.html/index.html,
                 // classe .bi-detail reaproveitada dentro do resume-item
                 // do saldo). Não quebra nada se o elemento não existir.
                 UIModule.setText('saldoAlocadoDetalhe',
-                    m.totalAlocado > 0 ? `já descontado ${UIModule.formatCurrency(m.totalAlocado)} que você guardou ou investiu` : '');
+                    m.totalAlocado > 0 ? `você guardou ${UIModule.formatCurrency(m.totalAlocado)}` : '');
 
                 UIModule.setText('biSurvivalCost', UIModule.formatCurrency(m.custoDeSobrevivencia));
                 UIModule.setText('biLifestyleCost', UIModule.formatCurrency(m.custoDeVida));

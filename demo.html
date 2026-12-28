@@ -241,7 +241,7 @@
                             <span class="bi-detail" id="biDebtPct"></span>
                         </div>
                         <div class="bi-item bi-item--destaque">
-                            <span class="bi-label">📊 Quanto você guardou</span>
+                            <span class="bi-label">📊 Quanto sobrou</span>
                             <span class="bi-value" id="biSavingsRate">—</span>
                             <span class="bi-detail" id="biSavingsRateDetail"></span>
                         </div>
@@ -492,7 +492,7 @@ function navegarParaSecaoCliente(id) { mostrarSecao(id); }
             if (g === 'essencial') m.ess += v;
             else if (g === 'divida') m.div += v; else m.estilo += v;
         });
-        m.saldo = m.rec - m.desp - m.inv;
+        m.saldo = m.rec - m.desp; // o que foi guardado não é descontado
         return m;
     }
     const ICONES = { 'Mercado': '🛒', 'Aluguel': '🏠', 'Energia': '💡', 'Internet': '📶', 'Transporte': '🚗', 'Farmácia': '💊',
@@ -506,7 +506,7 @@ function navegarParaSecaoCliente(id) { mostrarSecao(id); }
         UIModule.setText('totalReceitas', R(m.rec));
         UIModule.setText('totalDespesas', R(m.desp));
         UIModule.setText('saldo', R(m.saldo));
-        UIModule.setText('saldoAlocadoDetalhe', m.inv > 0 ? `já descontado ${R(m.inv)} que você guardou ou investiu` : '');
+        UIModule.setText('saldoAlocadoDetalhe', m.inv > 0 ? `você guardou ${R(m.inv)}` : '');
         UIModule.setText('biSurvivalCost', R(m.ess));
         UIModule.setText('biLifestyleCost', R(m.estilo));
         UIModule.setText('biInvestments', R(m.inv));
@@ -522,11 +522,11 @@ function navegarParaSecaoCliente(id) { mostrarSecao(id); }
             el.textContent = '—';
             UIModule.setText('biSavingsRateDetail', 'lance o que você recebe para calcular');
         } else {
-            const taxa = ((m.saldo + m.inv) / m.rec) * 100;
+            const taxa = (m.saldo / m.rec) * 100;
             el.textContent = `${taxa.toFixed(0)}%`;
             el.classList.add(taxa >= 20 ? 'bi-value--bom' : taxa >= 0 ? 'bi-value--atencao' : 'bi-value--ruim');
-            UIModule.setText('biSavingsRateDetail', taxa >= 20 ? 'ótimo — você guardou 20% ou mais do que recebeu'
-                : taxa >= 0 ? 'do que você recebeu · o recomendado é guardar 20%' : 'você gastou mais do que recebeu');
+            UIModule.setText('biSavingsRateDetail', taxa >= 20 ? 'ótimo — sobrou 20% ou mais do que você recebeu'
+                : taxa >= 0 ? 'do que você recebeu · o recomendado é sobrar 20%' : 'você gastou mais do que recebeu');
         }
         // Maiores gastos
         const porCat = {};

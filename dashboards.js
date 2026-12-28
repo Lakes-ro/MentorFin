@@ -422,7 +422,7 @@ function calcularEExibir(transacoes) {
   const guardado     = totalReceita - totalDespesa;        // investido + o que sobrou
   const saldo        = guardado - aportesInvestimento;     // o que sobrou em conta
   // Taxa de poupança REAL — negativa quando o cliente gasta mais do que
-  // ganha. Mesma conta do "Quanto você guardou" do cliente (app.js).
+  // ganha. Mesma conta do "Quanto sobrou" do cliente (app.js).
   const taxaPoupanca  = totalReceita > 0 ? (guardado / totalReceita) * 100 : 0;
 
   document.getElementById('kpi-sobrevivencia').textContent  = formatCurrency(custoSobrevivencia);
