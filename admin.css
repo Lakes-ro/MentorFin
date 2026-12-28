@@ -2255,13 +2255,13 @@ body.privacidade-on .dado-sensivel:not(.card--revelado .dado-sensivel),
 .regras-lista {
   display: flex;
   flex-direction: column;
-  max-height: 460px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden; /* sem altura máxima: quem rola é a página, não uma caixa interna */
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
   margin-top: 0.75rem;
 }
+
+.regras-mais { display: flex; align-items: center; justify-content: center; gap: 0.75rem; padding: 0.75rem; font-size: 0.8rem; color: var(--text-secondary); }
 
 .regras-linha {
   display: flex;
@@ -2281,9 +2281,7 @@ body.privacidade-on .dado-sensivel:not(.card--revelado .dado-sensivel),
   font-size: 0.88rem;
   font-weight: 700;
   color: var(--text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere; /* nome comprido aparece inteiro */
 }
 
 .regras-meta   { font-size: 0.75rem; color: var(--text-secondary); }
@@ -2310,8 +2308,41 @@ body.privacidade-on .dado-sensivel:not(.card--revelado .dado-sensivel),
   font-size: 0.8rem;
 }
 
+/* Edição de uma regra, logo abaixo da linha dela */
+.regras-linha--editando { border-bottom-color: transparent; }
+.regras-edicao {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 0.6rem 0.75rem;
+  align-items: end;
+  padding: 0.2rem 0.85rem 0.9rem;
+  border-bottom: 1px solid var(--border-default);
+  background: var(--bg-card);
+}
+.regras-edicao label { display: block; margin-bottom: 0.3rem; font-size: 0.75rem; color: var(--text-secondary); }
+.regras-edicao input {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  padding: 0.55rem 0.75rem;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  outline: none;
+}
+.regras-edicao input:focus { border-color: var(--border-focus); }
+.regras-edicao__acoes { display: flex; gap: 0.5rem; }
+.regras-edicao__dica  { grid-column: 1 / -1; margin: 0; font-size: 0.75rem; color: var(--text-secondary); }
+
 .regras-btn       { flex: none; min-width: 0; width: auto; padding: 0.4rem 0.7rem; }
 .regras-btn-largo { flex: none; min-width: 0; width: auto; padding: 0.45rem 0.9rem; }
+
+/* Regras de um cliente: uma linha por regra, para caber mais na tela */
+@media (min-width: 901px) {
+  #regras-cliente-lista .regras-linha { padding-top: 0.4rem; padding-bottom: 0.4rem; }
+  #regras-cliente-lista .regras-linha__main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.15rem 1rem; align-items: center; }
+}
 
 @media (max-width: 900px) {
   .regras-form { grid-template-columns: 1fr 1fr; }
@@ -2321,6 +2352,8 @@ body.privacidade-on .dado-sensivel:not(.card--revelado .dado-sensivel),
 @media (max-width: 768px) {
   .regras-linha { flex-wrap: wrap; }
   .regras-linha__main { flex-basis: 100%; }
+  .regras-edicao { grid-template-columns: minmax(0, 1fr); }
+  .regras-edicao__acoes > button { flex: 1; }
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -2446,6 +2479,7 @@ body.privacidade-on .dado-sensivel:not(.card--revelado .dado-sensivel),
      evita que o texto passe por trás da hora ao rolar.
    - 100vh no Safari é maior que a tela visível; 100dvh é a altura real.
    ══════════════════════════════════════════════════════════════ */
+html { color-scheme: dark; } /* barra de rolagem escura também no computador */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 @media (hover: none) and (pointer: coarse) {
