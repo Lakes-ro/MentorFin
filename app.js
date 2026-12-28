@@ -657,17 +657,17 @@ function preencherAnaliseCliente() {
         UIModule.setText('biSavingsRateDetail', 'lance o que você recebe para calcular');
         return;
     }
-    // Poupança = o que sobrou + o que foi investido, sobre a renda.
-    const taxa = ((m.saldoDisponivel + m.aportesInvestimento) / renda) * 100;
+    // É o "Sobrou" do Resumo sobre a renda (o que foi guardado está dentro dele).
+    const taxa = (m.saldoDisponivel / renda) * 100;
     el.textContent = `${taxa.toFixed(0)}%`;
     el.classList.add(taxa >= 20 ? 'bi-value--bom' : taxa >= 0 ? 'bi-value--atencao' : 'bi-value--ruim');
     const pctInvestido = (m.aportesInvestimento / renda) * 100;
-    const composicao = m.aportesInvestimento > 0 && m.saldoDisponivel >= 0
-        ? ` · ${pctInvestido.toFixed(0)}% investido + ${(taxa - pctInvestido).toFixed(0)}% que sobrou`
+    const composicao = m.aportesInvestimento > 0 && m.saldoDisponivel >= m.aportesInvestimento
+        ? ` · ${pctInvestido.toFixed(0)}% guardado + ${(taxa - pctInvestido).toFixed(0)}% na conta`
         : '';
     UIModule.setText('biSavingsRateDetail',
-        taxa >= 20 ? `ótimo — você guardou 20% ou mais do que recebeu${composicao}`
-        : taxa >= 0 ? `do que você recebeu · o recomendado é guardar 20%${composicao}`
+        taxa >= 20 ? `ótimo — sobrou 20% ou mais do que você recebeu${composicao}`
+        : taxa >= 0 ? `do que você recebeu · o recomendado é sobrar 20%${composicao}`
         : 'você gastou mais do que recebeu');
 }
 

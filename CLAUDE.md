@@ -159,6 +159,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 ### Investimento não é gasto
 - No banco, o aporte continua com `tipo = 'despesa'` (o dinheiro sai da carteira). Nas telas e nos cálculos, o grupo `investimento` é dinheiro **guardado** e fica fora de "Despesas", "Maiores Gastos" e do risco.
 - Fórmulas, iguais para cliente e mentor: despesas = gastos sem aporte e sem transferência; guardado = receitas − despesas; sobra em conta = guardado − aportes; taxa de poupança = guardado ÷ receitas.
+- **No app do cliente, "Sobrou" = entrou − saiu, sem descontar o que foi guardado** (pedido do Gama: guardar dinheiro não pode deixar o valor negativo). Embaixo aparece "você guardou R$ X". Só fica negativo quando a pessoa gastou mais do que recebeu. O cartão "Quanto sobrou" é esse valor ÷ o que entrou, e o gráfico de 6 meses usa a mesma conta. A `demo.html` tem a conta própria: mude junto.
 - Na DRE, investimento vem depois do resultado, como destino do que foi guardado.
 - O risco existe em dois lugares: `classificarRisco` (`dashboards.js`) e `calcular_risco_cliente` (banco, dispara os avisos). Mude os dois juntos.
 
