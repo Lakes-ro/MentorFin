@@ -29,7 +29,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 ### Ordem dos scripts (importa)
 
 - **Cliente:** config, seguranca, ciclo, ui, campo-busca, calculadora, som, push, contas, ver-senha, auth, database, dashboard, transactions, goals, planning, client, app, smart-input, regras-aprendidas, importacao-extrato, categoria-personalizada, mensagens-cliente, gamificacao, notifications, tour, aportes, parcelas, guia-lancamento, carteiras, viver-de-renda.
-- **Admin:** config, seguranca, admin, campo-busca, calculadora, aportes, som, push, contas, notificacoes-admin, contabilidade, categorias, privacidade, clientes, ciclo, gamificacao, dashboards, lancamentos-gestao, metas, planejamentos, razonete, smart-input, regras-aprendidas, importacao-extrato, lancamentos-admin, mensagens-admin, regras-admin.
+- **Admin:** config, seguranca, admin, campo-busca, calculadora, aportes, som, push, contas, notificacoes-admin, contabilidade, categorias, privacidade, clientes, ciclo, gamificacao, dashboards, lancamentos-gestao, metas, planejamentos, razonete, smart-input, regras-aprendidas, importacao-extrato, lancamentos-admin, mensagens-admin, avisos-clientes, regras-admin.
 - `importacao-pdf.js` **não** tem tag: `importacao-extrato.js` o carrega sob demanda.
 - `lancamentos-admin.js` cria versões de `ClientModule`, `DatabaseModule` e `UIModule` para o painel do mentor. Não carregue os originais em `admin.html`.
 
@@ -54,6 +54,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 | `som.js`, `push.js`, `notifications.js`, `service-worker.js` | Som, push, lembretes (`NotificacoesModule`) |
 | `gamificacao.js`, `tour.js` | Níveis e conquistas, tour guiado |
 | `categorias.js`, `clientes.js`, `dashboards.js`, `contabilidade.js`, `razonete.js`, `lancamentos-*.js`, `regras-admin.js`, `mensagens-admin.js`, `notificacoes-admin.js` | Painel do mentor |
+| `avisos-clientes.js` | `AvisosClientesModule`: o mentor envia um aviso para um, vários ou todos os clientes |
 | `app client.js` | Nenhuma página carrega. Versão antiga, mantida até o Gama decidir |
 
 ## 4. Regras de negócio
@@ -106,10 +107,16 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - A sugestão de categoria aparece só na linha abaixo do campo, sem aviso flutuante repetido.
 
 ### Clientes, a tela gerencial do mentor
-- Clientes e Dashboards viraram uma tela só: uma linha por cliente, com risco, último lançamento, "Ver Dashboard" e "Mensagens". Lançamentos, comentários, editar, deletar e o olhinho ficam no "⋯". Nada novo à vista sem necessidade: vale a mesma regra das telas do cliente.
+- Clientes e Dashboards viraram uma tela só: uma linha por cliente, com risco, último lançamento, "Ver Dashboard" e "Mensagens". Lançamentos, avisar, comentários, editar, deletar e o olhinho ficam no "⋯". Nada novo à vista sem necessidade: vale a mesma regra das telas do cliente.
 - Ordem: esperando você (mensagem não lida ou pedido de planejamento), no vermelho, parado, atenção; empate por nome. Filtro sem ninguém não aparece.
 - "Parado" = 15 dias ou mais sem lançar, ou nunca lançou (`clienteParado`, em `dashboards.js`, a mesma regra do engajamento). O que o mentor lança não conta como atividade do cliente.
 - `situacaoClientes` (`clientes.js`) guarda o que foi carregado. Mudou mensagem ou lançamento? Use `definirMensagensNaoLidas`, `atualizarSituacaoDoCliente` ou `atualizarClientesEmBreve`, que redesenham a lista.
+
+### Enviar aviso (mentor)
+- Botão "📣 Enviar aviso" em Clientes e "📣 Avisar" no "⋯" do cliente. Ninguém vem marcado pelo botão geral; "Todos" e "Parados" marcam o grupo. O texto vem pronto (lembrete de lançar) e pode ser trocado, até 300 letras.
+- Todo aviso vira mensagem na conversa do cliente (`mensagens_cliente`) e, para quem ativou os avisos, também push. Quem está com os avisos desligados aparece marcado na lista e lê ao abrir o app.
+- Quem envia é a edge function `mentorfin-enviar-aviso` (código em `enviar-avisos/`, nos arquivos do projeto). Ela confere o papel no banco e só alcança os clientes do próprio administrador. Mensagem comum, escrita em "Mensagens", não manda push.
+- O push usa a tag `mentorfin-mensagem`, a mesma do aviso do app aberto (`mensagens-cliente.js`), para não aparecer em dobro. Mudou uma, mude a outra.
 
 ### Outras abas do mentor
 - **Categorias:** seções fechadas com a contagem; a busca olha nome e sinônimos e abre tudo. As criadas por clientes ficam no topo até o mentor conferir.
@@ -212,7 +219,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 ## 5. Supabase (projeto "Gestão-financeira")
 
 - Migração `cartao_de_credito_e_parcelas` aplicada em 22/12/2026 (arquivos de aplicar, conferir e desfazer em `cartao-de-credito/`, nos arquivos do projeto).
-- RPCs usadas: `excluir_carteira`, `definir_carteira_padrao`, `transferir_entre_carteiras`, `registrar_push`, `definir_ciclo_financeiro`. Edge function: `mentorfin-avisos`.
+- RPCs usadas: `excluir_carteira`, `definir_carteira_padrao`, `transferir_entre_carteiras`, `registrar_push`, `definir_ciclo_financeiro`. Edge functions: `mentorfin-avisos` (agendada) e `mentorfin-enviar-aviso` (chamada pelo painel).
 - Realtime: `planejamentos`, `mensagens_cliente`, `notificacoes_admin`.
 - RLS: o cliente só escreve nas próprias `categorias`, `carteiras` e `transacoes`.
 - Mudança em produção só com aprovação do Gama.

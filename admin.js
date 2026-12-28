@@ -394,6 +394,7 @@ const AdminModule = (() => {
     if (typeof initRazonete          === 'function') initRazonete();
     if (typeof initMensagensAdmin    === 'function') initMensagensAdmin();
     if (typeof initNotificacoesAdmin === 'function') initNotificacoesAdmin();
+    if (typeof AvisosClientesModule  !== 'undefined') AvisosClientesModule.init();
 
     console.log('✅ Admin inicializado:', currentAdmin.email);
   }
