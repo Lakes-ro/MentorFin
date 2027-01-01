@@ -564,6 +564,11 @@
         </div>
       </div>
       <button type="button" class="btn-secondary perfil-trocar" onclick="ContasModule.irParaCliente()">🔄 Trocar para minha conta de cliente</button>
+      <!-- Cópia de segurança (copia-seguranca.js). Nasce escondida: quem libera é o banco. -->
+      <div id="copia-area" class="copia-area hidden">
+        <button type="button" id="btn-copia-seguranca" class="btn-secondary">💾 Baixar cópia de segurança</button>
+        <p class="copia-dica">Baixe uma por semana e antes de mudanças grandes. Guarde as últimas quatro.</p>
+      </div>
     </section>
 
   </main>
@@ -599,6 +604,42 @@
       <div class="modal-footer">
         <button class="btn-secondary" data-modal="modal-cliente">Cancelar</button>
         <button class="btn-primary-sm" id="btn-salvar-cliente">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Cópia de segurança (copia-seguranca.js) -->
+  <div id="modal-copia" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>💾 Cópia de segurança</h3>
+        <button type="button" class="modal-close" data-modal="modal-copia" aria-label="Fechar">✕</button>
+      </div>
+      <form id="copia-form" class="copia-etapa">
+        <div class="modal-body">
+          <p class="copia-texto">O arquivo tem dados pessoais dos clientes. Digite a sua senha para continuar.</p>
+          <div class="form-group">
+            <label for="copia-senha">Sua senha de administrador</label>
+            <input type="password" id="copia-senha" autocomplete="current-password" />
+          </div>
+          <p id="copia-erro" class="copia-erro hidden" role="alert"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-modal="modal-copia">Cancelar</button>
+          <button type="submit" class="btn-primary-sm" id="btn-gerar-copia">Baixar cópia</button>
+        </div>
+      </form>
+      <div id="copia-pronta" class="copia-etapa hidden">
+        <div class="modal-body">
+          <p class="copia-texto" id="copia-titulo-pronta" role="status"></p>
+          <ul id="copia-totais" class="copia-totais"></ul>
+          <p class="copia-nome" id="copia-nome"></p>
+          <p class="copia-aviso">🔒 Guarde no seu computador ou no Google Drive. Não mande em grupos nem coloque no GitHub.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-modal="modal-copia">Fechar</button>
+          <button type="button" class="btn-primary-sm" id="btn-salvar-copia">Salvar arquivo</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1237,6 +1278,7 @@
   <script src="lancamentos-admin.js"></script>
   <script src="mensagens-admin.js"></script>
   <script src="regras-admin.js"></script>
+  <script src="copia-seguranca.js"></script>
 
 </body>
 </html>

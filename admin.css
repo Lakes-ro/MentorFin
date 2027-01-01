@@ -1122,6 +1122,21 @@
 /* ── Perfil ──────────────────────────────────────────────────── */
 .perfil-trocar { margin-top: 1rem; }
 
+/* Cópia de segurança (copia-seguranca.js) */
+.copia-area { margin-top: 1rem; }
+.copia-etapa { display: flex; flex-direction: column; min-height: 0; }
+.copia-dica { margin-top: 0.45rem; font-size: 0.8rem; color: var(--text-secondary); }
+.copia-texto { font-size: 0.9rem; line-height: 1.5; color: var(--text-primary); }
+.copia-erro { font-size: 0.85rem; color: #f87171; }
+.copia-totais { list-style: none; margin: 0; padding: 0; }
+.copia-totais li {
+  display: flex; justify-content: space-between; gap: 1rem; padding: 0.4rem 0;
+  border-bottom: 1px solid var(--border-default); font-size: 0.88rem; color: var(--text-secondary);
+}
+.copia-totais strong { color: var(--text-primary); }
+.copia-nome { font-size: 0.78rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.copia-aviso { font-size: 0.82rem; line-height: 1.5; color: #fbbf24; }
+
 .perfil-card {
   display: flex;
   align-items: center;

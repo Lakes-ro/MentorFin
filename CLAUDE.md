@@ -29,7 +29,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 ### Ordem dos scripts (importa)
 
 - **Cliente:** config, seguranca, ciclo, ui, campo-busca, calculadora, som, push, contas, ver-senha, auth, database, dashboard, transactions, goals, planning, client, app, smart-input, regras-aprendidas, importacao-extrato, categoria-personalizada, mensagens-cliente, gamificacao, notifications, tour, aportes, parcelas, guia-lancamento, carteiras, viver-de-renda.
-- **Admin:** config, seguranca, admin, campo-busca, calculadora, aportes, som, push, contas, notificacoes-admin, contabilidade, categorias, privacidade, clientes, ciclo, gamificacao, dashboards, lancamentos-gestao, metas, planejamentos, razonete, smart-input, regras-aprendidas, importacao-extrato, lancamentos-admin, mensagens-admin, regras-admin.
+- **Admin:** config, seguranca, admin, campo-busca, calculadora, aportes, som, push, contas, notificacoes-admin, contabilidade, categorias, privacidade, clientes, ciclo, gamificacao, dashboards, lancamentos-gestao, metas, planejamentos, razonete, smart-input, regras-aprendidas, importacao-extrato, lancamentos-admin, mensagens-admin, regras-admin, copia-seguranca.
 - `importacao-pdf.js` **não** tem tag: `importacao-extrato.js` o carrega sob demanda.
 - `lancamentos-admin.js` cria versões de `ClientModule`, `DatabaseModule` e `UIModule` para o painel do mentor. Não carregue os originais em `admin.html`.
 
@@ -52,6 +52,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 | `viver-de-renda.js` | Simulador "viver de renda" (tela Metas) |
 | `ciclo.js` | Ciclo financeiro (mês que não começa no dia 1) |
 | `som.js`, `push.js`, `notifications.js`, `service-worker.js` | Som, push, lembretes (`NotificacoesModule`) |
+| `copia-seguranca.js` | `CopiaSegurancaModule`: baixar a cópia de segurança do banco (Perfil do painel) |
 | `gamificacao.js`, `tour.js` | Níveis e conquistas, tour guiado |
 | `categorias.js`, `clientes.js`, `dashboards.js`, `contabilidade.js`, `razonete.js`, `lancamentos-*.js`, `regras-admin.js`, `mensagens-admin.js`, `notificacoes-admin.js` | Painel do mentor |
 | `app client.js` | Nenhuma página carrega. Versão antiga, mantida até o Gama decidir |
@@ -124,6 +125,13 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 - Termo longo só é suspeito se não estiver limpo (`chaveRegra(termo) !== termo`). Nome comprido e limpo é o formato que o app grava hoje e funciona.
 - Nome de cliente em tela nova leva `dado-sensivel`: o modo privacidade embaça em qualquer lugar, não só em cards.
 - Peças prontas: `.lista-linhas`, `.linha` e `<details>` (`admin.css`). Falha de consulta usa `mostrarErroAoCarregar`.
+
+### Cópia de segurança
+- Botão no Perfil do painel. Baixa um `.json` com todas as tabelas, os totais, a lista de logins (id e e-mail) e a estrutura do banco. **Só baixa**: não crie botão de restaurar.
+- Quem decide é o banco: `pode_baixar_copia` (administrador mais antigo) e `copia_seguranca`, que também exige login com senha há menos de 5 minutos (`amr` do token). A tela confere a senha em uma sessão à parte, sem mexer na do painel.
+- **Tabela nova entra na cópia sozinha. Se guardar senha, token ou chave, inclua-a na lista de exclusão de `copia_seguranca`.** Hoje fica de fora `push_inscricoes` (o app inscreve o aparelho de novo).
+- Criou enum, sequência, tabela particionada ou arquivo no Storage? `_estrutura_banco` e a cópia não cobrem: acrescente. Edge functions, segredos e agendamentos (cron) também ficam de fora.
+- SQL em `copia-seguranca/` (arquivos do projeto): aplicar, conferir, desfazer e recuperar. Sem ele, o botão não aparece. Recuperar é feito pelo Claude, com o "sim" do Gama.
 
 ### Velocidade do painel do mentor
 - Na abertura, só Clientes busca dados. As outras seções buscam ao serem abertas (`section:change`); não chame `render...` no `init...`.
@@ -216,7 +224,7 @@ Leia antes de mexer no código e **atualize no mesmo commit** sempre que uma reg
 ## 5. Supabase (projeto "Gestão-financeira")
 
 - Migração `cartao_de_credito_e_parcelas` aplicada em 22/12/2026 (arquivos de aplicar, conferir e desfazer em `cartao-de-credito/`, nos arquivos do projeto).
-- RPCs usadas: `excluir_carteira`, `definir_carteira_padrao`, `transferir_entre_carteiras`, `registrar_push`, `definir_ciclo_financeiro`. Edge function: `mentorfin-avisos`.
+- RPCs usadas: `excluir_carteira`, `definir_carteira_padrao`, `transferir_entre_carteiras`, `registrar_push`, `definir_ciclo_financeiro`, `pode_baixar_copia`, `copia_seguranca`. Edge function: `mentorfin-avisos`.
 - Realtime: `planejamentos`, `mensagens_cliente`, `notificacoes_admin`.
 - RLS: o cliente só escreve nas próprias `categorias`, `carteiras` e `transacoes`.
 - Mudança em produção só com aprovação do Gama.
